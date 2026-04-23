@@ -1,0 +1,19 @@
+{
+  "name": "@tibiagram/tibia-data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./generate": "./src/generate.ts",
+    "./paths": "./src/paths.ts",
+    "./generated/v1/worlds": "./generated/v1/worlds.ts"
+  },
+  "scripts": {
+    "generate": "bun scripts/generate.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.2",
+    "typescript": "^5.7.3"
+  }
+}

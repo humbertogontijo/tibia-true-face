@@ -1,0 +1,155 @@
+import UserAgent from 'user-agents'
+
+const REQUEST_TIMEOUT_MS = 25_000
+
+/** Root site; used as Referer for list/worlds fetches (browser-like request chain). */
+export const TIBIA_SITE_ROOT = 'https://www.tibia.com/'
+
+/** Which character-trade section the list/detail URLs target (same strings for list + details). */
+export type CharacterTradeSubtopic =
+  | 'currentcharactertrades'
+  | 'pastcharactertrades'
+
+export const CHARACTER_TRADE_SUBTOPIC_CURRENT =
+  'currentcharactertrades' as const satisfies CharacterTradeSubtopic
+export const CHARACTER_TRADE_SUBTOPIC_PAST =
+  'pastcharactertrades' as const satisfies CharacterTradeSubtopic
+
+export function auctionListFirstPageUrl(
+  subtopic: CharacterTradeSubtopic,
+): string {
+  return `https://www.tibia.com/charactertrade/?subtopic=${subtopic}`
+}
+
+/** First list page (used to read total page count from pagination). */
+export const AUCTION_LIST_FIRST_PAGE = auctionListFirstPageUrl(
+  CHARACTER_TRADE_SUBTOPIC_CURRENT,
+)
+
+export const AUCTION_LIST_FIRST_PAGE_PAST = auctionListFirstPageUrl(
+  CHARACTER_TRADE_SUBTOPIC_PAST,
+)
+
+/** List pages after page 1 (page index ≥ 2). Page 1 is {@link auctionListFirstPageUrl}. */
+export function auctionListPageUrl(
+  pageIndex: number,
+  subtopic: CharacterTradeSubtopic = CHARACTER_TRADE_SUBTOPIC_CURRENT,
+): string {
+  return `https://www.tibia.com/charactertrade/?subtopic=${subtopic}&currentpage=${pageIndex}`
+}
+
+/** Tibia game worlds overview (online counts); used by bazaar poll guards. */
+export const WORLDS_LIST_URL =
+  'https://www.tibia.com/community/?subtopic=worlds'
+
+const POST_ENDPOINT =
+  'https://www.tibia.com/websiteservices/handle_charactertrades.php'
+
+/** Aligns with typical browser GETs; bare Node `fetch` headers alone often get 403 from strict edges. */
+const HTML_ACCEPT =
+  'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+
+export type FetchHtmlIso8859Options = {
+  /** If omitted, defaults by URL: detail pages use {@link AUCTION_LIST_FIRST_PAGE}, else {@link TIBIA_SITE_ROOT}. */
+  referer?: string
+}
+
+function defaultRefererForTibiaUrl(url: string): string {
+  if (url.includes('page=details')) {
+    if (url.includes('subtopic=pastcharactertrades')) {
+      return AUCTION_LIST_FIRST_PAGE_PAST
+    }
+    return AUCTION_LIST_FIRST_PAGE
+  }
+  return TIBIA_SITE_ROOT
+}
+
+function tibiaGetHeaders(userAgent: string, referer: string): HeadersInit {
+  return {
+    Accept: HTML_ACCEPT,
+    'Accept-Language': 'en-US,en;q=0.9',
+    Referer: referer,
+    'User-Agent': userAgent,
+  }
+}
+
+export async function fetchHtmlIso8859(
+  url: string,
+  options?: FetchHtmlIso8859Options,
+): Promise<string> {
+  const ua = new UserAgent().toString()
+  const referer = options?.referer ?? defaultRefererForTibiaUrl(url)
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    headers: tibiaGetHeaders(ua, referer),
+  })
+  if (!response.ok) {
+    throw new Error(`fetchHtmlIso8859: bad status ${response.status} ${url}`)
+  }
+  const buf = await response.arrayBuffer()
+  return new TextDecoder('iso-8859-1').decode(buf)
+}
+
+export const requestTypeKeys = {
+  items: 0,
+  storeItems: 1,
+  mounts: 2,
+  storeMounts: 3,
+  outfits: 4,
+  storeOutfits: 5,
+} as const
+
+export type RequestType = keyof typeof requestTypeKeys
+
+export type GetAuctionHtmlOptions = {
+  characterTradeSubtopic?: CharacterTradeSubtopic
+}
+
+export async function getAuctionHtml(
+  auctionId: number,
+  options?: GetAuctionHtmlOptions,
+): Promise<string> {
+  const subtopic =
+    options?.characterTradeSubtopic ?? CHARACTER_TRADE_SUBTOPIC_CURRENT
+  const listFirst =
+    subtopic === CHARACTER_TRADE_SUBTOPIC_PAST
+      ? AUCTION_LIST_FIRST_PAGE_PAST
+      : AUCTION_LIST_FIRST_PAGE
+  const url = `https://www.tibia.com/charactertrade/?subtopic=${subtopic}&page=details&auctionid=${auctionId}`
+  return fetchHtmlIso8859(url, { referer: listFirst })
+}
+
+export async function postAuctionHtml(args: {
+  auctionId: number
+  pageIndex: number
+  type: RequestType
+  characterTradeSubtopic?: CharacterTradeSubtopic
+}): Promise<string> {
+  const subtopic = args.characterTradeSubtopic ?? CHARACTER_TRADE_SUBTOPIC_CURRENT
+  const body = new FormData()
+  body.append('auctionid', String(args.auctionId))
+  body.append('currentpage', String(args.pageIndex))
+  body.append('type', String(requestTypeKeys[args.type]))
+
+  const detailUrl = `https://www.tibia.com/charactertrade/?subtopic=${subtopic}&page=details&auctionid=${args.auctionId}`
+  const response = await fetch(POST_ENDPOINT, {
+    method: 'POST',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    headers: {
+      Accept: 'application/json, text/javascript, */*; q=0.01',
+      'Accept-Language': 'en-US,en;q=0.9',
+      Referer: detailUrl,
+      'User-Agent': new UserAgent().toString(),
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body,
+  })
+  if (!response.ok) {
+    throw new Error(`postAuctionHtml: bad status ${response.status}`)
+  }
+  const data = (await response.json()) as {
+    AjaxObjects: { Data: string }[]
+  }
+  const [ajax] = data.AjaxObjects
+  return ajax.Data
+}

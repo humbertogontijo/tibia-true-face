@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignore": [
+    "references/**",
+    "packages/open-tibia-library/**",
+    "apps/web/scripts/write-messages.mjs",
+    "packages/db/scripts/refresh-compendium-population.ts"
+  ],
+  "ignoreDependencies": ["turbo"],
+  "workspaces": {
+    "apps/web": {
+      "ignore": ["src/components/ui/textarea.tsx"],
+      "ignoreDependencies": [
+        "eslint",
+        "eslint-config-next",
+        "@next/eslint-plugin-next",
+        "eslint-plugin-react-hooks",
+        "eslint-plugin-react-refresh",
+        "@tibiagram/shared",
+        "@tibiagram/tibia-assets",
+        "@tibiagram/tibia-data",
+        "@tibiagram/tibia-wiki"
+      ]
+    }
+  }
+}

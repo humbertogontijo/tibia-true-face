@@ -1,0 +1,29 @@
+{
+  "name": "@tibiagram/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./catalog-lookup": "./src/catalog/catalogLookup.ts",
+    "./catalog/creatureSlug": "./src/catalog/creatureSlug.ts",
+    "./catalog/wikiCatalogTypes": "./src/catalog/wikiCatalogTypes.ts",
+    "./catalog/achievementCatalogLookup": "./src/catalog/achievementCatalogLookup.ts",
+    "./snowflake": "./src/snowflake.ts",
+    "./snowflakeCodec": "./src/snowflakeCodec.ts",
+    "./tibia": "./src/tibia.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.2",
+    "domhandler": "^6.0.1",
+    "typescript": "^5.7.3"
+  }
+}

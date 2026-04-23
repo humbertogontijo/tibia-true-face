@@ -1,0 +1,38 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "dev: api",
+      "type": "bun",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/api/src/index.ts",
+      "cwd": "${workspaceFolder}/apps/api",
+      "runtimeArgs": ["--env-file=${workspaceFolder}/.env"],
+      "watchMode": true,
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "dev: web",
+      "type": "bun",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/web/node_modules/next/dist/bin/next",
+      "cwd": "${workspaceFolder}/apps/web",
+      "runtimeArgs": ["--bun"],
+      "args": ["dev", "--turbopack"],
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "dev: all (api + web)",
+      "configurations": ["dev: api", "dev: web"],
+      "stopAll": true,
+      "presentation": {
+        "group": "dev",
+        "order": 1
+      }
+    }
+  ]
+}

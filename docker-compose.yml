@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: tibiagram
+      POSTGRES_PASSWORD: tibiagram
+      POSTGRES_DB: tibiagram
+    volumes:
+      - tibiagram_pg:/var/lib/postgresql/data
+
+volumes:
+  tibiagram_pg:

@@ -1,0 +1,156 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { useTranslations } from 'next-intl'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useDomainRarityMetricMap } from '@/components/domain-rarity-population-provider'
+import { bazaarRarityTextClass } from '@/lib/bazaarRarityStyle'
+import { cn } from '@/lib/utils'
+import type { RarityCatalogMetric } from '@tibiagram/shared'
+
+export type BazaarCatalogPickItem = { slug: string; name: string }
+
+export function BazaarCatalogMultiSelect(props: {
+  id: string
+  label: string
+  /** Sorted unique slugs (controlled). */
+  value: readonly string[]
+  onChange: (next: string[]) => void
+  items: readonly BazaarCatalogPickItem[]
+  searchPlaceholder?: string
+  emptyHint?: string
+  className?: string
+  /** When true, the searchable list starts open (e.g. character edit achievements). */
+  defaultExpanded?: boolean
+  /** When set, option labels are tinted by global `rarity_catalog` population %. */
+  rarityMetric?: RarityCatalogMetric
+  /** Precomputed population % by slug (e.g. combined outfit male+female tint). Overrides `rarityMetric`. */
+  rarityPopulationMap?: Record<string, number>
+}) {
+  const {
+    id,
+    label,
+    value,
+    onChange,
+    items,
+    searchPlaceholder = 'Search by name…',
+    emptyHint = 'No matches. Try another search.',
+    className,
+    defaultExpanded = false,
+    rarityMetric,
+    rarityPopulationMap,
+  } = props
+  const metricMap = useDomainRarityMetricMap(
+    rarityPopulationMap != null ? undefined : rarityMetric,
+  )
+  const rarityMap = rarityPopulationMap ?? metricMap
+  const t = useTranslations('bazaarCatalog')
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(defaultExpanded)
+
+  const selectedSet = useMemo(() => new Set(value), [value])
+
+  const filtered = useMemo(() => {
+    const qq = q.trim().toLowerCase()
+    if (!qq) return items
+    return items.filter(
+      (i) =>
+        i.name.toLowerCase().includes(qq) ||
+        i.slug.toLowerCase().includes(qq),
+    )
+  }, [items, q])
+
+  const toggle = (slug: string) => {
+    const next = new Set(selectedSet)
+    if (next.has(slug)) next.delete(slug)
+    else next.add(slug)
+    onChange([...next].sort())
+  }
+
+  const clear = () => onChange([])
+
+  return (
+    <div className={cn('space-y-1.5', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Label htmlFor={`${id}-search`} className="text-foreground">
+          {label}
+        </Label>
+        <div className="flex items-center gap-1.5">
+          {value.length > 0 ? (
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={clear}>
+              {t('clear', { count: value.length })}
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 px-2 text-xs"
+            onClick={() => setOpen((o) => !o)}
+          >
+            {open ? t('hideList') : t('browse')}
+          </Button>
+        </div>
+      </div>
+      {open ? (
+        <>
+          <Input
+            id={`${id}-search`}
+            placeholder={searchPlaceholder}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="h-9"
+          />
+          <div
+            className={cn(
+              'max-h-48 overflow-y-auto rounded-sm border-2 border-input bg-card p-2 text-sm shadow-pixel',
+              'space-y-1.5',
+            )}
+            role="listbox"
+            aria-multiselectable
+            aria-label={label}
+          >
+            {filtered.length === 0 ? (
+              <p className="px-1 py-2 text-xs text-muted-foreground">{emptyHint}</p>
+            ) : (
+              filtered.map((row) => {
+                const checked = selectedSet.has(row.slug)
+                return (
+                  <label
+                    key={row.slug}
+                    className="flex cursor-pointer items-start gap-2 rounded-sm px-1 py-0.5 hover:bg-muted/60"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-1 shrink-0"
+                      checked={checked}
+                      onChange={() => toggle(row.slug)}
+                    />
+                    <span
+                      className={cn(
+                        'min-w-0 leading-snug font-medium text-foreground',
+                        rarityMap != null &&
+                          bazaarRarityTextClass(rarityMap[row.slug] ?? 0),
+                      )}
+                    >
+                      {row.name}
+                    </span>
+                  </label>
+                )
+              })
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t('mustIncludeAll')}
+          </p>
+        </>
+      ) : value.length > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {t('selectedHint', { count: value.length })}
+        </p>
+      ) : null}
+    </div>
+  )
+}
