@@ -1,5 +1,6 @@
-/** Tibia "server save" is 8:00 UTC; date relative to that cut (same as exevo getDateRelativeToSS). */
-const SS_UTC_HOUR = 8
+import { TIBIA_SERVER_SAVE_UTC_HOUR } from '../tibiaDailySchedule'
+
+const SS_UTC_HOUR = TIBIA_SERVER_SAVE_UTC_HOUR
 
 const stripTime = (date: Date): Date =>
   new Date(

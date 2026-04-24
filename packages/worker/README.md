@@ -2,22 +2,24 @@
 
 Graphile Worker task identifiers, queue names, and scheduling helpers for the API process.
 
-## Generation vs bazaar
+## Pools: bazaar, tibia-data, tibia-wiki
 
-- **Bazaar** tasks (`bazaar_queue`) handle Tibia.com character trade poll/parse. See `bazaar-queue.ts`, `bazaar-enqueue.ts`.
-- **Generation** tasks (`generation` queue) run jobs that **persist** data produced from **source packages** (`@tibiagram/tibia-data`, `@tibiagram/tibia-wiki`, …). Those packages own **fetch + parse + types**; worker jobs only **orchestrate and write** to Postgres, then the Hono API serves reads.
+- **Bazaar** (`bazaar` queue) — `bazaar_queue.ts`, `bazaar-enqueue.ts`: Tibia.com character trade poll/past/parse.
+- **Tibia Data** (`tibia_data` queue) — `tibia-scraper-queues.ts`: one `task_identifier` per **package domain** (e.g. `tibia_data_world`, `tibia_data_killstatistics`). The `@tibiagram/tibia-data` package owns **fetch + parse + types**; jobs orchestrate and write to `packages/db` (see `run-tibia-data-domain.ts`).
+- **Tibia Wiki** (`tibia_wiki` queue) — same file: one task per wiki domain (`tibia_wiki_achievement`, …) plus the **synthetic** `rarity_catalog_rebuild` job (not a scraper package domain; DB rarity rebuild).
+- Rarity’s queue is **`tibia_wiki`** (same as wiki domain jobs). Override concurrency with `API_GRAPHILE_TIBIA_WIKI_CONCURRENCY` (see `apps/api` `pool-concurrency.ts`).
 
 ## Task kinds
 
-- **Scheduled** — enqueue the next run with `addJob(…, { runAt, jobKey, jobKeyMode: 'replace' })` (see `apps/api` `schedule-*.ts`).
-- **One-time** — a stable `jobKey` in `graphile-bootstrap` or a manual enqueue for backfills; no `runAt` chain when it should not repeat.
+- **Scheduled** — after each run, jobs enqueue the next with `addJob(…, { runAt, jobKey, jobKeyMode: 'replace' })` using a **cron** schedule from `@tibiagram/shared` + `@tibiagram/tibia-data` / `tibia-wiki` `*DomainSchedules` (or `nextBossChancesFetchUtcMs` for `killstatistics`).
+- **One-time** — stable `jobKey` in `graphile-bootstrap` or a manual enqueue for backfills.
 
 ## Adding a task
 
-1. Add `taskIdentifier` in this package (and queue name if a new one is required).
-2. Register the handler in the appropriate Graphile pool in `apps/api/src/workers/` (`bazaar-pool.ts` for bazaar tasks, `generation-pool.ts` for rarity/boss, etc.) — see `apps/api/src/workers/README.md`.
-3. Implement the job under `apps/api/src/job-handlers/` by importing upstream packages, then mapping results into `packages/db` tables.
+1. If it is a **scraper package domain**: add the domain and schedule in the scraper package, add a `tibia_*` task name via `tibiaDataTaskId` / `tibiaWikiTaskId`, register the handler in `tibia-data-pool.ts` or `tibia-wiki-pool.ts`, implement under `job-handlers/tibia-data/` or `tibia-wiki/`.
+2. If it is **synthetic** (e.g. a DB-only job): add a stable identifier in this package, register in the appropriate pool, implement the handler in `job-handlers/`.
+3. Map persistence into `packages/db` (one table per domain where applicable; see `schema.ts` and Drizzle migrations).
 
-## Other generated data (tibia-wiki, tibia-data, …)
+## Tibia data / wiki packages
 
-Those packages should own **fetch / parse / types**; workers own **persistence**. Existing `generate` / `*.ts` artifacts under those packages may remain for **dev tooling** until each pipeline is moved to a one-time or scheduled job; the running app should read via the Hono API, not treat build output as the source of truth.
+Scraper packages should own **fetch / parse / types**; the API workers own **orchestration and persistence**. Generated JSON under `scrapers/*/generated` may still exist for the web app until reads move fully to DB-backed routes.

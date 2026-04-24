@@ -6,7 +6,19 @@ import {
   characterCardCompactTemplateAreas,
   type CharacterCardCompactLayoutId,
 } from '@/components/character-card-compact-layout-config'
+import {
+  CHARACTER_CARD_OUTFIT_PREVIEW_PX,
+  visualSlotOutfitCanvasPx,
+} from '@/components/character-card-constants'
+import type {
+  AuctionCardProps,
+  CharacterCardCompactLayoutProps,
+  CharacterCardModel,
+  CharacterCardOutfitPreviewMode,
+  CharacterCardProps,
+} from '@/components/character-card-types'
 import '@/components/character-card-compact-layout.css'
+import { formatCharacterGemsLrgLabel } from '@/components/character-stat-displays-format'
 import {
   CharacterAchievementPointsDisplay,
   CharacterAnimusMasteriesDisplay,
@@ -16,7 +28,6 @@ import {
   CharacterGemsDisplay,
   CharacterHuntingTaskPointsDisplay,
   CharacterWorldCompactTile,
-  formatCharacterGemsLrgLabel,
 } from '@/components/character-stat-displays'
 import { TibiaOutfitPreview } from '@/components/tibia-outfit-preview'
 import { Card, CardContent } from '@/components/ui/card'
@@ -28,74 +39,8 @@ import {
 } from '@/lib/outfitLookTypes'
 import { publicCharacterPath } from '@/lib/routes'
 import { cn } from '@/lib/utils'
-import type { CharacterOutfit } from '@tibiagram/shared'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
-
-/** Matches `pr-2` + `pb-2` on outfit VisualSlot so the canvas fits the padded box. */
-const VISUAL_SLOT_OUTFIT_INSET_PX = 8
-
-/**
- * Outfit preview box (px) — bazaar grid, profile overview, and {@link CharacterCard}
- * (matches {@link VisualSlot} on the character page).
- */
-export const CHARACTER_CARD_OUTFIT_PREVIEW_PX = 128
-
-function visualSlotOutfitCanvasPx(previewSize: number) {
-  return Math.max(24, previewSize - VISUAL_SLOT_OUTFIT_INSET_PX)
-}
-
-/** Shared shape for account list and public profile header card */
-export type CharacterCardModel = {
-  id: string
-  name: string
-  world: string | null
-  level: number | null
-  vocation: string | null
-  sex?: string | null
-  achievementPoints: number | null
-  bossPoints?: number | null
-  huntingTaskPoints?: number | null
-  charmPointsTotal?: number | null
-  gemLesser?: number | null
-  gemRegular?: number | null
-  gemGreater?: number | null
-  animusMasteries?: number | null
-  /** Bazaar listing: show transfer badge next to world */
-  transfer?: boolean | null
-  outfit: CharacterOutfit | null
-  /** Account-linked characters only; omitted on public profile */
-  verifiedAt?: string | null
-}
-
-export type CharacterCardProps = {
-  character: CharacterCardModel
-  variant: 'account' | 'public' | 'bazaar'
-  /** Meatball menu — anchored top-end on the compact card (when present). */
-  menu?: React.ReactNode
-  /** Bazaar: full-card action opens the profile modal (Link is not used). */
-  onCardClick?: () => void
-  className?: string
-}
-
-/** Bazaar list: static.tibia.com trade sprite only (no client colorization). */
-export type CharacterCardOutfitPreviewMode = 'colorized' | 'staticTrade'
-
-export type CharacterCardCompactLayoutProps = {
-  character: CharacterCardModel
-  /** Pixel size for {@link TibiaOutfitPreview} width/height (responsive, from parent). */
-  previewSize: number
-  /** Uses {@link CHARACTER_CARD_COMPACT_LAYOUTS.transpose} when true. */
-  transpose?: boolean
-  omitOuterPadding?: boolean
-  /**
-   * `staticTrade` uses {@link outfitImageUrl} (same box size as colorized preview).
-   * Default `colorized` for account / profile cards.
-   */
-  outfitPreview?: CharacterCardOutfitPreviewMode
-  /** Bazaar list: wrap name/world/vocation/gems instead of truncating narrow columns. */
-  wrapLongLabels?: boolean
-}
 
 function CompactGridArea({
   area,
@@ -212,7 +157,10 @@ export function CharacterCardCompactLayout({
           className="h-full min-h-0 w-full min-w-0"
         />
       </CompactGridArea>
-      <CompactGridArea area="world">
+      <CompactGridArea
+        area="world"
+        className="flex min-h-0 flex-col"
+      >
         <CharacterWorldCompactTile
           world={character.world}
           transfer={character.transfer}
@@ -374,9 +322,6 @@ export function CharacterCard({
     />
   )
 }
-
-/** Bazaar listing card: same layout and stats as {@link CharacterCard}, outfit via {@link outfitImageUrl} (no colorization). */
-export type AuctionCardProps = Omit<CharacterCardProps, 'variant'>
 
 export function AuctionCard({ character, menu, onCardClick, className }: AuctionCardProps) {
   return (

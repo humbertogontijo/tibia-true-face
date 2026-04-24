@@ -18,7 +18,7 @@ import {
   type SQL,
 } from 'drizzle-orm'
 import {
-  auctions,
+  auction,
   auctionMounts,
   auctionOutfits,
   auctionStoreItems,
@@ -30,6 +30,7 @@ import {
 import {
   auctionOutfitDbTypesForTierFilter,
   BAZAAR_AUCTION_SCOPE_VALUES,
+  BAZAAR_AUCTION_SORT_LEGACY,
   BAZAAR_AUCTION_SORT_VALUES,
   bazaarVocationDbValues,
   isBazaarSkillFilterKey,
@@ -41,13 +42,14 @@ import {
 import { getRarityCatalogPctsForMetric, getRarityPopulationSnapshot } from '@tibiagram/db'
 import { db } from '../lib/db'
 import { firstInvalidFiniteOptional } from '../lib/finite-query'
+import { firstServerSaveOnOrAfterAuctionEndSql } from '../lib/bazaar-auction-server-save-sql'
 import { sqlLikeFragment } from '../lib/sql-strings'
 import {
   bazaarSkillValueExpr,
   catalogCountsByAuctionRowIds,
   combineAnd,
   parseOutfitFilterKey,
-  serializeBazaarListCharacter,
+  serializeAuctionListCharacter,
   type Char,
   type Listing,
 } from './bazaar-helpers'
@@ -71,7 +73,9 @@ bazaarRoutes.get('/bazaar/rarity-snapshot', async (c) => {
 bazaarRoutes.get('/bazaar/auctions', async (c) => {
   const scopeParsed = bazaarScopeQuery.safeParse(c.req.query('scope') ?? 'all')
   if (!scopeParsed.success) return c.json({ error: 'invalid_scope' }, 400)
-  const sortParsed = bazaarSortQuery.safeParse(c.req.query('sort') ?? 'auction_end_asc')
+  const sortParamRaw = c.req.query('sort') ?? 'auction_end_asc'
+  const sortParam = BAZAAR_AUCTION_SORT_LEGACY[sortParamRaw] ?? sortParamRaw
+  const sortParsed = bazaarSortQuery.safeParse(sortParam)
   if (!sortParsed.success) return c.json({ error: 'invalid_sort' }, 400)
   const scope = scopeParsed.data
   const sort = sortParsed.data
@@ -81,15 +85,13 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
   const offset = Number.isFinite(offsetRaw)
     ? Math.min(Math.max(0, Math.floor(offsetRaw)), 10_000_000)
     : 0
-  const now = new Date()
-
   const worldRaw = c.req.query('world')?.trim()
-  const qRaw = c.req.query('q')?.trim()
+  const qRaw = (c.req.query('character_name') ?? c.req.query('q'))?.trim()
   const vocationRaw = c.req.query('vocation')?.trim()
-  const minLevelRaw = c.req.query('minLevel')
-  const maxLevelRaw = c.req.query('maxLevel')
-  const minBidRaw = c.req.query('minBid')
-  const maxBidRaw = c.req.query('maxBid')
+  const minLevelRaw = c.req.query('min_level') ?? c.req.query('minLevel')
+  const maxLevelRaw = c.req.query('max_level') ?? c.req.query('maxLevel')
+  const minBidRaw = c.req.query('min_bid_value') ?? c.req.query('minBid')
+  const maxBidRaw = c.req.query('max_bid_value') ?? c.req.query('maxBid')
 
   const minLevel =
     minLevelRaw != null && minLevelRaw !== '' ? Number(minLevelRaw) : undefined
@@ -98,26 +100,43 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
   const minBid = minBidRaw != null && minBidRaw !== '' ? Number(minBidRaw) : undefined
   const maxBid = maxBidRaw != null && maxBidRaw !== '' ? Number(maxBidRaw) : undefined
 
-  const minAchievementPointsRaw = c.req.query('minAchievementPoints')
-  const maxAchievementPointsRaw = c.req.query('maxAchievementPoints')
-  const minBossPointsRaw = c.req.query('minBossPoints')
-  const maxBossPointsRaw = c.req.query('maxBossPoints')
-  const minCharmPointsRaw = c.req.query('minCharmPoints')
-  const maxCharmPointsRaw = c.req.query('maxCharmPoints')
+  const minAchievementPointsRaw =
+    c.req.query('min_achievement_points') ?? c.req.query('minAchievementPoints')
+  const maxAchievementPointsRaw =
+    c.req.query('max_achievement_points') ?? c.req.query('maxAchievementPoints')
+  const minBossPointsRaw = c.req.query('min_boss_points') ?? c.req.query('minBossPoints')
+  const maxBossPointsRaw = c.req.query('max_boss_points') ?? c.req.query('maxBossPoints')
+  const minCharmPointsRaw = c.req.query('min_charm_points_total') ?? c.req.query('minCharmPoints')
+  const maxCharmPointsRaw = c.req.query('max_charm_points_total') ?? c.req.query('maxCharmPoints')
   const transferRaw = c.req.query('transfer')
-  const achievementSlugs = parseBazaarSlugFilterList(c.req.query('achievements'))
-  const bestiarySlugs = parseBazaarSlugFilterList(c.req.query('bestiary'))
-  const bosstiarySlugs = parseBazaarSlugFilterList(c.req.query('bosstiary'))
-  const outfitKeys = parseBazaarKeyFilterList(c.req.query('outfits'), { decodeUri: true })
-  const storeOutfitKeys = parseBazaarKeyFilterList(c.req.query('storeOutfits'), {
+  const achievementSlugs = parseBazaarSlugFilterList(
+    c.req.query('achievement_slugs') ?? c.req.query('achievements'),
+  )
+  const bestiarySlugs = parseBazaarSlugFilterList(
+    c.req.query('bestiary_slugs') ?? c.req.query('bestiary'),
+  )
+  const bosstiarySlugs = parseBazaarSlugFilterList(
+    c.req.query('bosstiary_slugs') ?? c.req.query('bosstiary'),
+  )
+  const outfitKeys = parseBazaarKeyFilterList(
+    c.req.query('outfit_keys') ?? c.req.query('outfits'),
+    { decodeUri: true },
+  )
+  const storeOutfitKeys = parseBazaarKeyFilterList(
+    c.req.query('store_outfit_keys') ?? c.req.query('storeOutfits'),
+    { decodeUri: true },
+  )
+  const mountIds = parseBazaarSlugFilterList(c.req.query('mount_ids') ?? c.req.query('mounts'))
+  const storeMountIds = parseBazaarSlugFilterList(
+    c.req.query('store_mount_ids') ?? c.req.query('storeMounts'),
+  )
+  const questKeys = parseBazaarKeyFilterList(c.req.query('quest_keys') ?? c.req.query('quests'), {
     decodeUri: true,
   })
-  const mountIds = parseBazaarSlugFilterList(c.req.query('mounts'))
-  const storeMountIds = parseBazaarSlugFilterList(c.req.query('storeMounts'))
-  const questKeys = parseBazaarKeyFilterList(c.req.query('quests'), { decodeUri: true })
-  const featuredItemKeys = parseBazaarKeyFilterList(c.req.query('featuredItems'), {
-    decodeUri: true,
-  })
+  const featuredItemKeys = parseBazaarKeyFilterList(
+    c.req.query('featured_item_keys') ?? c.req.query('featuredItems'),
+    { decodeUri: true },
+  )
 
   const minAchievementPoints =
     minAchievementPointsRaw != null && minAchievementPointsRaw !== ''
@@ -136,8 +155,10 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
   const maxCharmPoints =
     maxCharmPointsRaw != null && maxCharmPointsRaw !== '' ? Number(maxCharmPointsRaw) : undefined
 
-  const minAnimusMasteriesRaw = c.req.query('minAnimusMasteries')
-  const maxAnimusMasteriesRaw = c.req.query('maxAnimusMasteries')
+  const minAnimusMasteriesRaw =
+    c.req.query('min_animus_masteries') ?? c.req.query('minAnimusMasteries')
+  const maxAnimusMasteriesRaw =
+    c.req.query('max_animus_masteries') ?? c.req.query('maxAnimusMasteries')
   const minAnimusMasteries =
     minAnimusMasteriesRaw != null && minAnimusMasteriesRaw !== ''
       ? Number(minAnimusMasteriesRaw)
@@ -147,89 +168,91 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
       ? Number(maxAnimusMasteriesRaw)
       : undefined
 
-  const skillParam = c.req.query('skill')?.trim() ?? ''
+  const skillParam = (c.req.query('skill_key') ?? c.req.query('skill'))?.trim() ?? ''
   const skillKey =
     skillParam && isBazaarSkillFilterKey(skillParam) ? skillParam : undefined
 
-  const minSkillRaw = c.req.query('minSkill')
-  const maxSkillRaw = c.req.query('maxSkill')
+  const minSkillRaw = c.req.query('min_skill_value') ?? c.req.query('minSkill')
+  const maxSkillRaw = c.req.query('max_skill_value') ?? c.req.query('maxSkill')
   const minSkill =
     minSkillRaw != null && minSkillRaw !== '' ? Number(minSkillRaw) : undefined
   const maxSkill =
     maxSkillRaw != null && maxSkillRaw !== '' ? Number(maxSkillRaw) : undefined
 
   const finiteErr = firstInvalidFiniteOptional([
-    { key: 'minLevel', value: minLevel },
-    { key: 'maxLevel', value: maxLevel },
-    { key: 'minBid', value: minBid },
-    { key: 'maxBid', value: maxBid },
-    { key: 'minAchievementPoints', value: minAchievementPoints },
-    { key: 'minBossPoints', value: minBossPoints },
-    { key: 'maxAchievementPoints', value: maxAchievementPoints },
-    { key: 'maxBossPoints', value: maxBossPoints },
-    { key: 'minCharmPoints', value: minCharmPoints },
-    { key: 'maxCharmPoints', value: maxCharmPoints },
-    { key: 'minAnimusMasteries', value: minAnimusMasteries },
-    { key: 'maxAnimusMasteries', value: maxAnimusMasteries },
-    { key: 'minSkill', value: minSkill },
-    { key: 'maxSkill', value: maxSkill },
+    { key: 'min_level', value: minLevel },
+    { key: 'max_level', value: maxLevel },
+    { key: 'min_bid_value', value: minBid },
+    { key: 'max_bid_value', value: maxBid },
+    { key: 'min_achievement_points', value: minAchievementPoints },
+    { key: 'min_boss_points', value: minBossPoints },
+    { key: 'max_achievement_points', value: maxAchievementPoints },
+    { key: 'max_boss_points', value: maxBossPoints },
+    { key: 'min_charm_points_total', value: minCharmPoints },
+    { key: 'max_charm_points_total', value: maxCharmPoints },
+    { key: 'min_animus_masteries', value: minAnimusMasteries },
+    { key: 'max_animus_masteries', value: maxAnimusMasteries },
+    { key: 'min_skill_value', value: minSkill },
+    { key: 'max_skill_value', value: maxSkill },
   ])
   if (finiteErr) return c.json({ error: finiteErr }, 400)
 
   const conditions: SQL[] = []
 
+  const firstSs = firstServerSaveOnOrAfterAuctionEndSql(auction.auctionEnd)
+
   if (scope === 'current') {
-    const live = and(isNotNull(auctions.auctionEnd), gt(auctions.auctionEnd, now))
+    const live = and(isNotNull(auction.auctionEnd), lte(sql`now()`, firstSs))
     if (live) conditions.push(live)
   } else if (scope === 'historical') {
-    const past = or(isNull(auctions.auctionEnd), lte(auctions.auctionEnd, now))
+    const past = or(isNull(auction.auctionEnd), gt(sql`now()`, firstSs))
     if (past) conditions.push(past)
   }
 
   if (worldRaw) {
     const w = sqlLikeFragment(worldRaw)
-    if (w) conditions.push(ilike(auctions.world, `%${w}%`))
+    if (w) conditions.push(ilike(auction.world, `%${w}%`))
   }
   if (qRaw) {
     const q = sqlLikeFragment(qRaw)
-    if (q) conditions.push(ilike(auctions.characterName, `%${q}%`))
+    if (q) conditions.push(ilike(auction.characterName, `%${q}%`))
   }
   if (vocationRaw && isBazaarVocationSlug(vocationRaw)) {
     const vals = bazaarVocationDbValues(vocationRaw)
-    conditions.push(inArray(auctions.vocation, [...vals]))
+    conditions.push(inArray(auction.vocation, [...vals]))
   }
-  if (minLevel != null) conditions.push(gte(auctions.level, minLevel))
-  if (maxLevel != null) conditions.push(lte(auctions.level, maxLevel))
-  if (minBid != null) conditions.push(gte(auctions.bidValue, minBid))
-  if (maxBid != null) conditions.push(lte(auctions.bidValue, maxBid))
+  if (minLevel != null) conditions.push(gte(auction.level, minLevel))
+  if (maxLevel != null) conditions.push(lte(auction.level, maxLevel))
+  if (minBid != null) conditions.push(gte(auction.bidValue, minBid))
+  if (maxBid != null) conditions.push(lte(auction.bidValue, maxBid))
 
   if (minAchievementPoints != null) {
     conditions.push(
-      gte(sql`COALESCE(${auctions.achievementPoints}, 0)`, minAchievementPoints),
+      gte(sql`COALESCE(${auction.achievementPoints}, 0)`, minAchievementPoints),
     )
   }
   if (minBossPoints != null) {
-    conditions.push(gte(sql`COALESCE(${auctions.bossPoints}, 0)`, minBossPoints))
+    conditions.push(gte(sql`COALESCE(${auction.bossPoints}, 0)`, minBossPoints))
   }
   if (maxAchievementPoints != null) {
     conditions.push(
-      lte(sql`COALESCE(${auctions.achievementPoints}, 0)`, maxAchievementPoints),
+      lte(sql`COALESCE(${auction.achievementPoints}, 0)`, maxAchievementPoints),
     )
   }
   if (maxBossPoints != null) {
-    conditions.push(lte(sql`COALESCE(${auctions.bossPoints}, 0)`, maxBossPoints))
+    conditions.push(lte(sql`COALESCE(${auction.bossPoints}, 0)`, maxBossPoints))
   }
   if (minCharmPoints != null) {
-    conditions.push(gte(sql`COALESCE(${auctions.charmPointsTotal}, 0)`, minCharmPoints))
+    conditions.push(gte(sql`COALESCE(${auction.charmPointsTotal}, 0)`, minCharmPoints))
   }
   if (maxCharmPoints != null) {
-    conditions.push(lte(sql`COALESCE(${auctions.charmPointsTotal}, 0)`, maxCharmPoints))
+    conditions.push(lte(sql`COALESCE(${auction.charmPointsTotal}, 0)`, maxCharmPoints))
   }
   if (minAnimusMasteries != null) {
-    conditions.push(gte(sql`COALESCE(${auctions.animusMasteries}, 0)`, minAnimusMasteries))
+    conditions.push(gte(sql`COALESCE(${auction.animusMasteries}, 0)`, minAnimusMasteries))
   }
   if (maxAnimusMasteries != null) {
-    conditions.push(lte(sql`COALESCE(${auctions.animusMasteries}, 0)`, maxAnimusMasteries))
+    conditions.push(lte(sql`COALESCE(${auction.animusMasteries}, 0)`, maxAnimusMasteries))
   }
   if (skillKey && (minSkill != null || maxSkill != null)) {
     const expr = bazaarSkillValueExpr(skillKey)
@@ -237,7 +260,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     if (maxSkill != null) conditions.push(lte(expr, maxSkill))
   }
   if (transferRaw === '1') {
-    conditions.push(eq(auctions.transfer, true))
+    conditions.push(eq(auction.transfer, true))
   }
 
   if (achievementSlugs.length > 0) {
@@ -245,7 +268,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
       sql`EXISTS (
         SELECT 1 FROM compendium_achievements ca
         WHERE ca.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
-        AND ca.owner_id = ${auctions.id}
+        AND ca.owner_id = ${auction.id}
         AND ca.slug IN (${sql.join(
           achievementSlugs.map((s) => sql`${s}`),
           sql`, `,
@@ -258,7 +281,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
       sql`EXISTS (
         SELECT 1 FROM compendium_bestiary cb
         WHERE cb.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
-        AND cb.owner_id = ${auctions.id} AND cb.slug = ${slug}
+        AND cb.owner_id = ${auction.id} AND cb.slug = ${slug}
       )`,
     )
   }
@@ -267,7 +290,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
       sql`EXISTS (
         SELECT 1 FROM compendium_bosstiary cbo
         WHERE cbo.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
-        AND cbo.owner_id = ${auctions.id} AND cbo.slug = ${slug}
+        AND cbo.owner_id = ${auction.id} AND cbo.slug = ${slug}
       )`,
     )
   }
@@ -283,7 +306,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     conditions.push(
       sql`EXISTS (
         SELECT 1 FROM auction_outfits o
-        WHERE o.auction_row_id = ${auctions.id}
+        WHERE o.auction_row_id = ${auction.id}
         AND o.type IN (${typeList})
         AND o.look_type_id IN (${inList})
       )`,
@@ -301,7 +324,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     conditions.push(
       sql`EXISTS (
         SELECT 1 FROM auction_store_outfits so
-        WHERE so.auction_row_id = ${auctions.id}
+        WHERE so.auction_row_id = ${auction.id}
         AND so.type IN (${typeList})
         AND so.look_type_id IN (${inList})
       )`,
@@ -311,7 +334,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     conditions.push(
       sql`EXISTS (
         SELECT 1 FROM auction_mounts m
-        WHERE m.auction_row_id = ${auctions.id} AND m.mount_id = ${mid}
+        WHERE m.auction_row_id = ${auction.id} AND m.mount_id = ${mid}
       )`,
     )
   }
@@ -319,7 +342,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     conditions.push(
       sql`EXISTS (
         SELECT 1 FROM auction_store_mounts sm
-        WHERE sm.auction_row_id = ${auctions.id} AND sm.mount_id = ${mid}
+        WHERE sm.auction_row_id = ${auction.id} AND sm.mount_id = ${mid}
       )`,
     )
   }
@@ -327,7 +350,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     conditions.push(
       sql`EXISTS (
         SELECT 1 FROM auction_quests q
-        WHERE q.auction_row_id = ${auctions.id} AND q.quest_key = ${qk}
+        WHERE q.auction_row_id = ${auction.id} AND q.quest_key = ${qk}
       )`,
     )
   }
@@ -335,7 +358,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     conditions.push(
       sql`EXISTS (
         SELECT 1 FROM auction_featured_items fi
-        WHERE fi.auction_row_id = ${auctions.id} AND fi.item_key = ${ik}
+        WHERE fi.auction_row_id = ${auction.id} AND fi.item_key = ${ik}
       )`,
     )
   }
@@ -346,63 +369,65 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
   const primaryOrderBy = (() => {
     switch (sort) {
       case 'auction_end_asc':
-        return asc(auctions.auctionEnd)
+        return asc(auction.auctionEnd)
       case 'level_desc':
-        return desc(auctions.level)
+        return desc(auction.level)
       case 'level_asc':
-        return asc(auctions.level)
-      case 'bid_desc':
-        return desc(auctions.bidValue)
-      case 'bid_asc':
-        return asc(auctions.bidValue)
-      case 'name_asc':
-        return asc(auctions.characterName)
-      case 'name_desc':
-        return desc(auctions.characterName)
-      case 'scraped_desc':
-        return desc(auctions.scrapedAt)
+        return asc(auction.level)
+      case 'bid_value_desc':
+        return desc(auction.bidValue)
+      case 'bid_value_asc':
+        return asc(auction.bidValue)
+      case 'character_name_asc':
+        return asc(auction.characterName)
+      case 'character_name_desc':
+        return desc(auction.characterName)
+      case 'updated_at_desc':
+        return desc(auction.updatedAt)
+      case 'updated_at_asc':
+        return asc(auction.updatedAt)
       case 'achievement_points_desc':
-        return desc(sql`COALESCE(${auctions.achievementPoints}, 0)`)
+        return desc(sql`COALESCE(${auction.achievementPoints}, 0)`)
       case 'achievement_points_asc':
-        return asc(sql`COALESCE(${auctions.achievementPoints}, 0)`)
+        return asc(sql`COALESCE(${auction.achievementPoints}, 0)`)
       case 'boss_points_desc':
-        return desc(sql`COALESCE(${auctions.bossPoints}, 0)`)
+        return desc(sql`COALESCE(${auction.bossPoints}, 0)`)
       case 'boss_points_asc':
-        return asc(sql`COALESCE(${auctions.bossPoints}, 0)`)
-      case 'charm_points_desc':
-        return desc(sql`COALESCE(${auctions.charmPointsTotal}, 0)`)
-      case 'charm_points_asc':
-        return asc(sql`COALESCE(${auctions.charmPointsTotal}, 0)`)
+        return asc(sql`COALESCE(${auction.bossPoints}, 0)`)
+      case 'charm_points_total_desc':
+        return desc(sql`COALESCE(${auction.charmPointsTotal}, 0)`)
+      case 'charm_points_total_asc':
+        return asc(sql`COALESCE(${auction.charmPointsTotal}, 0)`)
       case 'auction_end_desc':
       default:
-        return desc(auctions.auctionEnd)
+        return desc(auction.auctionEnd)
     }
   })()
 
   const base = db
     .select({
-      auctionId: auctions.auctionId,
-      bidValue: auctions.bidValue,
-      hasBeenBidded: auctions.hasBeenBidded,
-      auctionEnd: auctions.auctionEnd,
-      scrapedAt: auctions.scrapedAt,
-      listing: auctions,
+      auctionId: auction.auctionId,
+      bidValue: auction.bidValue,
+      hasBeenBidded: auction.hasBeenBidded,
+      auctionEnd: auction.auctionEnd,
+      updatedAt: auction.updatedAt,
+      listing: auction,
       character: characters,
     })
-    .from(auctions)
-    .leftJoin(characters, eq(auctions.characterName, characters.name))
+    .from(auction)
+    .leftJoin(characters, eq(auction.characterName, characters.name))
 
   const scoped = whereSql ? base.where(whereSql) : base
 
   const countBase = db
     .select({ total: count() })
-    .from(auctions)
-    .leftJoin(characters, eq(auctions.characterName, characters.name))
+    .from(auction)
+    .leftJoin(characters, eq(auction.characterName, characters.name))
   const countScoped = whereSql ? countBase.where(whereSql) : countBase
 
   const [countRow, rows] = await Promise.all([
     countScoped,
-    scoped.orderBy(primaryOrderBy, desc(auctions.id)).offset(offset).limit(limit),
+    scoped.orderBy(primaryOrderBy, desc(auction.id)).offset(offset).limit(limit),
   ])
 
   const total = Number(countRow[0]?.total ?? 0)
@@ -454,8 +479,8 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
       bidValue: r.bidValue,
       hasBeenBidded: r.hasBeenBidded,
       auctionEnd: r.auctionEnd?.toISOString() ?? null,
-      scrapedAt: r.scrapedAt.toISOString(),
-      character: serializeBazaarListCharacter(
+      updatedAt: r.updatedAt.toISOString(),
+      character: serializeAuctionListCharacter(
         r.listing,
         r.character,
         countMap.get(r.listing.id) ?? {

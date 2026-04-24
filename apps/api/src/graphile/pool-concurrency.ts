@@ -15,8 +15,24 @@ export function graphileBazaarPoolConcurrency(): number {
 }
 
 /**
- * Rarity catalog rebuild + boss chances rebuild run in a **separate** Graphile pool so they
- * can execute in parallel with each other and **with** bazaar work. Default `2`.
+ * Tibia Data API package domains. Default `2`.
+ * Override: `API_GRAPHILE_TIBIA_DATA_CONCURRENCY`
+ */
+export function graphileTibiaDataPoolConcurrency(): number {
+  return readIntEnv('API_GRAPHILE_TIBIA_DATA_CONCURRENCY', 2, 1)
+}
+
+/**
+ * TibiaWiki package domains + rarity synthetic job. Default `2`.
+ * Override: `API_GRAPHILE_TIBIA_WIKI_CONCURRENCY`
+ */
+export function graphileTibiaWikiPoolConcurrency(): number {
+  return readIntEnv('API_GRAPHILE_TIBIA_WIKI_CONCURRENCY', 2, 1)
+}
+
+/**
+ * @deprecated Use {@link graphileTibiaDataPoolConcurrency} and {@link graphileTibiaWikiPoolConcurrency}.
+ * Kept for a transition if external tooling still sets `API_GRAPHILE_GENERATION_CONCURRENCY`.
  */
 export function graphileGenerationPoolConcurrency(): number {
   return readIntEnv('API_GRAPHILE_GENERATION_CONCURRENCY', 2, 1)

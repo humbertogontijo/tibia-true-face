@@ -1,21 +1,21 @@
 import { asc, eq } from 'drizzle-orm'
 import {
+  auction,
   auctionMounts,
   auctionOutfits,
   auctionStoreItems,
   auctionStoreMounts,
   auctionStoreOutfits,
-  auctions,
 } from '@tibiagram/db/schema'
 import type { BazaarOutfitEntry, BazaarStoreItemRow } from '@tibiagram/shared'
 import { db } from '../lib/db'
 
 /**
- * Bazaar snapshot columns live on `auctions`, not on `characters`. Expose them on GET
+ * Listing snapshot columns live on `auction`, not on `characters`. Expose them on GET
  * `/characters/:id` so profile/modal parity with bazaar list cards (skills, point tallies, etc.).
  */
 export function auctionListingFieldsForPublicResponse(
-  listing: typeof auctions.$inferSelect | null,
+  listing: typeof auction.$inferSelect | null,
 ): Record<string, unknown> {
   if (!listing) return {}
   return {

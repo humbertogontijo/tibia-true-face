@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { useRouter } from '@/i18n/navigation'
 import { Menu } from '@base-ui/react/menu'
-import type { CharacterCardModel } from '@/components/character-card'
+import type { CharacterCardModel } from '@/components/character-card-types'
 import { MeatballMenu, menuItemClass } from '@/components/meatball-menu'
 import {
   accountCharacterEditPath,

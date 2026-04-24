@@ -14,7 +14,7 @@ import {
   auctionMounts,
   auctionOutfits,
   auctionQuests,
-  auctions,
+  auction,
   characters,
   compendiumAchievements,
   compendiumBestiary,
@@ -123,7 +123,7 @@ export async function liveAchievementHolderCountsBySlug(
       UNION ALL
       SELECT ca.slug, c.id AS cid
       FROM compendium_achievements ca
-      INNER JOIN auctions a ON a.id = ca.owner_id
+      INNER JOIN auction a ON a.id = ca.owner_id
       INNER JOIN characters c ON c.name = a.character_name
       WHERE ca.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
       AND ${sqlWhereSlugIn(sql`ca.slug`, slugs)}
@@ -148,7 +148,7 @@ export async function liveBestiaryHolderCountsBySlug(
       UNION ALL
       SELECT cb.slug, c.id AS cid
       FROM compendium_bestiary cb
-      INNER JOIN auctions a ON a.id = cb.owner_id
+      INNER JOIN auction a ON a.id = cb.owner_id
       INNER JOIN characters c ON c.name = a.character_name
       WHERE cb.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
       AND ${sqlWhereSlugIn(sql`cb.slug`, slugs)}
@@ -173,7 +173,7 @@ export async function liveBosstiaryHolderCountsBySlug(
       UNION ALL
       SELECT cb.slug, c.id AS cid
       FROM compendium_bosstiary cb
-      INNER JOIN auctions a ON a.id = cb.owner_id
+      INNER JOIN auction a ON a.id = cb.owner_id
       INNER JOIN characters c ON c.name = a.character_name
       WHERE cb.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
       AND ${sqlWhereSlugIn(sql`cb.slug`, slugs)}
@@ -192,7 +192,7 @@ export async function liveItemHolderCountsBySlug(
   const res = await db.execute(sql`
     SELECT fi.item_key::text AS slug, COUNT(DISTINCT c.id)::int AS n
     FROM auction_featured_items fi
-    INNER JOIN auctions a ON a.id = fi.auction_row_id
+    INNER JOIN auction a ON a.id = fi.auction_row_id
     INNER JOIN characters c ON c.name = a.character_name
     WHERE ${sqlWhereSlugIn(sql`fi.item_key`, itemKeys)}
     GROUP BY fi.item_key
@@ -208,7 +208,7 @@ export async function liveQuestHolderCountsBySlug(
   const res = await db.execute(sql`
     SELECT q.quest_key::text AS slug, COUNT(DISTINCT c.id)::int AS n
     FROM auction_quests q
-    INNER JOIN auctions a ON a.id = q.auction_row_id
+    INNER JOIN auction a ON a.id = q.auction_row_id
     INNER JOIN characters c ON c.name = a.character_name
     WHERE ${sqlWhereSlugIn(sql`q.quest_key`, questKeys)}
     GROUP BY q.quest_key
@@ -243,7 +243,7 @@ export async function liveOutfitSexHolderCountsBySlug(
   const res = await db.execute(sql`
     SELECT o.look_type_id::text AS look_type_id, o.type::int AS typ, COUNT(DISTINCT c.id)::int AS n
     FROM auction_outfits o
-    INNER JOIN auctions a ON a.id = o.auction_row_id
+    INNER JOIN auction a ON a.id = o.auction_row_id
     INNER JOIN characters c ON c.name = a.character_name
     WHERE (o.look_type_id, o.type) IN (${sql.join(
       pairList.map((p) => sql`(${p.lookTypeId}, ${p.type})`),
@@ -280,7 +280,7 @@ export async function liveMountHolderCountsBySlug(
   const res = await db.execute(sql`
     SELECT m.mount_id::text AS slug, COUNT(DISTINCT c.id)::int AS n
     FROM auction_mounts m
-    INNER JOIN auctions a ON a.id = m.auction_row_id
+    INNER JOIN auction a ON a.id = m.auction_row_id
     INNER JOIN characters c ON c.name = a.character_name
     WHERE ${sqlWhereSlugIn(sql`m.mount_id`, mountIds)}
     GROUP BY m.mount_id
@@ -449,8 +449,8 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
           cid: characters.id,
         })
         .from(compendiumAchievements)
-        .innerJoin(auctions, eq(compendiumAchievements.ownerId, auctions.id))
-        .innerJoin(characters, eq(characters.name, auctions.characterName))
+        .innerJoin(auction, eq(compendiumAchievements.ownerId, auction.id))
+        .innerJoin(characters, eq(characters.name, auction.characterName))
         .where(eq(compendiumAchievements.ownerKind, compendiumOwner.auction)),
     ).as('u')
 
@@ -468,8 +468,8 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
           cid: characters.id,
         })
         .from(compendiumBestiary)
-        .innerJoin(auctions, eq(compendiumBestiary.ownerId, auctions.id))
-        .innerJoin(characters, eq(characters.name, auctions.characterName))
+        .innerJoin(auction, eq(compendiumBestiary.ownerId, auction.id))
+        .innerJoin(characters, eq(characters.name, auction.characterName))
         .where(eq(compendiumBestiary.ownerKind, compendiumOwner.auction)),
     ).as('u')
 
@@ -487,8 +487,8 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
           cid: characters.id,
         })
         .from(compendiumBosstiary)
-        .innerJoin(auctions, eq(compendiumBosstiary.ownerId, auctions.id))
-        .innerJoin(characters, eq(characters.name, auctions.characterName))
+        .innerJoin(auction, eq(compendiumBosstiary.ownerId, auction.id))
+        .innerJoin(characters, eq(characters.name, auction.characterName))
         .where(eq(compendiumBosstiary.ownerKind, compendiumOwner.auction)),
     ).as('u')
 
@@ -498,8 +498,8 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
         cid: characters.id,
       })
       .from(auctionMounts)
-      .innerJoin(auctions, eq(auctionMounts.auctionRowId, auctions.id))
-      .innerJoin(characters, eq(characters.name, auctions.characterName))
+      .innerJoin(auction, eq(auctionMounts.auctionRowId, auction.id))
+      .innerJoin(characters, eq(characters.name, auction.characterName))
       .as('mu')
 
     const [, outfitGrouped] = await Promise.all([
@@ -548,8 +548,8 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
               holderCount: sql`count(distinct ${characters.id})::int`.mapWith(Number).as('holderCount'),
             })
             .from(auctionQuests)
-            .innerJoin(auctions, eq(auctionQuests.auctionRowId, auctions.id))
-            .innerJoin(characters, eq(characters.name, auctions.characterName))
+            .innerJoin(auction, eq(auctionQuests.auctionRowId, auction.id))
+            .innerJoin(characters, eq(characters.name, auction.characterName))
             .groupBy(auctionQuests.questKey),
         ),
         q.insert(rarityCatalog).select(
@@ -560,8 +560,8 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
               holderCount: sql`count(distinct ${characters.id})::int`.mapWith(Number).as('holderCount'),
             })
             .from(auctionFeaturedItems)
-            .innerJoin(auctions, eq(auctionFeaturedItems.auctionRowId, auctions.id))
-            .innerJoin(characters, eq(characters.name, auctions.characterName))
+            .innerJoin(auction, eq(auctionFeaturedItems.auctionRowId, auction.id))
+            .innerJoin(characters, eq(characters.name, auction.characterName))
             .groupBy(auctionFeaturedItems.itemKey),
         ),
         q.insert(rarityCatalog).select(
@@ -582,8 +582,8 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
           holderCount: sql`count(distinct ${characters.id})::int`.mapWith(Number).as('holderCount'),
         })
         .from(auctionOutfits)
-        .innerJoin(auctions, eq(auctionOutfits.auctionRowId, auctions.id))
-        .innerJoin(characters, eq(characters.name, auctions.characterName))
+        .innerJoin(auction, eq(auctionOutfits.auctionRowId, auction.id))
+        .innerJoin(characters, eq(characters.name, auction.characterName))
         .groupBy(auctionOutfits.lookTypeId, auctionOutfits.type),
     ])
 

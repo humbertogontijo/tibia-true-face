@@ -6,9 +6,9 @@ export { DEFAULT_DATABASE_URL, getDatabaseUrl } from './databaseConfig'
 export * from './schema'
 export { snowflakeColumn } from './snowflakeColumn'
 export {
-  upsertFromBazaarAuction,
+  upsertFromAuction,
   updateAuctionsFromListBlocks,
-} from './bazaarPersist'
+} from './auctionPersist'
 export {
   replaceCharacterInputCompendium,
   loadCharacterInputCompendium,
@@ -35,7 +35,7 @@ export {
   getRarityPopulationSnapshot,
   type RarityPopulationSnapshot,
 } from './rarityCatalog'
-export { hashBazaarAuctionHtml } from './bazaarHtml'
+export { hashAuctionHtml } from './auctionHtml'
 
 export function createDb(connectionString: string) {
   const client = postgres(connectionString)

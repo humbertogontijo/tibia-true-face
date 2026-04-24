@@ -193,7 +193,7 @@ export function CharacterListingStoreExtrasContent({ c }: { c: PublicCharacter }
         <Card className="w-full gap-0 py-0 sm:gap-0 sm:py-0">
           <CardContent className="w-full overflow-x-auto p-0 font-sans text-sm antialiased">
             <div className="min-w-0">
-              <Table variant="borderless" className="w-full" font="normal">
+              <Table className="w-full">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('storeItem')}</TableHead>

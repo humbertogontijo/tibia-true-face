@@ -9,6 +9,7 @@ import { Link, usePathname } from '@/i18n/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { AppPreferencesMenu } from '@/components/app-preferences-menu'
+import { ThemeToggleButton } from '@/components/theme-toggle-button'
 import { cn } from '@/lib/utils'
 
 const navPaths = [
@@ -115,6 +116,7 @@ export function Nav() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <ThemeToggleButton />
           <AppPreferencesMenu />
           <span className="hidden h-9 w-px bg-border/70 lg:block" aria-hidden />
           <Button

@@ -5,10 +5,11 @@
  * Fast (UTC server-save hour): 500ms for both (`TIBIA_SERVER_SAVE_UTC_HOUR`).
  */
 
+import { TIBIA_SERVER_SAVE_UTC_HOUR } from './tibiaDailySchedule'
+
 const MINUTE_MS = 60_000
 
-/** UTC hour used for faster pacing and server-save blockout logic. */
-export const TIBIA_SERVER_SAVE_UTC_HOUR = 8
+export { TIBIA_SERVER_SAVE_UTC_HOUR }
 
 /**
  * Skip work from 15 minutes before until 5 minutes after daily server save

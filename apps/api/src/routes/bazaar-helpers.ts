@@ -7,7 +7,7 @@ import {
   type SQL,
 } from 'drizzle-orm'
 import {
-  auctions,
+  auction,
   auctionMounts,
   auctionOutfits,
   auctionStoreItems,
@@ -19,7 +19,7 @@ import type { BazaarSkillFilterKey } from '@tibiagram/shared'
 import { db } from '../lib/db'
 
 export function bazaarSkillValueExpr(key: BazaarSkillFilterKey): SQL {
-  const j = auctions.skills
+  const j = auction.skills
   switch (key) {
     case 'axe':
       return sql`COALESCE((${j}->>'axe')::double precision, 0)`
@@ -69,7 +69,7 @@ export function parseOutfitFilterKey(key: string): {
   return { lookTypeIds, tier }
 }
 
-export type Listing = typeof auctions.$inferSelect
+export type Listing = typeof auction.$inferSelect
 export type Char = typeof characters.$inferSelect
 
 export type CatalogCounts = {
@@ -80,7 +80,7 @@ export type CatalogCounts = {
   storeLineCount: number
 }
 
-export function serializeBazaarListCharacter(
+export function serializeAuctionListCharacter(
   listing: Listing,
   c: Char | null,
   counts: CatalogCounts,

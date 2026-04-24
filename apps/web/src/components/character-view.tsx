@@ -38,6 +38,7 @@ import {
 } from '@/lib/bazaarRarityStyle'
 import { enrichAchievementRowsFromCatalog } from '@/lib/enrichAchievementRows'
 import { cn } from '@/lib/utils'
+import { publicCharacterToCardModel } from '@/lib/publicCharacterToCardModel'
 import type {
   AchievementSlugSourceRow,
   CharacterAchievementRow,
@@ -65,11 +66,10 @@ import {
 import { SiteSection } from '@/components/site-section'
 import { CharacterSkillBars } from '@/components/character-skill-bars'
 import {
-  CHARACTER_CARD_OUTFIT_PREVIEW_PX,
   CharacterCardCompactLayout,
-  type CharacterCardModel,
-  type CharacterCardOutfitPreviewMode,
 } from '@/components/character-card'
+import { CHARACTER_CARD_OUTFIT_PREVIEW_PX } from '@/components/character-card-constants'
+import type { CharacterCardOutfitPreviewMode } from '@/components/character-card-types'
 function skillLabel(key: string): string {
   if (key.length <= 1) return key.toUpperCase()
   return key.slice(0, 1).toUpperCase() + key.slice(1)
@@ -159,27 +159,6 @@ function mergedCharacterRarityPct(
 ): number {
   const k = key?.trim() || null
   return mergePopulationPct(metric, k, primary) ?? 0
-}
-
-export function publicCharacterToCardModel(c: PublicCharacter): CharacterCardModel {
-  return {
-    id: c.id,
-    name: c.name,
-    world: c.world,
-    level: c.level,
-    vocation: c.vocation,
-    sex: c.sex,
-    achievementPoints: c.achievementPoints,
-    bossPoints: c.bossPoints,
-    huntingTaskPoints: c.huntingTaskPoints,
-    charmPointsTotal: c.charmPointsTotal,
-    gemLesser: c.gemLesser,
-    gemRegular: c.gemRegular,
-    gemGreater: c.gemGreater,
-    animusMasteries: c.animusMasteries,
-    transfer: c.transfer,
-    outfit: c.outfit,
-  }
 }
 
 export type CharacterViewProps = {
@@ -279,14 +258,22 @@ export function CharacterView({
           </div>
           {achievementRows.length > 0 ? (
             <p className="text-xs line-clamp-3">
-              {achievementRows.slice(0, 8).map((row, i) => (
+              {achievementRows.slice(0, 8).map((row, i) => {
+                const achPct = mergedCharacterRarityPct(
+                  mergePopulationPct,
+                  'achievement',
+                  row.slug,
+                  rarity?.achievement?.[row.slug],
+                )
+                return (
                 <span key={`${row.slug}-${row.source}`}>
                   {i > 0 ? <span> · </span> : null}
                   <AchievementSpoilerTooltip spoiler={row.spoiler}>
-                    <span>{row.displayName}</span>
+                    <span className={cn(bazaarRarityTextClass(achPct))}>{row.displayName}</span>
                   </AchievementSpoilerTooltip>
                 </span>
-              ))}
+                )
+              })}
               {achievementRows.length > 8 ? (
                 <span>
                   {' '}
@@ -418,7 +405,7 @@ export function CharacterView({
                   </div>
                   <div>
                     <dt className="text-xs font-medium text-muted-foreground">{t('outfitLookTypeId')}</dt>
-                    <dd className="font-mono text-sm break-all">{character.outfit?.id ?? '—'}</dd>
+                    <dd className="text-sm break-all tabular-nums">{character.outfit?.id ?? '—'}</dd>
                   </div>
                   {mountLabel ? (
                     <div>
@@ -510,7 +497,7 @@ export function CharacterView({
                       : '',
                   )}
                 >
-                  <Table variant="borderless" className="w-full" font="normal">
+                  <Table className="w-full">
                     <TableHeader>
                       <TableRow>
                         <TableHead>{t('tableName')}</TableHead>
@@ -522,9 +509,19 @@ export function CharacterView({
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {achievementRows.map((row) => (
-                        <TableRow key={`${row.slug}-${row.source}`}>
-                          <TableCell>
+                      {achievementRows.map((row) => {
+                        const achPct = mergedCharacterRarityPct(
+                          mergePopulationPct,
+                          'achievement',
+                          row.slug,
+                          rarity?.achievement?.[row.slug],
+                        )
+                        return (
+                        <TableRow
+                          key={`${row.slug}-${row.source}`}
+                          className={bazaarRarityTableRowClass(achPct)}
+                        >
+                          <TableCell className={cn('text-sm', bazaarRarityTextClass(achPct))}>
                             <AchievementSpoilerTooltip spoiler={row.spoiler}>
                               <span>{row.displayName}</span>
                             </AchievementSpoilerTooltip>
@@ -560,7 +557,8 @@ export function CharacterView({
                             </Badge>
                           </TableCell>
                         </TableRow>
-                      ))}
+                        )
+                      })}
                     </TableBody>
                   </Table>
                 </div>
@@ -609,7 +607,7 @@ export function CharacterView({
                       isDialog ? 'max-h-[min(34vh,16rem)]' : 'max-h-96',
                     )}
                   >
-                    <Table variant="borderless" className="w-full" font="normal">
+                    <Table className="w-full">
                       <TableHeader>
                         <TableRow>
                           <TableHead className="w-16">{t('stepCol')}</TableHead>
@@ -682,7 +680,7 @@ export function CharacterView({
                       isDialog ? 'max-h-[min(34vh,16rem)]' : 'max-h-96',
                     )}
                   >
-                    <Table variant="borderless" className="w-full" font="normal">
+                    <Table className="w-full">
                       <TableHeader>
                         <TableRow>
                           <TableHead className="w-16">{t('stepCol')}</TableHead>

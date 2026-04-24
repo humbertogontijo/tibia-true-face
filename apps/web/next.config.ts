@@ -14,10 +14,8 @@ const monorepoRoot = path.resolve(
 );
 
 const nextConfig: NextConfig = {
-  experimental: {
-    turbo: {
-      root: monorepoRoot,
-    },
+  turbopack: {
+    root: monorepoRoot,
   },
   async headers() {
     return [

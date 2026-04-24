@@ -8,7 +8,7 @@ import {
 } from '@tibiagram/shared'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
-  auctions,
+  auction,
   characters,
   compendiumAchievements,
   compendiumBestiary,
@@ -19,7 +19,7 @@ import * as schema from './schema'
 
 type Db = PostgresJsDatabase<typeof schema>
 
-/** Bazaar compendium slices are tied to `characters.auction_id`, not merged across name. */
+/** Auction compendium slices are tied to `characters.auction_id`, not merged across name. */
 
 export async function getEffectiveAchievementSlugs(
   db: Db,
@@ -48,11 +48,11 @@ export async function getEffectiveAchievementSlugs(
       ? await db
           .select({ slug: compendiumAchievements.slug })
           .from(compendiumAchievements)
-          .innerJoin(auctions, eq(compendiumAchievements.ownerId, auctions.id))
+          .innerJoin(auction, eq(compendiumAchievements.ownerId, auction.id))
           .where(
             and(
               eq(compendiumAchievements.ownerKind, compendiumOwner.auction),
-              eq(auctions.auctionId, linkedAuctionId),
+              eq(auction.auctionId, linkedAuctionId),
             ),
           )
       : []
@@ -62,7 +62,7 @@ export async function getEffectiveAchievementSlugs(
   )
 }
 
-/** Effective bestiary: linked bazaar listing (`characters.auction_id`), then merge with user input. */
+/** Effective bestiary: linked auction listing (`characters.auction_id`), then merge with user input. */
 export async function getEffectiveBestiaryProgress(
   db: Db,
   characterId: string,
@@ -102,11 +102,11 @@ export async function getEffectiveBestiaryProgress(
             displayName: compendiumBestiary.displayName,
           })
           .from(compendiumBestiary)
-          .innerJoin(auctions, eq(compendiumBestiary.ownerId, auctions.id))
+          .innerJoin(auction, eq(compendiumBestiary.ownerId, auction.id))
           .where(
             and(
               eq(compendiumBestiary.ownerKind, compendiumOwner.auction),
-              eq(auctions.auctionId, linkedAuctionId),
+              eq(auction.auctionId, linkedAuctionId),
             ),
           )
       : []
@@ -179,11 +179,11 @@ export async function getEffectiveBosstiaryProgress(
             displayName: compendiumBosstiary.displayName,
           })
           .from(compendiumBosstiary)
-          .innerJoin(auctions, eq(compendiumBosstiary.ownerId, auctions.id))
+          .innerJoin(auction, eq(compendiumBosstiary.ownerId, auction.id))
           .where(
             and(
               eq(compendiumBosstiary.ownerKind, compendiumOwner.auction),
-              eq(auctions.auctionId, linkedAuctionId),
+              eq(auction.auctionId, linkedAuctionId),
             ),
           )
       : []

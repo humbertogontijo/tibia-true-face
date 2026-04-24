@@ -18,16 +18,17 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@tibiagram/tibia-data": "workspace:*",
     "@tibiagram/tibia-official": "workspace:*",
     "@tibiagram/shared": "workspace:*",
     "@tibiagram/tibia-wiki": "workspace:*",
     "@tibiagram/worker": "workspace:*",
-    "drizzle-orm": "^0.38.3",
+    "drizzle-orm": "^0.45.2",
     "graphile-worker": "^0.16.6",
-    "postgres": "^3.4.5"
+    "postgres": "^3.4.9"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.30.1",
-    "typescript": "^5.7.3"
+    "drizzle-kit": "^0.31.10",
+    "typescript": "^6.0.3"
   }
 }

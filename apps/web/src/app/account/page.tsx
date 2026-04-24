@@ -5,10 +5,8 @@ import { useTranslations } from 'next-intl'
 import { Link, useRouter } from '@/i18n/navigation'
 import { authClient } from '@/lib/auth-client'
 import { api } from '@/lib/api'
-import {
-  CharacterCard,
-  type CharacterCardModel,
-} from '@/components/character-card'
+import { CharacterCard } from '@/components/character-card'
+import type { CharacterCardModel } from '@/components/character-card-types'
 import { CharacterCardAccountMenu } from '@/components/character-card-menus'
 import { AccountDialog } from '@/components/account-dialog'
 import { PageHeader } from '@/components/page-header'

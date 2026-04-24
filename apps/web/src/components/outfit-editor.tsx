@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/select'
 import { TibiaOutfitPreview } from '@/components/tibia-outfit-preview'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
+import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import {
   OUTFIT_ROWS,
@@ -40,15 +41,13 @@ import {
   type TibiaOutfitColors,
 } from '@/lib/outfitLookTypes'
 
-const SLOT_TABS: {
-  key: keyof TibiaOutfitColors
-  label: string
-  short: string
-}[] = [
-  { key: 'head', label: 'Head', short: 'H' },
-  { key: 'primary', label: 'Primary', short: 'B' },
-  { key: 'secondary', label: 'Secondary', short: 'L' },
-  { key: 'detail', label: 'Detail', short: 'D' },
+const TIBIA_WIKI_OUTFITER = 'https://tibia.fandom.com/wiki/Outfiter'
+
+const SLOT_TAB_KEYS: { key: keyof TibiaOutfitColors; labelKey: string; short: string }[] = [
+  { key: 'head', labelKey: 'slotHead', short: 'H' },
+  { key: 'primary', labelKey: 'slotPrimary', short: 'B' },
+  { key: 'secondary', labelKey: 'slotSecondary', short: 'L' },
+  { key: 'detail', labelKey: 'slotDetail', short: 'D' },
 ]
 
 export type OutfitEditorProps = {
@@ -98,6 +97,8 @@ export function OutfitEditor({
   onNotify,
   footer,
 }: OutfitEditorProps) {
+  const t = useTranslations('outfitEditor')
+  const tProfile = useTranslations('profile')
   const [paintSlot, setPaintSlot] = useState<keyof TibiaOutfitColors>('head')
   const [previewDirectionX, setPreviewDirectionX] = useState(3)
   const { first: addonFirst, second: addonSecond } = addonBoolsFromAddonLevel(addons)
@@ -127,15 +128,15 @@ export function OutfitEditor({
   const mountLabel = useMemo(() => {
     const id = mountId?.trim()
     if (!id) return null
-    return mountChoices.find((m) => m.id === id)?.label ?? `Mount ${id}`
-  }, [mountChoices, mountId])
+    return mountChoices.find((m) => m.id === id)?.label ?? tProfile('mountFallback', { id })
+  }, [mountChoices, mountId, tProfile])
 
   const previewLabel = formatOutfitSelection(outfitIndex, gender, addons)
   const colorsLine = formatOutfitColorsLine(outfitColors)
 
   const handleCopyAll = async () => {
     if (lookTypeId == null) {
-      onNotify?.('Select a valid outfit first.')
+      onNotify?.(t('selectValidOutfitFirst'))
       return
     }
     const code = encodeTibiaOutfitCopyAll(
@@ -152,25 +153,30 @@ export function OutfitEditor({
       }),
     )
     const ok = await copyText(code)
-    onNotify?.(
-      ok ? 'Copied “Copy (all)” — paste in the Tibia outfit window.' : 'Could not copy.',
-    )
+    onNotify?.(ok ? t('copiedAll') : t('copyFailed'))
   }
 
   const handleCopyColours = async () => {
     const code = encodeTibiaOutfitCopyColours(outfitColors)
     const ok = await copyText(code)
-    onNotify?.(ok ? 'Copied “Copy (colours)”.' : 'Could not copy.')
+    onNotify?.(ok ? t('copiedColours') : t('copyFailed'))
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Outfit</CardTitle>
+        <CardTitle>{t('title')}</CardTitle>
         <CardDescription>
-          Pick outfit, addons, and colours; use copy/paste for the Tibia client, then save —
-          similar to{' '}
-          <span className="font-medium text-foreground">TibiaWiki Outfiter</span>.
+          {t('tibiaWikiBlurb')}{' '}
+          <a
+            href={TIBIA_WIKI_OUTFITER}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground"
+          >
+            {t('tibiaWikiLink')}
+          </a>
+          .
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -202,14 +208,14 @@ export function OutfitEditor({
                   />
                 ) : (
                   <span className="p-2 text-center text-xs text-muted-foreground">
-                    No preview
+                    {t('noPreview')}
                   </span>
                 )}
               </div>
               <div
                 className="flex flex-wrap justify-center gap-1"
                 role="group"
-                aria-label="Preview direction"
+                aria-label={t('previewDirection')}
               >
                 {[
                   { x: 1, label: 'N' },
@@ -243,15 +249,15 @@ export function OutfitEditor({
           <div className="min-w-0 flex-1 space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="oe-outfit">Outfit</Label>
+                <Label htmlFor="oe-outfit">{t('outfitLabel')}</Label>
                 <Select
                   value={String(outfitIndex)}
                   onValueChange={(v) => setOutfitIndex(+(v ?? '0'))}
                 >
-                  <SelectTrigger id="oe-outfit" font="normal">
+                  <SelectTrigger id="oe-outfit">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent font="normal">
+                  <SelectContent>
                     {OUTFIT_ROWS.map((row, i) => (
                       <SelectItem key={row.name} value={String(i)}>
                         {row.name}
@@ -261,26 +267,26 @@ export function OutfitEditor({
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="oe-gender">Sex</Label>
+                <Label htmlFor="oe-gender">{t('sexLabel')}</Label>
                 <Select
                   value={gender}
                   onValueChange={(v) =>
                     setGender((v ?? 'male') as OutfitGender)
                   }
                 >
-                  <SelectTrigger id="oe-gender" font="normal">
+                  <SelectTrigger id="oe-gender">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent font="normal">
-                    <SelectItem value="male">Male</SelectItem>
-                    <SelectItem value="female">Female</SelectItem>
+                  <SelectContent>
+                    <SelectItem value="male">{t('male')}</SelectItem>
+                    <SelectItem value="female">{t('female')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
 
             <div className="space-y-2">
-              <span className="text-sm font-medium">Configure</span>
+              <span className="text-sm font-medium">{t('configure')}</span>
               <Card className="p-0">
                 <CardContent className="flex flex-col gap-3 px-4 py-3">
                   <div className="flex items-center gap-2.5">
@@ -290,7 +296,7 @@ export function OutfitEditor({
                       onCheckedChange={(c) => setAddonFirst(c === true)}
                     />
                     <Label htmlFor="oe-addon-1" className="cursor-pointer text-sm font-normal">
-                      Addon 1
+                      {t('addon1')}
                     </Label>
                   </div>
                   <div className="flex items-center gap-2.5">
@@ -300,7 +306,7 @@ export function OutfitEditor({
                       onCheckedChange={(c) => setAddonSecond(c === true)}
                     />
                     <Label htmlFor="oe-addon-2" className="cursor-pointer text-sm font-normal">
-                      Addon 2
+                      {t('addon2')}
                     </Label>
                   </div>
                 </CardContent>
@@ -308,7 +314,7 @@ export function OutfitEditor({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="oe-mount">Mount</Label>
+              <Label htmlFor="oe-mount">{t('mountLabel')}</Label>
               <Select
                 value={mountId ?? ''}
                 onValueChange={(v) => {
@@ -316,11 +322,11 @@ export function OutfitEditor({
                   setMountId(s === '' ? null : s)
                 }}
               >
-                <SelectTrigger id="oe-mount" font="normal">
-                  <SelectValue placeholder="None" />
+                <SelectTrigger id="oe-mount">
+                  <SelectValue placeholder={t('mountNone')} />
                 </SelectTrigger>
-                <SelectContent font="normal">
-                  <SelectItem value="">None</SelectItem>
+                <SelectContent>
+                  <SelectItem value="">{t('mountNone')}</SelectItem>
                   {mountChoices.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
                       {m.label}
@@ -329,7 +335,7 @@ export function OutfitEditor({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Optional; shown on your profile next to the outfit.
+                {t('mountOptional')}
               </p>
             </div>
           </div>
@@ -338,22 +344,31 @@ export function OutfitEditor({
         <Card className="p-0">
           <CardContent className="space-y-3 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium text-foreground">Colour palette</span>
+            <span className="text-sm font-medium text-foreground">{t('paletteTitle')}</span>
             <div className="flex flex-wrap gap-1">
-              {SLOT_TABS.map(({ key, label, short }) => (
-                <Button
-                  key={key}
-                  type="button"
-                  size="sm"
-                  variant={paintSlot === key ? 'default' : 'outline'}
-                  className="px-2.5 py-1 text-xs"
-                  onClick={() => setPaintSlot(key)}
-                  title={label}
-                >
-                  {label}
-                  <span className="ml-1 text-xs">({short})</span>
-                </Button>
-              ))}
+              {SLOT_TAB_KEYS.map(({ key, labelKey, short }) => {
+                const label = t(
+                  labelKey as
+                    | 'slotHead'
+                    | 'slotPrimary'
+                    | 'slotSecondary'
+                    | 'slotDetail',
+                )
+                return (
+                  <Button
+                    key={key}
+                    type="button"
+                    size="sm"
+                    variant={paintSlot === key ? 'default' : 'outline'}
+                    className="px-2.5 py-1 text-xs"
+                    onClick={() => setPaintSlot(key)}
+                    title={label}
+                  >
+                    {label}
+                    <span className="ml-1 text-xs">({short})</span>
+                  </Button>
+                )
+              })}
             </div>
           </div>
           <div
@@ -375,7 +390,7 @@ export function OutfitEditor({
                   )}
                   style={{ background: tibiaOutfitPaletteCss(index) }}
                   onClick={() => setOutfitColorSlot(paintSlot, index)}
-                  aria-label={`Palette ${index}`}
+                  aria-label={`#${index}`}
                   aria-pressed={selected}
                 />
               )
@@ -388,9 +403,9 @@ export function OutfitEditor({
         <Card className="p-0">
           <CardContent className="space-y-4 p-4">
           <div>
-            <p className="text-sm font-medium text-foreground">Copy / paste (Tibia client)</p>
+            <p className="text-sm font-medium text-foreground">{t('copyPasteTitle')}</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Copy codes to paste in-game, or paste a code from the client and apply it here.
+              {t('copyPasteBlurb')}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -403,7 +418,7 @@ export function OutfitEditor({
               onClick={() => void handleCopyAll()}
             >
               <Copy className="h-3.5 w-3.5" aria-hidden />
-              Copy (all)
+              {t('copyAll')}
             </Button>
             <Button
               type="button"
@@ -413,23 +428,23 @@ export function OutfitEditor({
               onClick={() => void handleCopyColours()}
             >
               <Copy className="h-3.5 w-3.5" aria-hidden />
-              Copy (colours)
+              {t('copyColours')}
             </Button>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="oe-paste">Paste (all / colours)</Label>
+            <Label htmlFor="oe-paste">{t('pasteLabel')}</Label>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Input
                 id="oe-paste"
                 value={outfitCodePaste}
                 onChange={(e) => setOutfitCodePaste(e.target.value)}
-                placeholder="Paste “Copy (all)” or “Copy (colours)” from Tibia…"
+                placeholder={t('pasteCodePlaceholder')}
                 className="font-mono text-sm"
                 autoComplete="off"
                 spellCheck={false}
               />
               <Button type="button" variant="secondary" className="shrink-0" onClick={onApplyPaste}>
-                Apply
+                {t('apply')}
               </Button>
             </div>
           </div>

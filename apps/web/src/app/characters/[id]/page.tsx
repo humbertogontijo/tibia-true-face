@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl'
 import { usePathname, useRouter } from '@/i18n/navigation'
 import { authClient } from '@/lib/auth-client'
 import { api } from '@/lib/api'
-import { type CharacterCardModel } from '@/components/character-card'
+import type { CharacterCardModel } from '@/components/character-card-types'
 import { CharacterCardPublicMenu } from '@/components/character-card-menus'
 import { CharacterView } from '@/components/character-view'
 import {

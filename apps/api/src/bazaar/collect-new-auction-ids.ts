@@ -3,7 +3,7 @@ import {
   forEachAuctionListPage,
 } from '@tibiagram/tibia-official'
 import { updateAuctionsFromListBlocks } from '@tibiagram/db'
-import { auctions } from '@tibiagram/db/schema'
+import { auction } from '@tibiagram/db/schema'
 import { bazaarListPageDelayMs } from '@tibiagram/shared'
 import type { BazaarWorkerCtx } from '../graphile/context'
 
@@ -23,8 +23,8 @@ export async function collectNewAuctionIdsFromList(
 ): Promise<number> {
   const pageDelayMs = bazaarListPageDelayMs()
   const rows = await ctx.db
-    .select({ id: auctions.auctionId })
-    .from(auctions)
+    .select({ id: auction.auctionId })
+    .from(auction)
   const known = new Set(rows.map((r) => r.id))
   let totalNew = 0
 

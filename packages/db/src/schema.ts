@@ -18,7 +18,7 @@ import { snowflakeColumn } from './snowflakeColumn'
 const snowflakeId = () => sql`snowflake_id()`
 
 /**
- * Scope for `compendium_*` junction rows: bazaar listing (`auctions.id`) vs owner input (`characters.id`).
+ * Scope for `compendium_*` junction rows: auction domain (`auction.id`) vs owner input (`characters.id`).
  * Write paths: `ingestInvariants.ts`.
  */
 export const compendiumOwnerKindEnum = pgEnum('compendium_owner_kind', [
@@ -108,8 +108,9 @@ export const verification = pgTable('verification', {
   updatedAt: timestamp('updatedAt', { mode: 'date' }).defaultNow(),
 })
 
-export const auctions = pgTable(
-  'auctions',
+/** Tibia.com character trade (auction) listing — domain `auction` / scraper tibia-official. */
+export const auction = pgTable(
+  'auction',
   {
     id: snowflakeColumn('id')
       .primaryKey()
@@ -120,7 +121,6 @@ export const auctions = pgTable(
     bidValue: integer('bid_value'),
     hasBeenBidded: boolean('has_been_bidded'),
     auctionEnd: timestamp('auction_end', { mode: 'date' }),
-    scrapedAt: timestamp('scraped_at', { mode: 'date' }).notNull().defaultNow(),
     htmlSha256: text('html_sha256'),
     world: text('world'),
     level: integer('level'),
@@ -150,12 +150,12 @@ export const auctions = pgTable(
     createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
   },
-  (t) => [index('auctions_character_name_idx').on(t.characterName)],
+  (t) => [index('auction_character_name_idx').on(t.characterName)],
 )
 
 /**
- * Minimal identity + optional pointer to primary Tibia listing (`auction_id`).
- * Ingest: `auction_id` is set only after the matching `auctions` row exists (see bazaarPersist).
+ * Minimal identity + optional pointer to primary Tibia listing (`auction_id` → `auction.auction_id`).
+ * Ingest: `auction_id` is set only after the matching `auction` row exists (see auctionPersist).
  */
 export const characters = pgTable(
   'characters',
@@ -164,17 +164,16 @@ export const characters = pgTable(
       .primaryKey()
       .default(snowflakeId()),
     name: text('name').notNull().unique(),
-    /** Tibia listing id (same as `auctions.auction_id`) for primary bazaar snapshot. */
-    auctionId: integer('auction_id').references(() => auctions.auctionId, {
+    /** Tibia listing id (same as `auction.auction_id`) for primary listing snapshot. */
+    auctionId: integer('auction_id').references(() => auction.auctionId, {
       onDelete: 'set null',
     }),
-    /** User-chosen display outfit (not bazaar snapshot; see `auctions.outfit`). */
+    /** User-chosen display outfit (not listing snapshot; see `auction.outfit`). */
     outfit: jsonb('outfit').$type<CharacterOutfit | null>(),
     /**
-     * Latest successful Tibia Data API snapshot row in `character_tibia_data`.
-     * DB FK added after `character_tibia_data` (see migration) to avoid circular DDL.
+     * Latest snapshot row in `character_data` (domain `character`). FK may be added in migration (ordering).
      */
-    tibiaDataId: snowflakeColumn('tibia_data_id'),
+    characterDataId: snowflakeColumn('character_data_id'),
     provenance: integer('provenance').notNull().default(0),
     sourceUpdatedAt: timestamp('source_updated_at', { mode: 'date' }),
     createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
@@ -183,9 +182,12 @@ export const characters = pgTable(
   () => [],
 )
 
-/** One Tibia Data API v4 `/character/:name` successful response snapshot (columns map API fields only). */
-export const characterTibiaData = pgTable(
-  'character_tibia_data',
+/**
+ * Tibia Data API v4 `/character/:name` snapshot (domain `character` / tibia-data).
+ * Mapped columns + `extra` for fields not modelled here.
+ */
+export const characterData = pgTable(
+  'character_data',
   {
     id: snowflakeColumn('id')
       .primaryKey()
@@ -193,7 +195,7 @@ export const characterTibiaData = pgTable(
     characterId: snowflakeColumn('character_id')
       .notNull()
       .references(() => characters.id, { onDelete: 'cascade' }),
-    /** `information.timestamp` from the API (merge vs `auctions.auction_end`). */
+    /** `information.timestamp` from the API (merge vs `auction.auction_end`). */
     informationTimestamp: timestamp('information_timestamp', { mode: 'date' }).notNull(),
     name: text('name'),
     title: text('title'),
@@ -213,12 +215,15 @@ export const characterTibiaData = pgTable(
     loyaltyTitle: text('loyalty_title'),
     achievements: jsonb('achievements').$type<TibiaDataAchievementEntry[] | null>(),
     otherCharacters: jsonb('other_characters').$type<TibiaDataOtherCharacterEntry[] | null>(),
+    /** Root-level or nested API fields not stored in named columns. */
+    extra: jsonb('extra').$type<Record<string, unknown> | null>(),
     createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { mode: 'date' }),
   },
   (t) => [
-    index('character_tibia_data_character_id_idx').on(t.characterId),
-    index('character_tibia_data_character_information_ts_idx').on(
+    index('character_data_character_id_idx').on(t.characterId),
+    index('character_data_character_information_ts_idx').on(
       t.characterId,
       t.informationTimestamp,
     ),
@@ -226,7 +231,7 @@ export const characterTibiaData = pgTable(
 )
 
 /**
- * Achievement slugs from bazaar (`owner_kind` auction + `owner_id` = `auctions.id`) or owner paste (character).
+ * Achievement slugs from auction rows (`owner_kind` auction + `owner_id` = `auction.id`) or owner paste (character).
  */
 export const compendiumAchievements = pgTable(
   'compendium_achievements',
@@ -307,7 +312,7 @@ export const auctionQuests = pgTable(
   {
     auctionRowId: snowflakeColumn('auction_row_id')
       .notNull()
-      .references(() => auctions.id, { onDelete: 'cascade' }),
+      .references(() => auction.id, { onDelete: 'cascade' }),
     questKey: text('quest_key').notNull(),
   },
   (t) => [
@@ -321,7 +326,7 @@ export const auctionFeaturedItems = pgTable(
   {
     auctionRowId: snowflakeColumn('auction_row_id')
       .notNull()
-      .references(() => auctions.id, { onDelete: 'cascade' }),
+      .references(() => auction.id, { onDelete: 'cascade' }),
     itemKey: text('item_key').notNull(),
   },
   (t) => [
@@ -335,7 +340,7 @@ export const auctionStoreItems = pgTable(
   {
     auctionRowId: snowflakeColumn('auction_row_id')
       .notNull()
-      .references(() => auctions.id, { onDelete: 'cascade' }),
+      .references(() => auction.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     amount: integer('amount').notNull(),
   },
@@ -350,7 +355,7 @@ export const auctionOutfits = pgTable(
   {
     auctionRowId: snowflakeColumn('auction_row_id')
       .notNull()
-      .references(() => auctions.id, { onDelete: 'cascade' }),
+      .references(() => auction.id, { onDelete: 'cascade' }),
     lookTypeId: text('look_type_id').notNull(),
     type: integer('type').notNull(),
   },
@@ -365,7 +370,7 @@ export const auctionStoreOutfits = pgTable(
   {
     auctionRowId: snowflakeColumn('auction_row_id')
       .notNull()
-      .references(() => auctions.id, { onDelete: 'cascade' }),
+      .references(() => auction.id, { onDelete: 'cascade' }),
     lookTypeId: text('look_type_id').notNull(),
     type: integer('type').notNull(),
   },
@@ -380,7 +385,7 @@ export const auctionMounts = pgTable(
   {
     auctionRowId: snowflakeColumn('auction_row_id')
       .notNull()
-      .references(() => auctions.id, { onDelete: 'cascade' }),
+      .references(() => auction.id, { onDelete: 'cascade' }),
     mountId: text('mount_id').notNull(),
   },
   (t) => [
@@ -394,7 +399,7 @@ export const auctionStoreMounts = pgTable(
   {
     auctionRowId: snowflakeColumn('auction_row_id')
       .notNull()
-      .references(() => auctions.id, { onDelete: 'cascade' }),
+      .references(() => auction.id, { onDelete: 'cascade' }),
     mountId: text('mount_id').notNull(),
   },
   (t) => [
@@ -423,15 +428,15 @@ export const userCharacters = pgTable(
   ],
 )
 
-/** Key/value flags for bazaar worker idempotency (e.g. one-time past-list ingest). */
-export const bazaarWorkerState = pgTable('bazaar_worker_state', {
+/** Key/value flags for auction sync worker idempotency (e.g. one-time past-list ingest; table is `auction_worker_state`). */
+export const auctionWorkerState = pgTable('auction_worker_state', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 })
 
 /**
- * Per-world boss tracker payload (exevo-shaped JSON). Written by the
- * `boss_chances_rebuild` Graphile job; read via Hono `GET /boss-chances/...`.
+ * Per-world boss tracker payload (exevo-shaped JSON). Written by
+ * the `tibia_data_killstatistics` job; read via Hono `GET /boss-chances/...`.
  */
 export const bossChances = pgTable(
   'boss_chances',
@@ -457,6 +462,129 @@ export const bossAppearanceState = pgTable(
   (t) => [index('boss_appearance_state_updated_at_idx').on(t.updatedAt)],
 )
 
+/** TibiaWiki `achievement` domain (columns mirror {@link AchievementCatalogEntry}; unmapped keys in `extra`). */
+export const achievement = pgTable('achievement', {
+  slug: text('slug').primaryKey(),
+  name: text('name').notNull(),
+  grade: integer('grade'),
+  points: integer('points'),
+  secret: boolean('secret').notNull().default(false),
+  description: text('description'),
+  spoiler: text('spoiler'),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { mode: 'date' }),
+  extra: jsonb('extra').$type<Record<string, unknown> | null>(),
+})
+
+export const outfit = pgTable('outfit', {
+  name: text('name').primaryKey(),
+  maleId: text('male_id'),
+  femaleId: text('female_id'),
+  primarytype: text('primarytype'),
+  premium: boolean('premium'),
+  achievement: text('achievement'),
+  bought: boolean('bought'),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { mode: 'date' }),
+  extra: jsonb('extra').$type<Record<string, unknown> | null>(),
+})
+
+export const quest = pgTable('quest', {
+  slug: text('slug').primaryKey(),
+  name: text('name').notNull(),
+  premium: boolean('premium'),
+  lvl: text('lvl'),
+  lvlrec: text('lvlrec'),
+  location: text('location'),
+  legend: text('legend'),
+  reward: text('reward'),
+  type: text('type'),
+  aka: text('aka'),
+  implemented: text('implemented'),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { mode: 'date' }),
+  extra: jsonb('extra').$type<Record<string, unknown> | null>(),
+})
+
+export const item = pgTable('item', {
+  slug: text('slug').primaryKey(),
+  name: text('name').notNull(),
+  actualname: text('actualname'),
+  upgradeclass: integer('upgradeclass'),
+  itemid: text('itemid'),
+  levelrequired: integer('levelrequired'),
+  primarytype: text('primarytype'),
+  objectclass: text('objectclass'),
+  slot: text('slot'),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { mode: 'date' }),
+  extra: jsonb('extra').$type<Record<string, unknown> | null>(),
+})
+
+export const mount = pgTable('mount', {
+  slug: text('slug').primaryKey(),
+  name: text('name').notNull(),
+  mountId: text('mount_id'),
+  speed: integer('speed'),
+  achievement: text('achievement'),
+  bought: boolean('bought'),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { mode: 'date' }),
+  extra: jsonb('extra').$type<Record<string, unknown> | null>(),
+})
+
+export const bestiary = pgTable('bestiary', {
+  slug: text('slug').primaryKey(),
+  name: text('name').notNull(),
+  bestiaryClass: text('bestiary_class'),
+  bestiaryLevel: text('bestiary_level'),
+  creatureclass: text('creatureclass'),
+  location: text('location'),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { mode: 'date' }),
+  extra: jsonb('extra').$type<Record<string, unknown> | null>(),
+})
+
+export const bosstiary = pgTable('bosstiary', {
+  slug: text('slug').primaryKey(),
+  name: text('name').notNull(),
+  bosstiaryClass: text('bosstiary_class'),
+  creatureclass: text('creatureclass'),
+  location: text('location'),
+  createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { mode: 'date' }),
+  extra: jsonb('extra').$type<Record<string, unknown> | null>(),
+})
+
+/** Singleton sync rows for Tibia Data API domains (extend columns as pipelines land). */
+function tibiaDataSyncSingleton(tableName: string) {
+  return pgTable(tableName, {
+    id: text('id').primaryKey().default('singleton'),
+    lastSyncedAt: timestamp('last_synced_at', { mode: 'date' }),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { mode: 'date' }),
+    extra: jsonb('extra').$type<Record<string, unknown> | null>(),
+  })
+}
+
+export const world = tibiaDataSyncSingleton('world')
+export const boostableBosses = tibiaDataSyncSingleton('boostable_bosses')
+export const creature = tibiaDataSyncSingleton('creature')
+export const fansite = tibiaDataSyncSingleton('fansite')
+export const guild = tibiaDataSyncSingleton('guild')
+export const highscore = tibiaDataSyncSingleton('highscore')
+export const house = tibiaDataSyncSingleton('house')
+export const news = tibiaDataSyncSingleton('news')
+export const spell = tibiaDataSyncSingleton('spell')
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
@@ -464,25 +592,28 @@ export const userRelations = relations(user, ({ many }) => ({
 }))
 
 export const charactersRelations = relations(characters, ({ many, one }) => ({
-  auctions: many(auctions),
+  auctionListing: one(auction, {
+    fields: [characters.auctionId],
+    references: [auction.auctionId],
+  }),
   userLinks: many(userCharacters),
-  tibiaDataRows: many(characterTibiaData),
-  tibiaData: one(characterTibiaData, {
-    fields: [characters.tibiaDataId],
-    references: [characterTibiaData.id],
+  characterDataRows: many(characterData),
+  characterDataSnapshot: one(characterData, {
+    fields: [characters.characterDataId],
+    references: [characterData.id],
   }),
 }))
 
-export const characterTibiaDataRelations = relations(characterTibiaData, ({ one }) => ({
+export const characterDataRelations = relations(characterData, ({ one }) => ({
   character: one(characters, {
-    fields: [characterTibiaData.characterId],
+    fields: [characterData.characterId],
     references: [characters.id],
   }),
 }))
 
-export const auctionsRelations = relations(auctions, ({ one, many }) => ({
+export const auctionRelations = relations(auction, ({ one, many }) => ({
   character: one(characters, {
-    fields: [auctions.characterName],
+    fields: [auction.characterName],
     references: [characters.name],
   }),
   storeItems: many(auctionStoreItems),

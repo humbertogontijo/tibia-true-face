@@ -1,6 +1,7 @@
 /** Query params for `/bazaar/auctions` (shared by SSR page and client refetch). */
 
 import {
+  BAZAAR_AUCTION_SORT_LEGACY,
   BAZAAR_AUCTION_SORT_VALUES,
   BAZAAR_SLUG_FILTER_LIMIT,
   parseBazaarKeyFilterList,
@@ -14,7 +15,7 @@ import {
 
 export type { BazaarAuctionSortValue, BazaarVocationSlug }
 
-export { BAZAAR_AUCTION_SORT_VALUES, BAZAAR_SLUG_FILTER_LIMIT }
+export { BAZAAR_AUCTION_SORT_LEGACY, BAZAAR_AUCTION_SORT_VALUES, BAZAAR_SLUG_FILTER_LIMIT }
 
 /** Matches bazaar grid page size; API uses the same for `limit` + `offset` pagination. */
 export const BAZAAR_LIST_PAGE_SIZE = 20
@@ -115,28 +116,28 @@ export type BazaarListFilters = {
   storeMountIds: string[]
 }
 
-/** Sort field in the UI (paired with {@link BazaarSortDir} except `scraped`, which is always newest-first). */
+/** Sort field in the UI — matches DB column names (see `sort=` on `/bazaar/auctions`). */
 export type BazaarSortField =
   | 'auction_end'
   | 'level'
-  | 'bid'
-  | 'name'
-  | 'scraped'
+  | 'bid_value'
+  | 'character_name'
+  | 'updated_at'
   | 'achievement_points'
   | 'boss_points'
-  | 'charm_points'
+  | 'charm_points_total'
 
 export type BazaarSortDir = 'asc' | 'desc'
 
 export const bazaarSortFieldOptions: { value: BazaarSortField; label: string }[] = [
   { value: 'auction_end', label: 'Auction end' },
   { value: 'level', label: 'Level' },
-  { value: 'bid', label: 'Current bid' },
+  { value: 'bid_value', label: 'Current bid' },
   { value: 'achievement_points', label: 'Achievement points' },
   { value: 'boss_points', label: 'Boss points' },
-  { value: 'charm_points', label: 'Charm points' },
-  { value: 'name', label: 'Name' },
-  { value: 'scraped', label: 'Scraped at' },
+  { value: 'charm_points_total', label: 'Charm points' },
+  { value: 'character_name', label: 'Name' },
+  { value: 'updated_at', label: 'Updated' },
 ]
 
 export function bazaarSortOrderOptions(
@@ -153,33 +154,37 @@ export function bazaarSortOrderOptions(
         { value: 'asc', label: 'Low → high' },
         { value: 'desc', label: 'High → low' },
       ]
-    case 'bid':
+    case 'bid_value':
       return [
         { value: 'asc', label: 'Low → high' },
         { value: 'desc', label: 'High → low' },
       ]
     case 'achievement_points':
     case 'boss_points':
-    case 'charm_points':
+    case 'charm_points_total':
       return [
         { value: 'desc', label: 'High → low' },
         { value: 'asc', label: 'Low → high' },
       ]
-    case 'name':
+    case 'character_name':
       return [
         { value: 'asc', label: 'A → Z' },
         { value: 'desc', label: 'Z → A' },
       ]
-    case 'scraped':
-      return [{ value: 'desc', label: 'Newest first' }]
+    case 'updated_at':
+      return [
+        { value: 'desc', label: 'Newest first' },
+        { value: 'asc', label: 'Oldest first' },
+      ]
   }
 }
 
+const sortFieldRe =
+  /^(auction_end|level|bid_value|character_name|updated_at|achievement_points|boss_points|charm_points_total)_(asc|desc)$/
+
 export function parseBazaarSort(sort: string): { field: BazaarSortField; order: BazaarSortDir } {
-  if (sort === 'scraped_desc') return { field: 'scraped', order: 'desc' }
-  const m = sort.match(
-    /^(auction_end|level|bid|name|achievement_points|boss_points|charm_points)_(asc|desc)$/,
-  )
+  const normalized = BAZAAR_AUCTION_SORT_LEGACY[sort] ?? sort
+  const m = normalized.match(sortFieldRe)
   if (m) {
     return { field: m[1] as BazaarSortField, order: m[2] as BazaarSortDir }
   }
@@ -187,7 +192,6 @@ export function parseBazaarSort(sort: string): { field: BazaarSortField; order: 
 }
 
 export function composeBazaarSort(field: BazaarSortField, order: BazaarSortDir): string {
-  if (field === 'scraped') return 'scraped_desc'
   return `${field}_${order}`
 }
 
@@ -232,6 +236,16 @@ function getSearchParam(
   return typeof v === 'string' ? v : ''
 }
 
+function getSearchParamPref(
+  sp: Record<string, string | string[] | undefined>,
+  primary: string,
+  legacy: string,
+): string {
+  const a = getSearchParam(sp, primary).trim()
+  if (a) return a
+  return getSearchParam(sp, legacy)
+}
+
 const MAX_BAZAAR_PAGE = 1_000_000
 
 function parseBazaarPageFromSearchParams(
@@ -247,42 +261,92 @@ function parseBazaarPageFromSearchParams(
 export function bazaarStateFromSearchParams(
   sp: Record<string, string | string[] | undefined>,
 ): { filters: BazaarListFilters; view: BazaarViewTab; page: number } {
-  const sortRaw = getSearchParam(sp, 'sort')
+  const sortRaw = getSearchParam(sp, 'sort').trim()
+  const sortNormalized = sortRaw
+    ? (BAZAAR_AUCTION_SORT_LEGACY[sortRaw] ?? sortRaw)
+    : defaultBazaarListFilters.sort
+  const sortFinal =
+    sortNormalized && sortSet.has(sortNormalized)
+      ? sortNormalized
+      : defaultBazaarListFilters.sort
   const filters: BazaarListFilters = {
-    sort:
-      sortRaw && sortSet.has(sortRaw) ? sortRaw : defaultBazaarListFilters.sort,
+    sort: sortFinal,
     world: getSearchParam(sp, 'world'),
-    q: getSearchParam(sp, 'q'),
+    q: getSearchParamPref(sp, 'character_name', 'q'),
     vocation: sanitizeVocationParam(getSearchParam(sp, 'vocation')),
-    minLevel: getSearchParam(sp, 'minLevel'),
-    maxLevel: getSearchParam(sp, 'maxLevel'),
-    minBid: getSearchParam(sp, 'minBid'),
-    maxBid: getSearchParam(sp, 'maxBid'),
-    minAchievementPoints: getSearchParam(sp, 'minAchievementPoints'),
-    maxAchievementPoints: getSearchParam(sp, 'maxAchievementPoints'),
-    minBossPoints: getSearchParam(sp, 'minBossPoints'),
-    maxBossPoints: getSearchParam(sp, 'maxBossPoints'),
-    minCharmPoints: getSearchParam(sp, 'minCharmPoints'),
-    maxCharmPoints: getSearchParam(sp, 'maxCharmPoints'),
-    minAnimusMasteries: getSearchParam(sp, 'minAnimusMasteries'),
-    maxAnimusMasteries: getSearchParam(sp, 'maxAnimusMasteries'),
-    skillKey: sanitizeSkillKeyParam(getSearchParam(sp, 'skill')),
-    minSkill: getSearchParam(sp, 'minSkill'),
-    maxSkill: getSearchParam(sp, 'maxSkill'),
+    minLevel: getSearchParamPref(sp, 'min_level', 'minLevel'),
+    maxLevel: getSearchParamPref(sp, 'max_level', 'maxLevel'),
+    minBid: getSearchParamPref(sp, 'min_bid_value', 'minBid'),
+    maxBid: getSearchParamPref(sp, 'max_bid_value', 'maxBid'),
+    minAchievementPoints: getSearchParamPref(
+      sp,
+      'min_achievement_points',
+      'minAchievementPoints',
+    ),
+    maxAchievementPoints: getSearchParamPref(
+      sp,
+      'max_achievement_points',
+      'maxAchievementPoints',
+    ),
+    minBossPoints: getSearchParamPref(sp, 'min_boss_points', 'minBossPoints'),
+    maxBossPoints: getSearchParamPref(sp, 'max_boss_points', 'maxBossPoints'),
+    minCharmPoints: getSearchParamPref(
+      sp,
+      'min_charm_points_total',
+      'minCharmPoints',
+    ),
+    maxCharmPoints: getSearchParamPref(
+      sp,
+      'max_charm_points_total',
+      'maxCharmPoints',
+    ),
+    minAnimusMasteries: getSearchParamPref(
+      sp,
+      'min_animus_masteries',
+      'minAnimusMasteries',
+    ),
+    maxAnimusMasteries: getSearchParamPref(
+      sp,
+      'max_animus_masteries',
+      'maxAnimusMasteries',
+    ),
+    skillKey: sanitizeSkillKeyParam(
+      getSearchParamPref(sp, 'skill_key', 'skill'),
+    ),
+    minSkill: getSearchParamPref(sp, 'min_skill_value', 'minSkill'),
+    maxSkill: getSearchParamPref(sp, 'max_skill_value', 'maxSkill'),
     transferOnly: getSearchParam(sp, 'transfer') === '1',
-    achievementSlugs: parseBazaarSlugListParam(getSearchParam(sp, 'achievements')),
-    bestiarySlugs: parseBazaarSlugListParam(getSearchParam(sp, 'bestiary')),
-    bosstiarySlugs: parseBazaarSlugListParam(getSearchParam(sp, 'bosstiary')),
-    questKeys: parseBazaarKeyFilterList(getSearchParam(sp, 'quests'), { decodeUri: true }),
-    featuredItemKeys: parseBazaarKeyFilterList(getSearchParam(sp, 'featuredItems'), {
-      decodeUri: true,
-    }),
-    outfitKeys: parseBazaarKeyFilterList(getSearchParam(sp, 'outfits'), { decodeUri: true }),
-    storeOutfitKeys: parseBazaarKeyFilterList(getSearchParam(sp, 'storeOutfits'), {
-      decodeUri: true,
-    }),
-    mountIds: parseBazaarSlugListParam(getSearchParam(sp, 'mounts')),
-    storeMountIds: parseBazaarSlugListParam(getSearchParam(sp, 'storeMounts')),
+    achievementSlugs: parseBazaarSlugListParam(
+      getSearchParamPref(sp, 'achievement_slugs', 'achievements'),
+    ),
+    bestiarySlugs: parseBazaarSlugListParam(
+      getSearchParamPref(sp, 'bestiary_slugs', 'bestiary'),
+    ),
+    bosstiarySlugs: parseBazaarSlugListParam(
+      getSearchParamPref(sp, 'bosstiary_slugs', 'bosstiary'),
+    ),
+    questKeys: parseBazaarKeyFilterList(
+      getSearchParamPref(sp, 'quest_keys', 'quests'),
+      { decodeUri: true },
+    ),
+    featuredItemKeys: parseBazaarKeyFilterList(
+      getSearchParamPref(sp, 'featured_item_keys', 'featuredItems'),
+      { decodeUri: true },
+    ),
+    outfitKeys: parseBazaarKeyFilterList(
+      getSearchParamPref(sp, 'outfit_keys', 'outfits'),
+      { decodeUri: true },
+    ),
+    storeOutfitKeys: parseBazaarKeyFilterList(
+      getSearchParamPref(sp, 'store_outfit_keys', 'storeOutfits'),
+      { decodeUri: true },
+    ),
+    mountIds: parseBazaarSlugListParam(
+      getSearchParamPref(sp, 'mount_ids', 'mounts'),
+    ),
+    storeMountIds: parseBazaarSlugListParam(
+      getSearchParamPref(sp, 'store_mount_ids', 'storeMounts'),
+    ),
   }
   const view: BazaarViewTab = getSearchParam(sp, 'view') === 'historical' ? 'historical' : 'current'
   const page = parseBazaarPageFromSearchParams(sp)
@@ -318,33 +382,33 @@ export function toBazaarAuctionsApiQuery(
   p.set('offset', String(offset))
   p.set('sort', f.sort || defaultBazaarListFilters.sort)
   if (f.world.trim()) p.set('world', f.world.trim())
-  if (f.q.trim()) p.set('q', f.q.trim())
+  if (f.q.trim()) p.set('character_name', f.q.trim())
   if (f.vocation.trim()) p.set('vocation', f.vocation.trim())
-  appendNumeric(p, 'minLevel', f.minLevel)
-  appendNumeric(p, 'maxLevel', f.maxLevel)
-  appendNumeric(p, 'minBid', f.minBid)
-  appendNumeric(p, 'maxBid', f.maxBid)
-  appendNumeric(p, 'minAchievementPoints', f.minAchievementPoints)
-  appendNumeric(p, 'maxAchievementPoints', f.maxAchievementPoints)
-  appendNumeric(p, 'minBossPoints', f.minBossPoints)
-  appendNumeric(p, 'maxBossPoints', f.maxBossPoints)
-  appendNumeric(p, 'minCharmPoints', f.minCharmPoints)
-  appendNumeric(p, 'maxCharmPoints', f.maxCharmPoints)
-  appendNumeric(p, 'minAnimusMasteries', f.minAnimusMasteries)
-  appendNumeric(p, 'maxAnimusMasteries', f.maxAnimusMasteries)
-  if (f.skillKey.trim()) p.set('skill', f.skillKey.trim())
-  appendNumeric(p, 'minSkill', f.minSkill)
-  appendNumeric(p, 'maxSkill', f.maxSkill)
+  appendNumeric(p, 'min_level', f.minLevel)
+  appendNumeric(p, 'max_level', f.maxLevel)
+  appendNumeric(p, 'min_bid_value', f.minBid)
+  appendNumeric(p, 'max_bid_value', f.maxBid)
+  appendNumeric(p, 'min_achievement_points', f.minAchievementPoints)
+  appendNumeric(p, 'max_achievement_points', f.maxAchievementPoints)
+  appendNumeric(p, 'min_boss_points', f.minBossPoints)
+  appendNumeric(p, 'max_boss_points', f.maxBossPoints)
+  appendNumeric(p, 'min_charm_points_total', f.minCharmPoints)
+  appendNumeric(p, 'max_charm_points_total', f.maxCharmPoints)
+  appendNumeric(p, 'min_animus_masteries', f.minAnimusMasteries)
+  appendNumeric(p, 'max_animus_masteries', f.maxAnimusMasteries)
+  if (f.skillKey.trim()) p.set('skill_key', f.skillKey.trim())
+  appendNumeric(p, 'min_skill_value', f.minSkill)
+  appendNumeric(p, 'max_skill_value', f.maxSkill)
   if (f.transferOnly) p.set('transfer', '1')
-  appendSlugList(p, 'achievements', f.achievementSlugs)
-  appendSlugList(p, 'bestiary', f.bestiarySlugs)
-  appendSlugList(p, 'bosstiary', f.bosstiarySlugs)
-  appendKeyList(p, 'quests', f.questKeys)
-  appendKeyList(p, 'featuredItems', f.featuredItemKeys)
-  appendKeyList(p, 'outfits', f.outfitKeys)
-  appendKeyList(p, 'storeOutfits', f.storeOutfitKeys)
-  appendSlugList(p, 'mounts', f.mountIds)
-  appendSlugList(p, 'storeMounts', f.storeMountIds)
+  appendSlugList(p, 'achievement_slugs', f.achievementSlugs)
+  appendSlugList(p, 'bestiary_slugs', f.bestiarySlugs)
+  appendSlugList(p, 'bosstiary_slugs', f.bosstiarySlugs)
+  appendKeyList(p, 'quest_keys', f.questKeys)
+  appendKeyList(p, 'featured_item_keys', f.featuredItemKeys)
+  appendKeyList(p, 'outfit_keys', f.outfitKeys)
+  appendKeyList(p, 'store_outfit_keys', f.storeOutfitKeys)
+  appendSlugList(p, 'mount_ids', f.mountIds)
+  appendSlugList(p, 'store_mount_ids', f.storeMountIds)
   return p.toString()
 }
 
@@ -358,33 +422,33 @@ export function filtersToPathQuery(
   p.set('sort', f.sort || defaultBazaarListFilters.sort)
   if (view === 'historical') p.set('view', 'historical')
   if (f.world.trim()) p.set('world', f.world.trim())
-  if (f.q.trim()) p.set('q', f.q.trim())
+  if (f.q.trim()) p.set('character_name', f.q.trim())
   if (f.vocation.trim()) p.set('vocation', f.vocation.trim())
-  appendNumeric(p, 'minLevel', f.minLevel)
-  appendNumeric(p, 'maxLevel', f.maxLevel)
-  appendNumeric(p, 'minBid', f.minBid)
-  appendNumeric(p, 'maxBid', f.maxBid)
-  appendNumeric(p, 'minAchievementPoints', f.minAchievementPoints)
-  appendNumeric(p, 'maxAchievementPoints', f.maxAchievementPoints)
-  appendNumeric(p, 'minBossPoints', f.minBossPoints)
-  appendNumeric(p, 'maxBossPoints', f.maxBossPoints)
-  appendNumeric(p, 'minCharmPoints', f.minCharmPoints)
-  appendNumeric(p, 'maxCharmPoints', f.maxCharmPoints)
-  appendNumeric(p, 'minAnimusMasteries', f.minAnimusMasteries)
-  appendNumeric(p, 'maxAnimusMasteries', f.maxAnimusMasteries)
-  if (f.skillKey.trim()) p.set('skill', f.skillKey.trim())
-  appendNumeric(p, 'minSkill', f.minSkill)
-  appendNumeric(p, 'maxSkill', f.maxSkill)
+  appendNumeric(p, 'min_level', f.minLevel)
+  appendNumeric(p, 'max_level', f.maxLevel)
+  appendNumeric(p, 'min_bid_value', f.minBid)
+  appendNumeric(p, 'max_bid_value', f.maxBid)
+  appendNumeric(p, 'min_achievement_points', f.minAchievementPoints)
+  appendNumeric(p, 'max_achievement_points', f.maxAchievementPoints)
+  appendNumeric(p, 'min_boss_points', f.minBossPoints)
+  appendNumeric(p, 'max_boss_points', f.maxBossPoints)
+  appendNumeric(p, 'min_charm_points_total', f.minCharmPoints)
+  appendNumeric(p, 'max_charm_points_total', f.maxCharmPoints)
+  appendNumeric(p, 'min_animus_masteries', f.minAnimusMasteries)
+  appendNumeric(p, 'max_animus_masteries', f.maxAnimusMasteries)
+  if (f.skillKey.trim()) p.set('skill_key', f.skillKey.trim())
+  appendNumeric(p, 'min_skill_value', f.minSkill)
+  appendNumeric(p, 'max_skill_value', f.maxSkill)
   if (f.transferOnly) p.set('transfer', '1')
-  appendSlugList(p, 'achievements', f.achievementSlugs)
-  appendSlugList(p, 'bestiary', f.bestiarySlugs)
-  appendSlugList(p, 'bosstiary', f.bosstiarySlugs)
-  appendKeyList(p, 'quests', f.questKeys)
-  appendKeyList(p, 'featuredItems', f.featuredItemKeys)
-  appendKeyList(p, 'outfits', f.outfitKeys)
-  appendKeyList(p, 'storeOutfits', f.storeOutfitKeys)
-  appendSlugList(p, 'mounts', f.mountIds)
-  appendSlugList(p, 'storeMounts', f.storeMountIds)
+  appendSlugList(p, 'achievement_slugs', f.achievementSlugs)
+  appendSlugList(p, 'bestiary_slugs', f.bestiarySlugs)
+  appendSlugList(p, 'bosstiary_slugs', f.bosstiarySlugs)
+  appendKeyList(p, 'quest_keys', f.questKeys)
+  appendKeyList(p, 'featured_item_keys', f.featuredItemKeys)
+  appendKeyList(p, 'outfit_keys', f.outfitKeys)
+  appendKeyList(p, 'store_outfit_keys', f.storeOutfitKeys)
+  appendSlugList(p, 'mount_ids', f.mountIds)
+  appendSlugList(p, 'store_mount_ids', f.storeMountIds)
   const safePage =
     Number.isFinite(page) && page > 1
       ? Math.min(Math.floor(page), MAX_BAZAAR_PAGE)

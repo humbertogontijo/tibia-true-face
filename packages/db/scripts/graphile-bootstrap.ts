@@ -1,22 +1,32 @@
 /**
  * Runs after Drizzle migrations: installs/updates `graphile_worker` schema and seeds
- * initial bazaar poll / past-poll / rarity jobs (replacing BullMQ boot-time `queue.add` calls).
- *
- * Idempotent: uses Graphile `job_key` so re-running is safe.
+ * bazaar, Tibia Data domains, and Tibia Wiki domain jobs.
  */
 import { makeWorkerUtils, runMigrations } from 'graphile-worker'
 import { getDatabaseUrl } from '../src/databaseConfig'
+import { tibiaDataDomainSchedules } from '@tibiagram/tibia-data'
+import { tibiaWikiDomainSchedules } from '@tibiagram/tibia-wiki'
+import {
+  TIBIA_DATA_DOMAIN_IDS,
+  TIBIA_WIKI_DOMAIN_IDS,
+  nextBossChancesFetchUtcMs,
+  nextRunUtcMsFromDomainSchedule,
+} from '@tibiagram/shared'
 import {
   bazaarJobPriority,
   bazaarQueueName,
   bazaarSharedJobOpts,
   bazaarTaskIdentifiers,
-  bossChancesTaskIdentifiers,
-  generationJobPriority,
-  generationQueueName,
-  generationSharedJobOpts,
   rarityCatalogQueueName,
   rarityCatalogTaskIdentifiers,
+  tibiaDataJobPriority,
+  tibiaDataQueueName,
+  tibiaDataSharedJobOpts,
+  tibiaDataTaskId,
+  tibiaWikiJobPriority,
+  tibiaWikiQueueName,
+  tibiaWikiSharedJobOpts,
+  tibiaWikiTaskId,
 } from '@tibiagram/worker'
 
 const connectionString = getDatabaseUrl()
@@ -62,18 +72,48 @@ try {
     )
   }
 
-  if (
-    process.env.BOSS_CHANCES_SKIP_BOOTSTRAP !== '1' &&
-    process.env.BOSS_CHANCES_SKIP_BOOTSTRAP !== 'true'
-  ) {
+  for (const d of TIBIA_DATA_DOMAIN_IDS) {
+    if (
+      d === 'killstatistics' &&
+      (process.env.BOSS_CHANCES_SKIP_BOOTSTRAP === '1' ||
+        process.env.BOSS_CHANCES_SKIP_BOOTSTRAP === 'true')
+    ) {
+      continue
+    }
+    const runAt = new Date(
+      d === 'killstatistics'
+        ? nextBossChancesFetchUtcMs(Date.now())
+        : nextRunUtcMsFromDomainSchedule(tibiaDataDomainSchedules[d], Date.now()),
+    )
     await utils.addJob(
-      bossChancesTaskIdentifiers.REBUILD,
+      tibiaDataTaskId(d),
       {},
       {
-        queueName: generationQueueName,
-        jobKey: 'boss_chances_rebuild_boot',
-        priority: generationJobPriority.BOSS_CHANCES_REBUILD,
-        maxAttempts: generationSharedJobOpts.maxAttempts,
+        queueName: tibiaDataQueueName,
+        jobKey: `tibia_data_${d}_boot`,
+        priority:
+          d === 'killstatistics'
+            ? tibiaDataJobPriority.KILL_STATISTICS
+            : tibiaDataJobPriority.DEFAULT,
+        maxAttempts: tibiaDataSharedJobOpts.maxAttempts,
+        runAt,
+      },
+    )
+  }
+
+  for (const d of TIBIA_WIKI_DOMAIN_IDS) {
+    const runAt = new Date(
+      nextRunUtcMsFromDomainSchedule(tibiaWikiDomainSchedules[d], Date.now()),
+    )
+    await utils.addJob(
+      tibiaWikiTaskId(d),
+      {},
+      {
+        queueName: tibiaWikiQueueName,
+        jobKey: `tibia_wiki_${d}_boot`,
+        priority: tibiaWikiJobPriority.DOMAIN,
+        maxAttempts: tibiaWikiSharedJobOpts.maxAttempts,
+        runAt,
       },
     )
   }

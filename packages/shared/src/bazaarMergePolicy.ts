@@ -4,7 +4,7 @@
  * or if we have no prior profile. Invalid/missing timestamps (`auctionEnd <= 0`) always apply so
  * broken pages do not block updates forever.
  *
- * The same character can appear in the bazaar many times (`auctions` has one row per
+ * The same character can appear in the bazaar many times (`auction` has one row per
  * `auction_id`); `characters` is keyed by name, so this gate prevents an **older** listing’s
  * scrape from overwriting a **newer** stored profile pointer (`characters.auction_id`).
  * Owner compendium input merges with the linked listing only (see `@tibiagram/shared/compendiumMerge`).

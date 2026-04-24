@@ -1,8 +1,10 @@
+import { TIBIA_SERVER_SAVE_UTC_HOUR } from '../../tibiaDailySchedule'
+
 /**
  * Exevo bazaar-scraper / shared-utils time helpers (for boss chance math compatibility).
  * Uses local-date strip like `shared-utils` `stripTime`, not UTC-only.
  */
-export const SS_UTC_HOUR = 8
+export const SS_UTC_HOUR = TIBIA_SERVER_SAVE_UTC_HOUR
 
 export const stripTime = (date = new Date()): Date =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate())

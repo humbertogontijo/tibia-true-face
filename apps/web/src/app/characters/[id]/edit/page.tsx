@@ -8,6 +8,7 @@ import {
 } from '@tibiagram/shared'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useTranslations } from 'next-intl'
 import { authClient } from '@/lib/auth-client'
 import { api } from '@/lib/api'
 import { AchievementPasteEditor } from '@/components/achievement-paste-editor'
@@ -79,6 +80,8 @@ type CharacterLoad = 'loading' | 'missing' | 'ok'
 type EditGate = 'loading' | 'need_auth' | 'forbidden' | 'ready'
 
 export default function CharacterEditPage() {
+  const t = useTranslations('characterEdit')
+  const tc = useTranslations('common')
   const params = useParams()
   const router = useRouter()
   const idSegment = params.id as string
@@ -413,7 +416,7 @@ export default function CharacterEditPage() {
     const res = await api(`/characters/${idPath}/verify`, { method: 'POST' })
     if (res.error) setMsg(res.error)
     else {
-      setMsg('Verified!')
+      setMsg(t('verified'))
       setToken(null)
       router.refresh()
     }
@@ -446,7 +449,7 @@ export default function CharacterEditPage() {
     if (res.error) setMsg(res.error)
     else {
       setSavedBestiary(structuredClone(inputBestiary))
-      setMsg('Bestiary progress saved.')
+      setMsg(t('bestiarySaved'))
     }
   }
 
@@ -460,7 +463,7 @@ export default function CharacterEditPage() {
     if (res.error) setMsg(res.error)
     else {
       setSavedBosstiary(structuredClone(inputBosstiary))
-      setMsg('Bosstiary progress saved.')
+      setMsg(t('bosstiarySaved'))
     }
   }
 
@@ -469,7 +472,7 @@ export default function CharacterEditPage() {
     setMsg(null)
     const lt = getLookTypeIdForOutfit(outfitIndex, gender)
     if (lt == null) {
-      setMsg('Invalid outfit selection.')
+      setMsg(t('invalidOutfit'))
       return
     }
     const res = await api(`/characters/${idPath}/outfit`, {
@@ -485,7 +488,7 @@ export default function CharacterEditPage() {
     })
     if (res.error) setMsg(res.error)
     else {
-      setMsg('Outfit updated.')
+      setMsg(t('outfitUpdated'))
       const ch = await api<Character>(`/characters/${idPath}`)
       if (ch.data) setCharacter(ch.data)
     }
@@ -493,7 +496,7 @@ export default function CharacterEditPage() {
 
   if (characterLoad === 'loading') {
     return (
-      <p className="text-muted-foreground animate-pulse">Loading…</p>
+      <p className="text-muted-foreground animate-pulse">{tc('loading')}</p>
     )
   }
 
@@ -502,14 +505,14 @@ export default function CharacterEditPage() {
       <div className="mx-auto max-w-lg">
         <Card>
           <CardHeader>
-            <CardTitle>Character not found</CardTitle>
+            <CardTitle>{t('notFoundTitle')}</CardTitle>
             <CardDescription>
-              No character matches this link. Check the name or return to your account.
+              {t('notFoundDescription')}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild variant="outline">
-              <Link href="/account">Back to characters</Link>
+              <Link href="/account">{t('backToCharacters')}</Link>
             </Button>
           </CardContent>
         </Card>
@@ -519,7 +522,7 @@ export default function CharacterEditPage() {
 
   if (editGate === 'loading' || sessionPending) {
     return (
-      <p className="text-muted-foreground animate-pulse">Loading…</p>
+      <p className="text-muted-foreground animate-pulse">{tc('loading')}</p>
     )
   }
 
@@ -528,11 +531,9 @@ export default function CharacterEditPage() {
       <div className="mx-auto max-w-lg">
         <Card>
           <CardHeader>
-            <CardTitle>Sign in to edit</CardTitle>
+            <CardTitle>{t('signInToEditTitle')}</CardTitle>
             <CardDescription>
-              Only the Tibia True Face account that linked{' '}
-              <span className="font-medium text-foreground">{character.name}</span> can edit this
-              page.
+              {t('signInToEditDescription', { name: character.name })}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
@@ -540,12 +541,12 @@ export default function CharacterEditPage() {
               <Link
                 href={`/login?next=${encodeURIComponent(accountCharacterEditPath(character.id))}`}
               >
-                Sign in
+                {tc('signIn')}
               </Link>
             </Button>
             <Button asChild variant="outline">
               <Link href={publicCharacterPath(character.id)}>
-                View public profile
+                {t('viewPublicProfile')}
               </Link>
             </Button>
           </CardContent>
@@ -559,17 +560,15 @@ export default function CharacterEditPage() {
       <div className="mx-auto max-w-lg">
         <Card>
           <CardHeader>
-            <CardTitle>Not your character</CardTitle>
+            <CardTitle>{t('notOwnerTitle')}</CardTitle>
             <CardDescription>
-              You can view{' '}
-              <span className="font-medium text-foreground">{character.name}</span> on the public
-              profile, but only the owner can change achievements and outfit here.
+              {t('notOwnerDescription', { name: character.name })}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild>
               <Link href={publicCharacterPath(character.id)}>
-                Open public profile
+                {t('openPublicProfile')}
               </Link>
             </Button>
           </CardContent>
@@ -582,49 +581,49 @@ export default function CharacterEditPage() {
     <div className="mx-auto w-full max-w-screen-2xl space-y-10">
       <PageHeader
         title={character.name}
-        description={`Edit · ${character.world ?? '—'} · Level ${character.level ?? '—'}`}
+        description={t('headerDescription', {
+          world: character.world ?? '—',
+          level: character.level ?? '—',
+        })}
       >
         <Button asChild variant="outline">
-          <Link href={publicCharacterPath(character.id)}>Public page</Link>
+          <Link href={publicCharacterPath(character.id)}>{t('publicPage')}</Link>
         </Button>
       </PageHeader>
 
       {token ? (
         <Card>
           <CardHeader>
-            <CardTitle>Verify ownership</CardTitle>
+            <CardTitle>{t('verifyTitle')}</CardTitle>
             <CardDescription>
-              Add this code to your character comment (Account → character → comment) on
-              tibia.com, wait a minute, then press Verify. We read the comment via TibiaData.
+              {t('verifyDescription')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <Card>
               <CardContent className="p-0">
-                <code className="block px-4 py-3 text-sm font-mono">{token}</code>
+                <code className="block px-4 py-3 text-sm font-sans tracking-wide break-all">
+                  {token}
+                </code>
               </CardContent>
             </Card>
-            <Button onClick={() => void verify()}>Verify now</Button>
+            <Button onClick={() => void verify()}>{t('verifyNow')}</Button>
           </CardContent>
         </Card>
       ) : null}
 
       {canEditCompendium ? (
         !compendiumLoaded ? (
-          <p className="text-muted-foreground animate-pulse">Loading compendium…</p>
+          <p className="text-muted-foreground animate-pulse">{t('loadingCompendium')}</p>
         ) : (
           <>
             <Card>
               <CardHeader>
-                <CardTitle>Achievements</CardTitle>
+                <CardTitle>{t('achievementsTitle')}</CardTitle>
                 <CardDescription>
-                  Use <strong>rich paste</strong> (HTML is preserved): copy from Tibia’s account
-                  “Display Character Achievements” page. A paste updates your{' '}
-                  <strong>selected</strong> achievements to match what the parser marks as unlocked.
-                  Refine the list below. You can also paste devtools-style blocks (
-                  <code className="text-xs">Achievement</code> = unlocked,{' '}
-                  <code className="text-xs">Achievement:</code> = catalog only) or plain names, one
-                  per line.
+                  {t('achievementsDescription', {
+                    exampleChar: t('achievementsDescriptionExample'),
+                  })}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -632,12 +631,12 @@ export default function CharacterEditPage() {
                   value={paste}
                   onChange={setPaste}
                   rows={14}
-                  placeholder="Paste from tibia.com (HTML), devtools Achievement blocks, or plain names…"
+                  placeholder={t('pastePlaceholder')}
                 />
                 {achievementPickItems.length > 0 ? (
                   <BazaarCatalogMultiSelect
                     id="edit-achievement-pick"
-                    label="Pick achievements"
+                    label={t('pickAchievements')}
                     value={selectedAchievementSlugs}
                     onChange={(next) =>
                       setSelectedAchievementSlugs([...next].sort((a, b) => a.localeCompare(b)))
@@ -647,15 +646,16 @@ export default function CharacterEditPage() {
                   />
                 ) : null}
                 <p className="text-xs text-muted-foreground">
-                  Selected: {selectedAchievementSlugs.length} achievement
-                  {selectedAchievementSlugs.length === 1 ? '' : 's'} (saved:{' '}
-                  {savedAchievementSlugs.length}).
+                  {t('achievementsSelectedLine', {
+                    selected: selectedAchievementSlugs.length,
+                    saved: savedAchievementSlugs.length,
+                  })}
                 </p>
               </CardContent>
               {achievementInputDirty ? (
                 <CardFooter className="justify-end">
                   <Button type="button" onClick={() => void saveAchievementInput()}>
-                    Save achievements
+                    {t('saveAchievements')}
                   </Button>
                 </CardFooter>
               ) : null}
@@ -663,10 +663,9 @@ export default function CharacterEditPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Bestiary</CardTitle>
+                <CardTitle>{t('bestiaryTitle')}</CardTitle>
                 <CardDescription>
-                  Add or edit creature progress you want stored on this character. It merges with any
-                  data we already have from the bazaar.
+                  {t('bestiaryDescription')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -679,7 +678,7 @@ export default function CharacterEditPage() {
               {bestiaryInputDirty ? (
                 <CardFooter className="justify-end">
                   <Button type="button" onClick={() => void saveBestiaryInput()}>
-                    Save bestiary
+                    {t('saveBestiary')}
                   </Button>
                 </CardFooter>
               ) : null}
@@ -687,9 +686,9 @@ export default function CharacterEditPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Bosstiary</CardTitle>
+                <CardTitle>{t('bosstiaryTitle')}</CardTitle>
                 <CardDescription>
-                  Add or edit boss progress. Merges with any bazaar snapshot on the character.
+                  {t('bosstiaryDescription')}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -702,7 +701,7 @@ export default function CharacterEditPage() {
               {bosstiaryInputDirty ? (
                 <CardFooter className="justify-end">
                   <Button type="button" onClick={() => void saveBosstiaryInput()}>
-                    Save bosstiary
+                    {t('saveBosstiary')}
                   </Button>
                 </CardFooter>
               ) : null}
@@ -731,7 +730,7 @@ export default function CharacterEditPage() {
           outfitDirty ? (
             <CardFooter className="justify-end">
               <Button type="button" onClick={() => void saveOutfit()}>
-                Save outfit
+                {t('saveOutfit')}
               </Button>
             </CardFooter>
           ) : null

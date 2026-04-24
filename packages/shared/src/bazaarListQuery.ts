@@ -1,28 +1,48 @@
-/** Shared URL/query contract for `GET /bazaar/auctions` (API + web). */
+/**
+ * Shared URL/query contract for `GET /bazaar/auctions` (API + web).
+ * Filter query keys use `snake_case` aligned to DB where practical; `sort` uses
+ * `{column}_{asc|desc}` (see {@link BAZAAR_AUCTION_SORT_VALUES}).
+ */
 
 export const BAZAAR_SLUG_FILTER_LIMIT = 25
 
 const slugTokenRe = /^[\w-]+$/
 
+/**
+ * Sort tokens are `{db_column_underscore}_{asc|desc}` (auction table + JSON-backed skill filter),
+ * so clients can parse the field from the string.
+ */
 export const BAZAAR_AUCTION_SORT_VALUES = [
   'auction_end_desc',
   'auction_end_asc',
   'level_desc',
   'level_asc',
-  'bid_desc',
-  'bid_asc',
-  'name_asc',
-  'name_desc',
-  'scraped_desc',
+  'bid_value_desc',
+  'bid_value_asc',
+  'character_name_asc',
+  'character_name_desc',
+  'updated_at_desc',
+  'updated_at_asc',
   'achievement_points_desc',
   'achievement_points_asc',
   'boss_points_desc',
   'boss_points_asc',
-  'charm_points_desc',
-  'charm_points_asc',
+  'charm_points_total_desc',
+  'charm_points_total_asc',
 ] as const
 
 export type BazaarAuctionSortValue = (typeof BAZAAR_AUCTION_SORT_VALUES)[number]
+
+/** Pre-column-name `sort=` values; normalized by API and web to {@link BAZAAR_AUCTION_SORT_VALUES}. */
+export const BAZAAR_AUCTION_SORT_LEGACY: Partial<Record<string, BazaarAuctionSortValue>> = {
+  bid_desc: 'bid_value_desc',
+  bid_asc: 'bid_value_asc',
+  name_asc: 'character_name_asc',
+  name_desc: 'character_name_desc',
+  updated_desc: 'updated_at_desc',
+  charm_points_desc: 'charm_points_total_desc',
+  charm_points_asc: 'charm_points_total_asc',
+}
 
 export const BAZAAR_AUCTION_SCOPE_VALUES = ['current', 'historical', 'all'] as const
 

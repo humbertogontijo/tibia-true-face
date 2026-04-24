@@ -152,10 +152,10 @@ export function BossTrackerView({ world, initialChances, worlds }: Props) {
                 if (w) router.push(`/bosses/${encodeURIComponent(w)}`)
               }}
             >
-              <SelectTrigger id="world" font="normal">
+              <SelectTrigger id="world">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent font="normal">
+              <SelectContent>
                 {worlds.map((w) => (
                   <SelectItem key={w} value={w}>
                     {w}

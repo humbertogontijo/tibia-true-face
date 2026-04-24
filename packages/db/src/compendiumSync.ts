@@ -15,7 +15,7 @@ import * as schema from './schema'
 
 type Db = PostgresJsDatabase<typeof schema>
 
-/** Owner/paste compendium only (no bazaar rows). */
+/** Owner/paste compendium only (no `auction` listing rows). */
 export type CharacterInputCompendium = {
   inputAchievements: string[] | null
   inputBestiary: BestiaryProgress | null

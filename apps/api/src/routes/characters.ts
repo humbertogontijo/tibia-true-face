@@ -9,8 +9,8 @@ import {
   loadCharacterInputCompendium,
 } from '@tibiagram/db'
 import {
-  auctions,
-  characterTibiaData,
+  auction,
+  characterData,
   characters,
   compendiumAchievements,
   compendiumOwner,
@@ -60,22 +60,22 @@ charactersRoutes.get('/me/characters', async (c) => {
     rows.map(async (r) => {
       const ch = r.character
 
-      let listing: typeof auctions.$inferSelect | null = null
+      let listing: typeof auction.$inferSelect | null = null
       if (ch.auctionId != null) {
         const [row] = await db
           .select()
-          .from(auctions)
-          .where(eq(auctions.auctionId, ch.auctionId))
+          .from(auction)
+          .where(eq(auction.auctionId, ch.auctionId))
           .limit(1)
         listing = row ?? null
       }
 
-      let tibiaRow: typeof characterTibiaData.$inferSelect | null = null
-      if (ch.tibiaDataId) {
+      let tibiaRow: typeof characterData.$inferSelect | null = null
+      if (ch.characterDataId) {
         const [t] = await db
           .select()
-          .from(characterTibiaData)
-          .where(eq(characterTibiaData.id, ch.tibiaDataId))
+          .from(characterData)
+          .where(eq(characterData.id, ch.characterDataId))
           .limit(1)
         tibiaRow = t ?? null
       }
@@ -413,11 +413,11 @@ charactersRoutes.get('/characters/:id/achievements', async (c) => {
       ? await db
           .select({ slug: compendiumAchievements.slug })
           .from(compendiumAchievements)
-          .innerJoin(auctions, eq(compendiumAchievements.ownerId, auctions.id))
+          .innerJoin(auction, eq(compendiumAchievements.ownerId, auction.id))
           .where(
             and(
               eq(compendiumAchievements.ownerKind, compendiumOwner.auction),
-              eq(auctions.auctionId, ch.auctionId),
+              eq(auction.auctionId, ch.auctionId),
             ),
           )
       : []
@@ -460,24 +460,24 @@ charactersRoutes.get('/characters/:id', async (c) => {
     loadCharacterInputCompendium(db, cid),
   ])
 
-  let listing: typeof auctions.$inferSelect | null = null
+  let listing: typeof auction.$inferSelect | null = null
   let profileAuctionEnd: string | null = null
   if (ch.auctionId != null) {
     const [row] = await db
       .select()
-      .from(auctions)
-      .where(eq(auctions.auctionId, ch.auctionId))
+      .from(auction)
+      .where(eq(auction.auctionId, ch.auctionId))
       .limit(1)
     listing = row ?? null
     profileAuctionEnd = row?.auctionEnd?.toISOString() ?? null
   }
 
-  let tibiaRow: typeof characterTibiaData.$inferSelect | null = null
-  if (ch.tibiaDataId) {
+  let tibiaRow: typeof characterData.$inferSelect | null = null
+  if (ch.characterDataId) {
     const [t] = await db
       .select()
-      .from(characterTibiaData)
-      .where(eq(characterTibiaData.id, ch.tibiaDataId))
+      .from(characterData)
+      .where(eq(characterData.id, ch.characterDataId))
       .limit(1)
     tibiaRow = t ?? null
   }

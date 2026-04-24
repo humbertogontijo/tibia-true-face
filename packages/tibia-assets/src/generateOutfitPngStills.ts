@@ -1,24 +1,24 @@
 /**
  * Renders outfit frame groups as **PNG stills** (first animation phase only), matching
- * `packages/open-tibia-library/outfitImageGenerator.ts` sprite source.
+ * `modules/open-tibia-library/outfitImageGenerator.ts` sprite source.
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { PNG } from 'pngjs'
 
-import { Client } from '../../open-tibia-library/modules/client'
-import { DatManager } from '../../open-tibia-library/modules/datFile/datManager'
-import { InputFile } from '../../open-tibia-library/modules/fileHandlers/inputFile'
-import { ImageGenerator } from '../../open-tibia-library/modules/imageGenerator/imageGenerator'
-import { OtbManager } from '../../open-tibia-library/modules/otbFile/otbManager'
-import { SpriteManager } from '../../open-tibia-library/modules/sprFile/spriteManager'
-import { Sprite } from '../../open-tibia-library/modules/sprFile/sprite'
+import { Client } from '../../../modules/open-tibia-library/modules/client'
+import { DatManager } from '../../../modules/open-tibia-library/modules/datFile/datManager'
+import { InputFile } from '../../../modules/open-tibia-library/modules/fileHandlers/inputFile'
+import { ImageGenerator } from '../../../modules/open-tibia-library/modules/imageGenerator/imageGenerator'
+import { OtbManager } from '../../../modules/open-tibia-library/modules/otbFile/otbManager'
+import { SpriteManager } from '../../../modules/open-tibia-library/modules/sprFile/spriteManager'
+import { Sprite } from '../../../modules/open-tibia-library/modules/sprFile/sprite'
 import {
   DatThingCategory,
   FrameGroupType,
   GameFeature,
-} from '../../open-tibia-library/modules/constants/const'
+} from '../../../modules/open-tibia-library/modules/constants/const'
 
 /** Matches `Direction` order in `open-tibia-library` (pattern slot `x` in paths: 1–4). */
 export type OutfitOrientation = 'north' | 'east' | 'south' | 'west'

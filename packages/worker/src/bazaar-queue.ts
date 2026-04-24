@@ -1,8 +1,8 @@
 /** Single logical queue: all Tibia-facing bazaar jobs run serially (Graphile `queue_name`). */
 export const bazaarQueueName = 'bazaar' as const
 
-/** DB-only rarity rebuilds use a separate queue so they can run alongside an idle bazaar queue. */
-export const rarityCatalogQueueName = 'rarity_catalog' as const
+/** Rarity rebuild runs on the tibia-wiki pool (synthetic job), not a scraper domain. */
+export const rarityCatalogQueueName = 'tibia_wiki' as const
 
 /** Graphile Worker `task_identifier` values (registered in the API worker). */
 export const bazaarTaskIdentifiers = {

@@ -15,6 +15,20 @@
       "when": 1776988914757,
       "tag": "0001_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1778500000000,
+      "tag": "0002_domain_auction_and_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1780000000000,
+      "tag": "0003_character_data_extra_from_scraped_extra",
+      "breakpoints": true
     }
   ]
 }

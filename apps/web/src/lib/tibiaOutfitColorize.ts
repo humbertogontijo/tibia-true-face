@@ -1,6 +1,6 @@
 /**
  * Client-side outfit coloring using base + `_template` PNGs (see
- * `packages/open-tibia-library/tools/colored-outfit-images-generator` and
+ * `modules/open-tibia-library/tools/colored-outfit-images-generator` and
  * `ImageGenerator.generateOutfitAnimationImages` layer `l === 1`).
  *
  * Addon pieces: OTClient composites multiple **pattern Y** layers (see

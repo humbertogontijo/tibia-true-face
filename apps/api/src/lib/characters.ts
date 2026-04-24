@@ -8,7 +8,7 @@ import {
   replaceCharacterInputCompendium,
   type Db,
 } from '@tibiagram/db'
-import { characterTibiaData, characters, userCharacters } from '@tibiagram/db/schema'
+import { characterData, characters, userCharacters } from '@tibiagram/db/schema'
 import { resolveAchievementCatalogEntry } from '@tibiagram/shared/catalog/achievementCatalogLookup'
 import {
   CHARACTER_PROVENANCE,
@@ -100,13 +100,13 @@ export async function createUserCharacterLink(
 
   if (full) {
     const [ctd] = await db
-      .insert(characterTibiaData)
+      .insert(characterData)
       .values(snapshotToCharacterTibiaDataRow(char.id, full.snapshot, now))
       .returning()
     const [updated] = await db
       .update(characters)
       .set({
-        tibiaDataId: ctd!.id,
+        characterDataId: ctd!.id,
         provenance: prov,
         sourceUpdatedAt: now,
         updatedAt: now,
@@ -208,13 +208,13 @@ export async function verifyUserCharacter(
   const now = new Date()
   if (full) {
     const [ctd] = await db
-      .insert(characterTibiaData)
+      .insert(characterData)
       .values(snapshotToCharacterTibiaDataRow(ch.id, full.snapshot, now))
       .returning()
     await db
       .update(characters)
       .set({
-        tibiaDataId: ctd!.id,
+        characterDataId: ctd!.id,
         updatedAt: now,
       })
       .where(eq(characters.id, cid))

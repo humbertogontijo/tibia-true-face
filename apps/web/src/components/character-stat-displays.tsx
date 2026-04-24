@@ -9,24 +9,10 @@ import {
 } from '@/lib/auctionStatTone'
 import { cn } from '@/lib/utils'
 import { CHARACTER_CARD_STAT_GIFS } from '@/lib/characterCardStatGifs'
-
-export function formatCharacterStatNum(n: number | null | undefined) {
-  if (n == null) return '—'
-  return n.toLocaleString()
-}
-
-/** Formatted `XL YR ZG` when any gem count is present; otherwise `null` (card shows —). */
-export function formatCharacterGemsLrgLabel(
-  gemLesser: number | null | undefined,
-  gemRegular: number | null | undefined,
-  gemGreater: number | null | undefined,
-): string | null {
-  if (gemLesser == null && gemRegular == null && gemGreater == null) return null
-  const gl = gemLesser ?? 0
-  const gr = gemRegular ?? 0
-  const gg = gemGreater ?? 0
-  return `${gl}L ${gr}R ${gg}G`
-}
+import {
+  formatCharacterGemsLrgLabel,
+  formatCharacterStatNum,
+} from '@/components/character-stat-displays-format'
 
 export type CharacterPointStatKind =
   | 'achievement'
@@ -332,16 +318,16 @@ export function CharacterWorldCompactTile({
       iconSrc={iconSrc}
       tooltipLabel={t('world')}
       tone="neutral"
-      density="tight"
-      valueSlotClassName="text-left"
       valueWrap={valueWrap}
       className={className}
     >
       <span
         className={cn(
-          'block min-w-0 font-semibold text-[0.65rem] @min-[18rem]/point-stats:text-xs',
-          valueWrap ? 'wrap-anywhere leading-snug' : 'truncate leading-none',
-          tr && 'text-emerald-900 dark:text-emerald-100',
+          'block min-w-0 w-full font-bold',
+          valueWrap
+            ? 'wrap-anywhere self-start text-left leading-snug text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base'
+            : 'self-center truncate text-center leading-none text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base',
+          tr ? 'text-emerald-900 dark:text-emerald-100' : 'text-foreground',
         )}
         title={
           showBattleEyeIcon

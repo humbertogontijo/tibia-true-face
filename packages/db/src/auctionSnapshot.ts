@@ -59,7 +59,7 @@ function dedupeItemKeys(keys: readonly string[]): string[] {
   return [...new Set(keys.map((s) => s.trim()).filter(Boolean))]
 }
 
-/** Replace all auction-scoped relation rows from one bazaar parse. */
+/** Replace all auction-scoped relation rows from one Tibia listing parse. */
 export async function replaceAuctionRelationsFromParsed(
   db: Db,
   auctionRowId: string,

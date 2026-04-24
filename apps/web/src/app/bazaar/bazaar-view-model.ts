@@ -1,4 +1,4 @@
-import type { CharacterCardModel } from '@/components/character-card'
+import type { CharacterCardModel } from '@/components/character-card-types'
 import type { BazaarAuctionListCharacter } from '@/lib/characterProfileTypes'
 import type { BazaarListFilters } from '@/lib/bazaar-auctions-query'
 import type { OutfitCatalogEntry } from '@tibiagram/shared'
@@ -8,7 +8,7 @@ export type BazaarAuctionRow = {
   bidValue: number | null
   hasBeenBidded: boolean | null
   auctionEnd: string | null
-  scrapedAt: string
+  updatedAt: string
   character: BazaarAuctionListCharacter
 }
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
+import { useTranslations } from 'next-intl'
 import {
   BESTIARY_STEP_ORDER,
   BOSSTIARY_STEP_ORDER,
@@ -40,6 +41,8 @@ export function BestiaryInputEditor(props: {
   disabled?: boolean
 }) {
   const { value, onChange, items, disabled } = props
+  const tc = useTranslations('compendiumInput')
+  const tp = useTranslations('profile')
   const nameBySlug = useMemo(() => new Map(items.map((i) => [i.slug, i.name])), [items])
 
   const slugs = useMemo(() => bestiarySlugs(value), [value])
@@ -80,17 +83,16 @@ export function BestiaryInputEditor(props: {
     <div className={cn('space-y-4', disabled && 'pointer-events-none opacity-60')}>
       <BazaarCatalogMultiSelect
         id="edit-bestiary-pick"
-        label="Creatures"
+        label={tc('creatures')}
         value={slugs}
         onChange={setSlugs}
         items={items}
-        searchPlaceholder="Search creatures…"
+        searchPlaceholder={tc('searchCreatures')}
       />
       {sortedEntries.length > 0 ? (
         <div className="space-y-3">
           <p className="text-xs text-muted-foreground">
-            Set step (0–4), kills, and mastery for each creature. Data is stored as your character
-            input and merged with any bazaar snapshot we have.
+            {tc('bestiaryRowHint')}
           </p>
           <ul className="space-y-3">
             {sortedEntries.map((e) => {
@@ -103,7 +105,7 @@ export function BestiaryInputEditor(props: {
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <div>
                           <Label htmlFor={`${slug}-bestiary-step`}>
-                            Step
+                            {tp('stepCol')}
                           </Label>
                           <div className="mt-0.5">
                             <Select
@@ -116,12 +118,11 @@ export function BestiaryInputEditor(props: {
                             >
                               <SelectTrigger
                                 id={`${slug}-bestiary-step`}
-                                font="normal"
                                 className="h-9"
                               >
                                 <SelectValue />
                               </SelectTrigger>
-                              <SelectContent font="normal">
+                              <SelectContent>
                                 {BESTIARY_STEP_ORDER.map((s) => (
                                   <SelectItem key={s} value={String(s)}>
                                     {s}
@@ -132,7 +133,7 @@ export function BestiaryInputEditor(props: {
                           </div>
                         </div>
                         <div>
-                          <Label>Kills</Label>
+                          <Label>{tp('kills')}</Label>
                           <Input
                             type="number"
                             min={0}
@@ -153,7 +154,7 @@ export function BestiaryInputEditor(props: {
                               }
                             />
                             <Label htmlFor={`${slug}-bestiary-mastery`} className="cursor-pointer text-xs">
-                              Mastery
+                              {tp('mastery')}
                             </Label>
                           </div>
                         </div>
@@ -177,6 +178,8 @@ export function BosstiaryInputEditor(props: {
   disabled?: boolean
 }) {
   const { value, onChange, items, disabled } = props
+  const tc = useTranslations('compendiumInput')
+  const tp = useTranslations('profile')
   const nameBySlug = useMemo(() => new Map(items.map((i) => [i.slug, i.name])), [items])
 
   const slugs = useMemo(() => bosstiarySlugs(value), [value])
@@ -216,16 +219,16 @@ export function BosstiaryInputEditor(props: {
     <div className={cn('space-y-4', disabled && 'pointer-events-none opacity-60')}>
       <BazaarCatalogMultiSelect
         id="edit-bosstiary-pick"
-        label="Bosses"
+        label={tc('bosses')}
         value={slugs}
         onChange={setSlugs}
         items={items}
-        searchPlaceholder="Search bosses…"
+        searchPlaceholder={tc('searchBosses')}
       />
       {sortedEntries.length > 0 ? (
         <div className="space-y-3">
           <p className="text-xs text-muted-foreground">
-            Set step (0–3) and kills. Stored as your input and merged with any bazaar snapshot.
+            {tc('bosstiaryRowHint')}
           </p>
           <ul className="space-y-3">
             {sortedEntries.map((e) => {
@@ -238,7 +241,7 @@ export function BosstiaryInputEditor(props: {
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <div>
                           <Label htmlFor={`${slug}-bosstiary-step`}>
-                            Step
+                            {tp('stepCol')}
                           </Label>
                           <div className="mt-0.5">
                             <Select
@@ -251,12 +254,11 @@ export function BosstiaryInputEditor(props: {
                             >
                               <SelectTrigger
                                 id={`${slug}-bosstiary-step`}
-                                font="normal"
                                 className="h-9"
                               >
                                 <SelectValue />
                               </SelectTrigger>
-                              <SelectContent font="normal">
+                              <SelectContent>
                                 {BOSSTIARY_STEP_ORDER.map((s) => (
                                   <SelectItem key={s} value={String(s)}>
                                     {s}
@@ -267,7 +269,7 @@ export function BosstiaryInputEditor(props: {
                           </div>
                         </div>
                         <div>
-                          <Label>Kills</Label>
+                          <Label>{tp('kills')}</Label>
                           <Input
                             type="number"
                             min={0}

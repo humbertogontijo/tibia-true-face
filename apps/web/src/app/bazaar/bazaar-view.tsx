@@ -240,10 +240,6 @@ export function BazaarView(props: {
   )
 
   const onSortFieldChange = useCallback((field: BazaarSortField) => {
-    if (field === 'scraped') {
-      setFilters((f) => ({ ...f, sort: 'scraped_desc' }))
-      return
-    }
     setFilters((f) => {
       const { order: prevOrder } = parseBazaarSort(f.sort)
       const opts = bazaarSortOrderOptions(field)
@@ -258,7 +254,6 @@ export function BazaarView(props: {
   const onSortOrderChange = useCallback((order: BazaarSortDir) => {
     setFilters((f) => {
       const { field } = parseBazaarSort(f.sort)
-      if (field === 'scraped') return f
       return { ...f, sort: composeBazaarSort(field, order) }
     })
   }, [])

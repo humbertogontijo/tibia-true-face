@@ -1,5 +1,5 @@
 import { CHARACTER_TRADE_SUBTOPIC_PAST } from '@tibiagram/tibia-official'
-import { bazaarWorkerState } from '@tibiagram/db/schema'
+import { auctionWorkerState } from '@tibiagram/db/schema'
 import { eq } from 'drizzle-orm'
 import type { BazaarWorkerCtx } from '../../graphile/context'
 import { PAST_LIST_INGEST_STATE_KEY } from '../../bazaar/constants'
@@ -15,9 +15,9 @@ export async function runPastPollJob(
   }
 
   const [existing] = await ctx.db
-    .select({ value: bazaarWorkerState.value })
-    .from(bazaarWorkerState)
-    .where(eq(bazaarWorkerState.key, PAST_LIST_INGEST_STATE_KEY))
+    .select({ value: auctionWorkerState.value })
+    .from(auctionWorkerState)
+    .where(eq(auctionWorkerState.key, PAST_LIST_INGEST_STATE_KEY))
     .limit(1)
   if (existing?.value === '1') {
     return { enqueued: 0, skip: 'past_list_already_ingested' }
@@ -38,10 +38,10 @@ export async function runPastPollJob(
   })
 
   await ctx.db
-    .insert(bazaarWorkerState)
+    .insert(auctionWorkerState)
     .values({ key: PAST_LIST_INGEST_STATE_KEY, value: '1' })
     .onConflictDoUpdate({
-      target: bazaarWorkerState.key,
+      target: auctionWorkerState.key,
       set: { value: '1' },
     })
 

@@ -1,6 +1,6 @@
 /** Bitmask: sources that have contributed data to `characters.provenance`. */
 export const CHARACTER_PROVENANCE = {
-  bazaar: 1,
+  auction: 1,
   tibiaData: 2,
   paste: 4,
 } as const

@@ -3,7 +3,7 @@
  * List / detail delays: `@tibiagram/shared` `bazaarListPageDelayMs` / `bazaarDetailRequestDelayMs`
  *
  * Environment: `DATABASE_URL`, optional `BAZAAR_SKIP_PAST_BACKFILL=1` so the past-list task exits immediately,
- * `bazaar_worker_state` row `bazaar:past-list-ingest:complete` after a successful one-time walk.
+ * `auction_worker_state` row `bazaar:past-list-ingest:complete` after a successful one-time walk.
  * Optional `BAZAAR_SKIP_RARITY_CATALOG_REBUILD=1` and `BAZAAR_RARITY_CATALOG_INTERVAL_HOURS` (default 1).
  */
 
@@ -40,9 +40,12 @@ export const bazaarWorkerConfig = {
     flowBulkChunkSize: 100,
   },
 
-  /** Boss chances: full pipeline from kill statistics + `BOSS_CHANCES_HTTP_DELAY_MS` between GETs. */
+  /**
+   * Boss chances: full pipeline from kill statistics + `BOSS_CHANCES_HTTP_DELAY_MS` between GETs.
+   * Scheduling uses {@link nextBossChancesFetchUtcMs} in `@tibiagram/shared` (15 min after daily
+   * kill-stat update), not a fixed hours interval.
+   */
   bossChances: {
-    intervalHours: optionalEnvPositiveInt('BOSS_CHANCES_REBUILD_INTERVAL_HOURS', 24),
     skipBootstrap: optionalEnvFlag('BOSS_CHANCES_SKIP_BOOTSTRAP'),
     httpDelayMs: optionalEnvPositiveInt('BOSS_CHANCES_HTTP_DELAY_MS', 1500),
   },

@@ -117,10 +117,10 @@ export function BazaarBidSortFilters(props: BazaarBidSortFiltersProps) {
               value={parsedSort.field}
               onValueChange={(v) => onSortFieldChange(v as BazaarSortField)}
             >
-              <SelectTrigger id="bazaar-sort-field" font="normal">
+              <SelectTrigger id="bazaar-sort-field">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent font="normal">
+              <SelectContent>
                 {bazaarSortFieldOptions.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
                     {t(`sortFields.${o.value}`)}
@@ -132,14 +132,13 @@ export function BazaarBidSortFilters(props: BazaarBidSortFiltersProps) {
           <div className="flex min-w-0 flex-col gap-1.5">
             <Label htmlFor="bazaar-sort-order">{t('order')}</Label>
             <Select
-              disabled={parsedSort.field === 'scraped'}
               value={parsedSort.order}
               onValueChange={(v) => onSortOrderChange(v as BazaarSortDir)}
             >
-              <SelectTrigger id="bazaar-sort-order" font="normal">
+              <SelectTrigger id="bazaar-sort-order">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent font="normal">
+              <SelectContent>
                 {sortOrderChoices.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
                     {t(`sortOrder.${parsedSort.field}.${o.value}`)}
@@ -237,10 +236,10 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                 }))
               }
             >
-              <SelectTrigger id="bazaar-world" font="normal">
+              <SelectTrigger id="bazaar-world">
                 <SelectValue placeholder={t('anyWorld')} />
               </SelectTrigger>
-              <SelectContent font="normal">
+              <SelectContent>
                 <SelectItem value={BAZAAR_SELECT_NO_FILTER}>{t('anyWorld')}</SelectItem>
                 {worldOptions.map((name) => (
                   <SelectItem key={name} value={name}>
@@ -261,10 +260,10 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                 }))
               }
             >
-              <SelectTrigger id="bazaar-vocation" font="normal">
+              <SelectTrigger id="bazaar-vocation">
                 <SelectValue placeholder={t('anyVocation')} />
               </SelectTrigger>
-              <SelectContent font="normal">
+              <SelectContent>
                 <SelectItem value={BAZAAR_SELECT_NO_FILTER}>
                   {t('anyVocation')}
                 </SelectItem>
@@ -337,10 +336,10 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     }))
                   }}
                 >
-                  <SelectTrigger id="bazaar-skill" font="normal">
+                  <SelectTrigger id="bazaar-skill">
                     <SelectValue placeholder={t('anySkill')} />
                   </SelectTrigger>
-                  <SelectContent font="normal">
+                  <SelectContent>
                     <SelectItem value={BAZAAR_SELECT_NO_FILTER}>
                       {t('anySkill')}
                     </SelectItem>
@@ -394,7 +393,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
         <div className={blockGap}>
           {!wikiCatalog ? (
             <p className="text-xs">
-              {t('wikiMissing', { command: t('wikiCommand') })}
+              {t('wikiMissing')}
             </p>
           ) : null}
           <div className={compendiumPairsGrid}>

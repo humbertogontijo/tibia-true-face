@@ -1,5 +1,5 @@
 import { getAuctionHtml, parseBazaarAuctionPage } from '@tibiagram/tibia-official'
-import { hashBazaarAuctionHtml, upsertFromBazaarAuction } from '@tibiagram/db'
+import { hashAuctionHtml, upsertFromAuction } from '@tibiagram/db'
 import { bazaarDetailRequestDelayMs } from '@tibiagram/shared'
 import type { BazaarParseJobPayload } from '@tibiagram/worker'
 import type { BazaarWorkerCtx } from '../../graphile/context'
@@ -14,7 +14,7 @@ export async function runParseJob(
   try {
     const { auctionId, characterTradeSubtopic } = payload
     const html = await getAuctionHtml(auctionId, { characterTradeSubtopic })
-    const contentSha256 = hashBazaarAuctionHtml(html)
+    const contentSha256 = hashAuctionHtml(html)
     const parsed = await parseBazaarAuctionPage(html, {
       requestDelay: detailDelay,
       characterTradeSubtopic,
@@ -24,7 +24,7 @@ export async function runParseJob(
         `auction id mismatch: requested ${auctionId}, parsed ${parsed.auctionId}`,
       )
     }
-    const char = await upsertFromBazaarAuction(ctx.db, parsed, {
+    const char = await upsertFromAuction(ctx.db, parsed, {
       htmlSha256: contentSha256,
     })
     return { characterId: String(char.id) }
