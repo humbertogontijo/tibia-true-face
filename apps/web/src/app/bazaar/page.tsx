@@ -8,13 +8,14 @@ import {
   type BazaarListFilters,
 } from '@/lib/bazaar-auctions-query'
 import { getTibiaWorldNameOptions } from '@/lib/getTibiaWorldNameOptions'
+import { getServerApiOrigin } from '@/lib/server/api-origin'
 
 async function fetchAuctions(
   scope: 'current' | 'historical',
   filters: BazaarListFilters,
   page: number,
 ): Promise<{ auctions: BazaarAuctionRow[]; total: number; truncated: boolean }> {
-  const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'
+  const base = getServerApiOrigin()
   const qs = toBazaarAuctionsApiQuery(scope, filters, page)
   try {
     const res = await fetch(`${base}/bazaar/auctions?${qs}`, {

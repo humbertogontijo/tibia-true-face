@@ -1,5 +1,5 @@
 {
-  "id": "7fd3da9b-6b50-42c2-ae43-ef3047cf447d",
+  "id": "00c1c2fd-6a1a-436f-bcea-ab1a919cd932",
   "prevId": "c9f0e2a1-8b3d-4f6a-9c2e-1d4a7f8e9b0c",
   "version": "7",
   "dialect": "postgresql",
@@ -122,238 +122,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.auction_achievements": {
-      "name": "auction_achievements",
-      "schema": "",
-      "columns": {
-        "auction_row_id": {
-          "name": "auction_row_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "auction_achievements_slug_idx": {
-          "name": "auction_achievements_slug_idx",
-          "columns": [
-            {
-              "expression": "slug",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "auction_achievements_auction_row_id_auctions_id_fk": {
-          "name": "auction_achievements_auction_row_id_auctions_id_fk",
-          "tableFrom": "auction_achievements",
-          "tableTo": "auctions",
-          "columnsFrom": [
-            "auction_row_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "auction_achievements_auction_row_id_slug_pk": {
-          "name": "auction_achievements_auction_row_id_slug_pk",
-          "columns": [
-            "auction_row_id",
-            "slug"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.auction_bestiary": {
-      "name": "auction_bestiary",
-      "schema": "",
-      "columns": {
-        "auction_row_id": {
-          "name": "auction_row_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "step": {
-          "name": "step",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kills": {
-          "name": "kills",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mastery_unlocked": {
-          "name": "mastery_unlocked",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "auction_bestiary_slug_idx": {
-          "name": "auction_bestiary_slug_idx",
-          "columns": [
-            {
-              "expression": "slug",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "auction_bestiary_auction_row_id_auctions_id_fk": {
-          "name": "auction_bestiary_auction_row_id_auctions_id_fk",
-          "tableFrom": "auction_bestiary",
-          "tableTo": "auctions",
-          "columnsFrom": [
-            "auction_row_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "auction_bestiary_auction_row_id_slug_pk": {
-          "name": "auction_bestiary_auction_row_id_slug_pk",
-          "columns": [
-            "auction_row_id",
-            "slug"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.auction_bosstiary": {
-      "name": "auction_bosstiary",
-      "schema": "",
-      "columns": {
-        "auction_row_id": {
-          "name": "auction_row_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "step": {
-          "name": "step",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kills": {
-          "name": "kills",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "auction_bosstiary_slug_idx": {
-          "name": "auction_bosstiary_slug_idx",
-          "columns": [
-            {
-              "expression": "slug",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "auction_bosstiary_auction_row_id_auctions_id_fk": {
-          "name": "auction_bosstiary_auction_row_id_auctions_id_fk",
-          "tableFrom": "auction_bosstiary",
-          "tableTo": "auctions",
-          "columnsFrom": [
-            "auction_row_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "auction_bosstiary_auction_row_id_slug_pk": {
-          "name": "auction_bosstiary_auction_row_id_slug_pk",
-          "columns": [
-            "auction_row_id",
-            "slug"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -1096,117 +864,36 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.character_achievements": {
-      "name": "character_achievements",
+    "public.boss_appearance_state": {
+      "name": "boss_appearance_state",
       "schema": "",
       "columns": {
-        "character_id": {
-          "name": "character_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "slug": {
-          "name": "slug",
+        "world_name": {
+          "name": "world_name",
           "type": "text",
-          "primaryKey": false,
+          "primaryKey": true,
           "notNull": true
-        }
-      },
-      "indexes": {
-        "character_achievements_slug_idx": {
-          "name": "character_achievements_slug_idx",
-          "columns": [
-            {
-              "expression": "slug",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "character_achievements_character_id_characters_id_fk": {
-          "name": "character_achievements_character_id_characters_id_fk",
-          "tableFrom": "character_achievements",
-          "tableTo": "characters",
-          "columnsFrom": [
-            "character_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "character_achievements_character_id_slug_pk": {
-          "name": "character_achievements_character_id_slug_pk",
-          "columns": [
-            "character_id",
-            "slug"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.character_bestiary": {
-      "name": "character_bestiary",
-      "schema": "",
-      "columns": {
-        "character_id": {
-          "name": "character_id",
-          "type": "bigint",
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "step": {
-          "name": "step",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kills": {
-          "name": "kills",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mastery_unlocked": {
-          "name": "mastery_unlocked",
-          "type": "boolean",
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": true,
-          "default": false
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "default": "now()"
         }
       },
       "indexes": {
-        "character_bestiary_slug_idx": {
-          "name": "character_bestiary_slug_idx",
+        "boss_appearance_state_updated_at_idx": {
+          "name": "boss_appearance_state_updated_at_idx",
           "columns": [
             {
-              "expression": "slug",
+              "expression": "updated_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1218,76 +905,43 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "character_bestiary_character_id_characters_id_fk": {
-          "name": "character_bestiary_character_id_characters_id_fk",
-          "tableFrom": "character_bestiary",
-          "tableTo": "characters",
-          "columnsFrom": [
-            "character_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "character_bestiary_character_id_slug_pk": {
-          "name": "character_bestiary_character_id_slug_pk",
-          "columns": [
-            "character_id",
-            "slug"
-          ]
-        }
-      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.character_bosstiary": {
-      "name": "character_bosstiary",
+    "public.boss_chances": {
+      "name": "boss_chances",
       "schema": "",
       "columns": {
-        "character_id": {
-          "name": "character_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "slug": {
-          "name": "slug",
+        "world_name": {
+          "name": "world_name",
           "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
-        "step": {
-          "name": "step",
-          "type": "integer",
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
           "primaryKey": false,
-          "notNull": true
-        },
-        "kills": {
-          "name": "kills",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "character_bosstiary_slug_idx": {
-          "name": "character_bosstiary_slug_idx",
+        "boss_chances_updated_at_idx": {
+          "name": "boss_chances_updated_at_idx",
           "columns": [
             {
-              "expression": "slug",
+              "expression": "updated_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1299,30 +953,8 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "character_bosstiary_character_id_characters_id_fk": {
-          "name": "character_bosstiary_character_id_characters_id_fk",
-          "tableFrom": "character_bosstiary",
-          "tableTo": "characters",
-          "columnsFrom": [
-            "character_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "character_bosstiary_character_id_slug_pk": {
-          "name": "character_bosstiary_character_id_slug_pk",
-          "columns": [
-            "character_id",
-            "slug"
-          ]
-        }
-      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -1597,7 +1229,21 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "characters_auction_id_auctions_auction_id_fk": {
+          "name": "characters_auction_id_auctions_auction_id_fk",
+          "tableFrom": "characters",
+          "tableTo": "auctions",
+          "columnsFrom": [
+            "auction_id"
+          ],
+          "columnsTo": [
+            "auction_id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "characters_name_unique": {
@@ -1608,6 +1254,283 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.compendium_achievements": {
+      "name": "compendium_achievements",
+      "schema": "",
+      "columns": {
+        "owner_kind": {
+          "name": "owner_kind",
+          "type": "compendium_owner_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "compendium_achievements_slug_idx": {
+          "name": "compendium_achievements_slug_idx",
+          "columns": [
+            {
+              "expression": "slug",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "compendium_achievements_owner_idx": {
+          "name": "compendium_achievements_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "compendium_achievements_owner_kind_owner_id_slug_pk": {
+          "name": "compendium_achievements_owner_kind_owner_id_slug_pk",
+          "columns": [
+            "owner_kind",
+            "owner_id",
+            "slug"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.compendium_bestiary": {
+      "name": "compendium_bestiary",
+      "schema": "",
+      "columns": {
+        "owner_kind": {
+          "name": "owner_kind",
+          "type": "compendium_owner_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step": {
+          "name": "step",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kills": {
+          "name": "kills",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mastery_unlocked": {
+          "name": "mastery_unlocked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "compendium_bestiary_slug_idx": {
+          "name": "compendium_bestiary_slug_idx",
+          "columns": [
+            {
+              "expression": "slug",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "compendium_bestiary_owner_idx": {
+          "name": "compendium_bestiary_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "compendium_bestiary_owner_kind_owner_id_slug_pk": {
+          "name": "compendium_bestiary_owner_kind_owner_id_slug_pk",
+          "columns": [
+            "owner_kind",
+            "owner_id",
+            "slug"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.compendium_bosstiary": {
+      "name": "compendium_bosstiary",
+      "schema": "",
+      "columns": {
+        "owner_kind": {
+          "name": "owner_kind",
+          "type": "compendium_owner_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step": {
+          "name": "step",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kills": {
+          "name": "kills",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "compendium_bosstiary_slug_idx": {
+          "name": "compendium_bosstiary_slug_idx",
+          "columns": [
+            {
+              "expression": "slug",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "compendium_bosstiary_owner_idx": {
+          "name": "compendium_bosstiary_owner_idx",
+          "columns": [
+            {
+              "expression": "owner_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "compendium_bosstiary_owner_kind_owner_id_slug_pk": {
+          "name": "compendium_bosstiary_owner_kind_owner_id_slug_pk",
+          "columns": [
+            "owner_kind",
+            "owner_id",
+            "slug"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2011,7 +1934,16 @@
       "isRLSEnabled": false
     }
   },
-  "enums": {},
+  "enums": {
+    "public.compendium_owner_kind": {
+      "name": "compendium_owner_kind",
+      "schema": "public",
+      "values": [
+        "auction",
+        "character"
+      ]
+    }
+  },
   "schemas": {},
   "sequences": {},
   "roles": {},

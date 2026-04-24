@@ -3,17 +3,19 @@ import {
   parsedAuctionToAuctionScalarColumns,
   type AuctionListBlock,
   type ParsedBazaarAuction,
-} from '@tibiagram/bazaar-ingest'
-import { shouldApplyBazaarProfileFromAuctionEnd } from '@tibiagram/shared'
-import { normalizeCharacterName } from '@tibiagram/shared'
+} from '@tibiagram/tibia-official'
+import {
+  CHARACTER_PROVENANCE,
+  mergeCharacterProvenance,
+  normalizeCharacterName,
+  shouldApplyBazaarProfileFromAuctionEnd,
+} from '@tibiagram/shared'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { replaceAuctionRelationsFromParsed } from './auctionSnapshot'
 import { auctions, characters } from './schema'
 import * as schema from './schema'
 
 type Db = PostgresJsDatabase<typeof schema>
-
-const PROVENANCE_BAZAR = 1
 
 export async function upsertFromBazaarAuction(
   db: Db,
@@ -28,7 +30,10 @@ export async function upsertFromBazaarAuction(
     .where(eq(characters.name, name))
     .limit(1)
 
-  const prov = (existing?.provenance ?? 0) | PROVENANCE_BAZAR
+  const prov = mergeCharacterProvenance(
+    existing?.provenance,
+    CHARACTER_PROVENANCE.bazaar,
+  )
 
   let primaryAuctionEnd: Date | null | undefined
   if (existing?.auctionId != null) {

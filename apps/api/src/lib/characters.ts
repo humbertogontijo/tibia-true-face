@@ -11,6 +11,8 @@ import {
 import { characterTibiaData, characters, userCharacters } from '@tibiagram/db/schema'
 import { resolveAchievementCatalogEntry } from '@tibiagram/shared/catalog/achievementCatalogLookup'
 import {
+  CHARACTER_PROVENANCE,
+  mergeCharacterProvenance,
   type BestiaryProgress,
   type BosstiaryProgress,
   mergeBestiaryProgress,
@@ -28,9 +30,6 @@ import {
 } from '@tibiagram/tibia-data'
 
 import { getPublicWikiCatalog } from '@tibiagram/tibia-wiki'
-
-const PROVENANCE_TIBIADATA = 2
-const PROVENANCE_PASTE = 4
 
 function snapshotToCharacterTibiaDataRow(
   characterId: string,
@@ -77,7 +76,10 @@ export async function createUserCharacterLink(
     .where(eq(characters.name, name))
     .limit(1)
 
-  const prov = (existing?.provenance ?? 0) | PROVENANCE_TIBIADATA
+  const prov = mergeCharacterProvenance(
+    existing?.provenance,
+    CHARACTER_PROVENANCE.tibiaData,
+  )
   const now = new Date()
 
   let char: typeof characters.$inferSelect
@@ -88,7 +90,7 @@ export async function createUserCharacterLink(
       .insert(characters)
       .values({
         name,
-        provenance: PROVENANCE_TIBIADATA,
+        provenance: CHARACTER_PROVENANCE.tibiaData,
         sourceUpdatedAt: now,
       })
       .returning()
@@ -280,7 +282,10 @@ export async function applyAchievementPaste(
   await db
     .update(characters)
     .set({
-      provenance: (before?.provenance ?? 0) | PROVENANCE_PASTE,
+      provenance: mergeCharacterProvenance(
+        before?.provenance,
+        CHARACTER_PROVENANCE.paste,
+      ),
       updatedAt: new Date(),
     })
     .where(eq(characters.id, cid))
@@ -365,7 +370,10 @@ export async function applyCharacterInput(
   await db
     .update(characters)
     .set({
-      provenance: (before.provenance ?? 0) | PROVENANCE_PASTE,
+      provenance: mergeCharacterProvenance(
+      before.provenance,
+      CHARACTER_PROVENANCE.paste,
+    ),
       updatedAt: new Date(),
     })
     .where(eq(characters.id, cid))

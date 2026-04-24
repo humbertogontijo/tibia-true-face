@@ -9,16 +9,11 @@ import {
   loadCharacterInputCompendium,
 } from '@tibiagram/db'
 import {
-  auctionAchievements as auctionAchievementTable,
-  auctionMounts,
-  auctionOutfits,
-  auctionStoreItems,
-  auctionStoreMounts,
-  auctionStoreOutfits,
   auctions,
-  characterAchievements,
   characterTibiaData,
   characters,
+  compendiumAchievements,
+  compendiumOwner,
   userCharacters,
 } from '@tibiagram/db/schema'
 import { lookTypeIdSexFromWikiOutfits } from '@tibiagram/shared'
@@ -37,92 +32,16 @@ import { sqlLikeFragment } from '../lib/sql-strings'
 import {
   normalizeSnowflakeInput,
   parseCharacterName,
-  type BazaarOutfitEntry,
-  type BazaarStoreItemRow,
   type BestiaryProgress,
   type BosstiaryProgress,
   type CharacterOutfit,
 } from '@tibiagram/shared'
+import {
+  auctionListingFieldsForPublicResponse,
+  loadAuctionListingCatalogExtras,
+} from './characters-helpers'
 
 export const charactersRoutes = new Hono()
-
-/**
- * Bazaar snapshot columns live on `auctions`, not on `characters`. Expose them on GET
- * `/characters/:id` so profile/modal parity with bazaar list cards (skills, point tallies, etc.).
- */
-function auctionListingFieldsForPublicResponse(
-  listing: typeof auctions.$inferSelect | null,
-): Record<string, unknown> {
-  if (!listing) return {}
-  return {
-    skills: listing.skills,
-    bossPoints: listing.bossPoints,
-    huntingTaskPoints: listing.huntingTaskPoints,
-    transfer: listing.transfer,
-    charmExpansion: listing.charmExpansion,
-    charmPointsTotal: listing.charmPointsTotal,
-    hirelingCount: listing.hirelingCount,
-    hirelingJobs: listing.hirelingJobs,
-    hirelingOutfits: listing.hirelingOutfits,
-    huntingSlot: listing.huntingSlot,
-    preySlot: listing.preySlot,
-    animusMasteries: listing.animusMasteries,
-    imbuements: listing.imbuements,
-    quests: listing.quests,
-    items: listing.items,
-    gemLesser: listing.gemLesser,
-    gemRegular: listing.gemRegular,
-    gemGreater: listing.gemGreater,
-    greaterGems: listing.greaterGems,
-  }
-}
-
-async function loadAuctionListingCatalogExtras(
-  auctionRowId: string,
-): Promise<{
-  outfits: BazaarOutfitEntry[]
-  storeOutfits: BazaarOutfitEntry[]
-  mounts: string[]
-  storeMounts: string[]
-  storeItems: BazaarStoreItemRow[]
-}> {
-  const [outfitRows, storeOutfitRows, mountRows, storeMountRows, storeItemRows] =
-    await Promise.all([
-      db
-        .select({ lookTypeId: auctionOutfits.lookTypeId, type: auctionOutfits.type })
-        .from(auctionOutfits)
-        .where(eq(auctionOutfits.auctionRowId, auctionRowId))
-        .orderBy(asc(auctionOutfits.lookTypeId), asc(auctionOutfits.type)),
-      db
-        .select({ lookTypeId: auctionStoreOutfits.lookTypeId, type: auctionStoreOutfits.type })
-        .from(auctionStoreOutfits)
-        .where(eq(auctionStoreOutfits.auctionRowId, auctionRowId))
-        .orderBy(asc(auctionStoreOutfits.lookTypeId), asc(auctionStoreOutfits.type)),
-      db
-        .select({ mountId: auctionMounts.mountId })
-        .from(auctionMounts)
-        .where(eq(auctionMounts.auctionRowId, auctionRowId))
-        .orderBy(asc(auctionMounts.mountId)),
-      db
-        .select({ mountId: auctionStoreMounts.mountId })
-        .from(auctionStoreMounts)
-        .where(eq(auctionStoreMounts.auctionRowId, auctionRowId))
-        .orderBy(asc(auctionStoreMounts.mountId)),
-      db
-        .select({ name: auctionStoreItems.name, amount: auctionStoreItems.amount })
-        .from(auctionStoreItems)
-        .where(eq(auctionStoreItems.auctionRowId, auctionRowId))
-        .orderBy(asc(auctionStoreItems.name)),
-    ])
-
-  return {
-    outfits: outfitRows.map((r) => ({ lookTypeId: r.lookTypeId, type: r.type })),
-    storeOutfits: storeOutfitRows.map((r) => ({ lookTypeId: r.lookTypeId, type: r.type })),
-    mounts: mountRows.map((r) => r.mountId),
-    storeMounts: storeMountRows.map((r) => r.mountId),
-    storeItems: storeItemRows.map((r) => ({ name: r.name, amount: r.amount })),
-  }
-}
 
 charactersRoutes.get('/me/characters', async (c) => {
   const user = await requireUser(c)
@@ -481,16 +400,26 @@ charactersRoutes.get('/characters/:id/achievements', async (c) => {
   if (!ch) return c.json({ error: 'not_found' }, 404)
 
   const pastedRows = await db
-    .select({ slug: characterAchievements.slug })
-    .from(characterAchievements)
-    .where(eq(characterAchievements.characterId, cid))
+    .select({ slug: compendiumAchievements.slug })
+    .from(compendiumAchievements)
+    .where(
+      and(
+        eq(compendiumAchievements.ownerKind, compendiumOwner.character),
+        eq(compendiumAchievements.ownerId, cid),
+      ),
+    )
   const bazaarSlugRows =
     ch.auctionId != null
       ? await db
-          .select({ slug: auctionAchievementTable.slug })
-          .from(auctionAchievementTable)
-          .innerJoin(auctions, eq(auctionAchievementTable.auctionRowId, auctions.id))
-          .where(eq(auctions.auctionId, ch.auctionId))
+          .select({ slug: compendiumAchievements.slug })
+          .from(compendiumAchievements)
+          .innerJoin(auctions, eq(compendiumAchievements.ownerId, auctions.id))
+          .where(
+            and(
+              eq(compendiumAchievements.ownerKind, compendiumOwner.auction),
+              eq(auctions.auctionId, ch.auctionId),
+            ),
+          )
       : []
 
   const pastedSlugs = pastedRows.map((r) => r.slug)

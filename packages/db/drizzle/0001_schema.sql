@@ -1,3 +1,4 @@
+CREATE TYPE "public"."compendium_owner_kind" AS ENUM('auction', 'character');--> statement-breakpoint
 CREATE TABLE "account" (
 	"id" text PRIMARY KEY NOT NULL,
 	"accountId" text NOT NULL,
@@ -12,32 +13,6 @@ CREATE TABLE "account" (
 	"password" text,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
 	"updatedAt" timestamp DEFAULT now() NOT NULL
-);
-
---> statement-breakpoint
-CREATE TABLE "auction_achievements" (
-	"auction_row_id" bigint NOT NULL,
-	"slug" text NOT NULL,
-	CONSTRAINT "auction_achievements_auction_row_id_slug_pk" PRIMARY KEY("auction_row_id","slug")
-);
---> statement-breakpoint
-CREATE TABLE "auction_bestiary" (
-	"auction_row_id" bigint NOT NULL,
-	"slug" text NOT NULL,
-	"step" integer NOT NULL,
-	"kills" integer NOT NULL,
-	"mastery_unlocked" boolean DEFAULT false NOT NULL,
-	"display_name" text,
-	CONSTRAINT "auction_bestiary_auction_row_id_slug_pk" PRIMARY KEY("auction_row_id","slug")
-);
---> statement-breakpoint
-CREATE TABLE "auction_bosstiary" (
-	"auction_row_id" bigint NOT NULL,
-	"slug" text NOT NULL,
-	"step" integer NOT NULL,
-	"kills" integer NOT NULL,
-	"display_name" text,
-	CONSTRAINT "auction_bosstiary_auction_row_id_slug_pk" PRIMARY KEY("auction_row_id","slug")
 );
 --> statement-breakpoint
 CREATE TABLE "auction_featured_items" (
@@ -129,29 +104,16 @@ CREATE TABLE "bazaar_worker_state" (
 	"value" text NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "character_achievements" (
-	"character_id" bigint NOT NULL,
-	"slug" text NOT NULL,
-	CONSTRAINT "character_achievements_character_id_slug_pk" PRIMARY KEY("character_id","slug")
+CREATE TABLE "boss_appearance_state" (
+	"world_name" text PRIMARY KEY NOT NULL,
+	"payload" jsonb NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "character_bestiary" (
-	"character_id" bigint NOT NULL,
-	"slug" text NOT NULL,
-	"step" integer NOT NULL,
-	"kills" integer NOT NULL,
-	"mastery_unlocked" boolean DEFAULT false NOT NULL,
-	"display_name" text,
-	CONSTRAINT "character_bestiary_character_id_slug_pk" PRIMARY KEY("character_id","slug")
-);
---> statement-breakpoint
-CREATE TABLE "character_bosstiary" (
-	"character_id" bigint NOT NULL,
-	"slug" text NOT NULL,
-	"step" integer NOT NULL,
-	"kills" integer NOT NULL,
-	"display_name" text,
-	CONSTRAINT "character_bosstiary_character_id_slug_pk" PRIMARY KEY("character_id","slug")
+CREATE TABLE "boss_chances" (
+	"world_name" text PRIMARY KEY NOT NULL,
+	"payload" jsonb NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "character_tibia_data" (
@@ -191,6 +153,34 @@ CREATE TABLE "characters" (
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"updated_at" timestamp DEFAULT now() NOT NULL,
 	CONSTRAINT "characters_name_unique" UNIQUE("name")
+);
+--> statement-breakpoint
+CREATE TABLE "compendium_achievements" (
+	"owner_kind" "compendium_owner_kind" NOT NULL,
+	"owner_id" bigint NOT NULL,
+	"slug" text NOT NULL,
+	CONSTRAINT "compendium_achievements_owner_kind_owner_id_slug_pk" PRIMARY KEY("owner_kind","owner_id","slug")
+);
+--> statement-breakpoint
+CREATE TABLE "compendium_bestiary" (
+	"owner_kind" "compendium_owner_kind" NOT NULL,
+	"owner_id" bigint NOT NULL,
+	"slug" text NOT NULL,
+	"step" integer NOT NULL,
+	"kills" integer NOT NULL,
+	"mastery_unlocked" boolean DEFAULT false NOT NULL,
+	"display_name" text,
+	CONSTRAINT "compendium_bestiary_owner_kind_owner_id_slug_pk" PRIMARY KEY("owner_kind","owner_id","slug")
+);
+--> statement-breakpoint
+CREATE TABLE "compendium_bosstiary" (
+	"owner_kind" "compendium_owner_kind" NOT NULL,
+	"owner_id" bigint NOT NULL,
+	"slug" text NOT NULL,
+	"step" integer NOT NULL,
+	"kills" integer NOT NULL,
+	"display_name" text,
+	CONSTRAINT "compendium_bosstiary_owner_kind_owner_id_slug_pk" PRIMARY KEY("owner_kind","owner_id","slug")
 );
 --> statement-breakpoint
 CREATE TABLE "rarity_catalog" (
@@ -250,9 +240,6 @@ CREATE TABLE "verification" (
 );
 --> statement-breakpoint
 ALTER TABLE "account" ADD CONSTRAINT "account_userId_user_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "auction_achievements" ADD CONSTRAINT "auction_achievements_auction_row_id_auctions_id_fk" FOREIGN KEY ("auction_row_id") REFERENCES "public"."auctions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "auction_bestiary" ADD CONSTRAINT "auction_bestiary_auction_row_id_auctions_id_fk" FOREIGN KEY ("auction_row_id") REFERENCES "public"."auctions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "auction_bosstiary" ADD CONSTRAINT "auction_bosstiary_auction_row_id_auctions_id_fk" FOREIGN KEY ("auction_row_id") REFERENCES "public"."auctions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "auction_featured_items" ADD CONSTRAINT "auction_featured_items_auction_row_id_auctions_id_fk" FOREIGN KEY ("auction_row_id") REFERENCES "public"."auctions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "auction_mounts" ADD CONSTRAINT "auction_mounts_auction_row_id_auctions_id_fk" FOREIGN KEY ("auction_row_id") REFERENCES "public"."auctions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "auction_outfits" ADD CONSTRAINT "auction_outfits_auction_row_id_auctions_id_fk" FOREIGN KEY ("auction_row_id") REFERENCES "public"."auctions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -260,17 +247,13 @@ ALTER TABLE "auction_quests" ADD CONSTRAINT "auction_quests_auction_row_id_aucti
 ALTER TABLE "auction_store_items" ADD CONSTRAINT "auction_store_items_auction_row_id_auctions_id_fk" FOREIGN KEY ("auction_row_id") REFERENCES "public"."auctions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "auction_store_mounts" ADD CONSTRAINT "auction_store_mounts_auction_row_id_auctions_id_fk" FOREIGN KEY ("auction_row_id") REFERENCES "public"."auctions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "auction_store_outfits" ADD CONSTRAINT "auction_store_outfits_auction_row_id_auctions_id_fk" FOREIGN KEY ("auction_row_id") REFERENCES "public"."auctions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "character_achievements" ADD CONSTRAINT "character_achievements_character_id_characters_id_fk" FOREIGN KEY ("character_id") REFERENCES "public"."characters"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "character_bestiary" ADD CONSTRAINT "character_bestiary_character_id_characters_id_fk" FOREIGN KEY ("character_id") REFERENCES "public"."characters"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "character_bosstiary" ADD CONSTRAINT "character_bosstiary_character_id_characters_id_fk" FOREIGN KEY ("character_id") REFERENCES "public"."characters"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "character_tibia_data" ADD CONSTRAINT "character_tibia_data_character_id_characters_id_fk" FOREIGN KEY ("character_id") REFERENCES "public"."characters"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "characters" ADD CONSTRAINT "characters_tibia_data_id_character_tibia_data_id_fk" FOREIGN KEY ("tibia_data_id") REFERENCES "public"."character_tibia_data"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "characters" ADD CONSTRAINT "characters_auction_id_auctions_auction_id_fk" FOREIGN KEY ("auction_id") REFERENCES "public"."auctions"("auction_id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_userId_user_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_characters" ADD CONSTRAINT "user_characters_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_characters" ADD CONSTRAINT "user_characters_character_id_characters_id_fk" FOREIGN KEY ("character_id") REFERENCES "public"."characters"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "account_userId_idx" ON "account" USING btree ("userId");--> statement-breakpoint
-CREATE INDEX "auction_achievements_slug_idx" ON "auction_achievements" USING btree ("slug");--> statement-breakpoint
-CREATE INDEX "auction_bestiary_slug_idx" ON "auction_bestiary" USING btree ("slug");--> statement-breakpoint
-CREATE INDEX "auction_bosstiary_slug_idx" ON "auction_bosstiary" USING btree ("slug");--> statement-breakpoint
 CREATE INDEX "auction_featured_items_item_key_idx" ON "auction_featured_items" USING btree ("item_key");--> statement-breakpoint
 CREATE INDEX "auction_mounts_row_idx" ON "auction_mounts" USING btree ("auction_row_id");--> statement-breakpoint
 CREATE INDEX "auction_outfits_row_idx" ON "auction_outfits" USING btree ("auction_row_id");--> statement-breakpoint
@@ -279,10 +262,15 @@ CREATE INDEX "auction_store_items_row_idx" ON "auction_store_items" USING btree 
 CREATE INDEX "auction_store_mounts_row_idx" ON "auction_store_mounts" USING btree ("auction_row_id");--> statement-breakpoint
 CREATE INDEX "auction_store_outfits_row_idx" ON "auction_store_outfits" USING btree ("auction_row_id");--> statement-breakpoint
 CREATE INDEX "auctions_character_name_idx" ON "auctions" USING btree ("character_name");--> statement-breakpoint
-CREATE INDEX "character_achievements_slug_idx" ON "character_achievements" USING btree ("slug");--> statement-breakpoint
-CREATE INDEX "character_bestiary_slug_idx" ON "character_bestiary" USING btree ("slug");--> statement-breakpoint
-CREATE INDEX "character_bosstiary_slug_idx" ON "character_bosstiary" USING btree ("slug");--> statement-breakpoint
+CREATE INDEX "boss_appearance_state_updated_at_idx" ON "boss_appearance_state" USING btree ("updated_at");--> statement-breakpoint
+CREATE INDEX "boss_chances_updated_at_idx" ON "boss_chances" USING btree ("updated_at");--> statement-breakpoint
 CREATE INDEX "character_tibia_data_character_id_idx" ON "character_tibia_data" USING btree ("character_id");--> statement-breakpoint
 CREATE INDEX "character_tibia_data_character_information_ts_idx" ON "character_tibia_data" USING btree ("character_id","information_timestamp");--> statement-breakpoint
+CREATE INDEX "compendium_achievements_slug_idx" ON "compendium_achievements" USING btree ("slug");--> statement-breakpoint
+CREATE INDEX "compendium_achievements_owner_idx" ON "compendium_achievements" USING btree ("owner_kind","owner_id");--> statement-breakpoint
+CREATE INDEX "compendium_bestiary_slug_idx" ON "compendium_bestiary" USING btree ("slug");--> statement-breakpoint
+CREATE INDEX "compendium_bestiary_owner_idx" ON "compendium_bestiary" USING btree ("owner_kind","owner_id");--> statement-breakpoint
+CREATE INDEX "compendium_bosstiary_slug_idx" ON "compendium_bosstiary" USING btree ("slug");--> statement-breakpoint
+CREATE INDEX "compendium_bosstiary_owner_idx" ON "compendium_bosstiary" USING btree ("owner_kind","owner_id");--> statement-breakpoint
 CREATE INDEX "session_userId_idx" ON "session" USING btree ("userId");--> statement-breakpoint
 CREATE UNIQUE INDEX "user_characters_token_unique" ON "user_characters" USING btree ("verification_token");

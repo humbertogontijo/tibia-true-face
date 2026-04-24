@@ -1,7 +1,6 @@
 import { createAuthClient } from 'better-auth/react'
-
-const baseURL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'
+import { getPublicApiUrl } from './public-api-url'
 
 export const authClient = createAuthClient({
-  baseURL,
+  baseURL: getPublicApiUrl(),
 })

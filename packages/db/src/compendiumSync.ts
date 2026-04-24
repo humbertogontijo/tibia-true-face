@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { BestiaryEntry, BestiaryProgress, BosstiaryProgress } from '@tibiagram/shared'
 import {
   normalizeBestiaryEntrySlug,
@@ -6,9 +6,10 @@ import {
 } from '@tibiagram/shared'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
-  characterAchievements,
-  characterBestiary,
-  characterBosstiary,
+  compendiumAchievements,
+  compendiumBestiary,
+  compendiumBosstiary,
+  compendiumOwner,
 } from './schema'
 import * as schema from './schema'
 
@@ -22,27 +23,42 @@ export type CharacterInputCompendium = {
 }
 
 /**
- * Replaces `character_*` junction rows from user input fields (paste / editor).
- * Bazaar data lives on `auction_*` tables.
+ * Replaces `compendium_*` rows for `owner_kind = character` from user input fields (paste / editor).
+ * Bazaar data lives on the same tables with `owner_kind = auction`.
  */
 export async function loadCharacterInputCompendium(
   db: Db,
   characterId: string,
 ): Promise<CharacterInputCompendium> {
   const ach = await db
-    .select({ slug: characterAchievements.slug })
-    .from(characterAchievements)
-    .where(eq(characterAchievements.characterId, characterId))
+    .select({ slug: compendiumAchievements.slug })
+    .from(compendiumAchievements)
+    .where(
+      and(
+        eq(compendiumAchievements.ownerKind, compendiumOwner.character),
+        eq(compendiumAchievements.ownerId, characterId),
+      ),
+    )
 
   const bestRows = await db
     .select()
-    .from(characterBestiary)
-    .where(eq(characterBestiary.characterId, characterId))
+    .from(compendiumBestiary)
+    .where(
+      and(
+        eq(compendiumBestiary.ownerKind, compendiumOwner.character),
+        eq(compendiumBestiary.ownerId, characterId),
+      ),
+    )
 
   const bossRows = await db
     .select()
-    .from(characterBosstiary)
-    .where(eq(characterBosstiary.characterId, characterId))
+    .from(compendiumBosstiary)
+    .where(
+      and(
+        eq(compendiumBosstiary.ownerKind, compendiumOwner.character),
+        eq(compendiumBosstiary.ownerId, characterId),
+      ),
+    )
 
   const inputBestiary: BestiaryProgress = {
     entries: bestRows.map(
@@ -81,21 +97,45 @@ export async function replaceCharacterInputCompendium(
   const best = input.inputBestiary
   const boss = input.inputBosstiary
 
+  const owner = compendiumOwner.character
+
   await db.transaction(async (tx) => {
     await tx
-      .delete(characterAchievements)
-      .where(eq(characterAchievements.characterId, characterId))
-    await tx.delete(characterBestiary).where(eq(characterBestiary.characterId, characterId))
-    await tx.delete(characterBosstiary).where(eq(characterBosstiary.characterId, characterId))
+      .delete(compendiumAchievements)
+      .where(
+        and(
+          eq(compendiumAchievements.ownerKind, owner),
+          eq(compendiumAchievements.ownerId, characterId),
+        ),
+      )
+    await tx
+      .delete(compendiumBestiary)
+      .where(
+        and(
+          eq(compendiumBestiary.ownerKind, owner),
+          eq(compendiumBestiary.ownerId, characterId),
+        ),
+      )
+    await tx
+      .delete(compendiumBosstiary)
+      .where(
+        and(
+          eq(compendiumBosstiary.ownerKind, owner),
+          eq(compendiumBosstiary.ownerId, characterId),
+        ),
+      )
 
     if (ach.length) {
-      await tx.insert(characterAchievements).values(ach.map((slug) => ({ characterId, slug })))
+      await tx.insert(compendiumAchievements).values(
+        ach.map((slug) => ({ ownerKind: owner, ownerId: characterId, slug })),
+      )
     }
 
     if (best?.entries?.length) {
-      await tx.insert(characterBestiary).values(
+      await tx.insert(compendiumBestiary).values(
         best.entries.map((e) => ({
-          characterId,
+          ownerKind: owner,
+          ownerId: characterId,
           slug: normalizeBestiaryEntrySlug(e),
           step: e.step,
           kills: e.kills,
@@ -106,9 +146,10 @@ export async function replaceCharacterInputCompendium(
     }
 
     if (boss?.entries?.length) {
-      await tx.insert(characterBosstiary).values(
+      await tx.insert(compendiumBosstiary).values(
         boss.entries.map((e) => ({
-          characterId,
+          ownerKind: owner,
+          ownerId: characterId,
           slug: normalizeBosstiaryEntrySlug(e),
           step: e.step,
           kills: e.kills,

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { BestiaryEntry, BestiaryProgress, BosstiaryProgress } from '@tibiagram/shared'
 import {
   mergeBestiaryProgress,
@@ -8,14 +8,12 @@ import {
 } from '@tibiagram/shared'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
-  auctionAchievements,
-  auctionBestiary,
-  auctionBosstiary,
   auctions,
-  characterAchievements,
-  characterBestiary,
-  characterBosstiary,
   characters,
+  compendiumAchievements,
+  compendiumBestiary,
+  compendiumBosstiary,
+  compendiumOwner,
 } from './schema'
 import * as schema from './schema'
 
@@ -29,9 +27,14 @@ export async function getEffectiveAchievementSlugs(
 ): Promise<Set<string>> {
   const [fromInput, charRow] = await Promise.all([
     db
-      .select({ slug: characterAchievements.slug })
-      .from(characterAchievements)
-      .where(eq(characterAchievements.characterId, characterId)),
+      .select({ slug: compendiumAchievements.slug })
+      .from(compendiumAchievements)
+      .where(
+        and(
+          eq(compendiumAchievements.ownerKind, compendiumOwner.character),
+          eq(compendiumAchievements.ownerId, characterId),
+        ),
+      ),
     db
       .select({ auctionId: characters.auctionId })
       .from(characters)
@@ -43,10 +46,15 @@ export async function getEffectiveAchievementSlugs(
   const fromAuctions =
     linkedAuctionId != null
       ? await db
-          .select({ slug: auctionAchievements.slug })
-          .from(auctionAchievements)
-          .innerJoin(auctions, eq(auctionAchievements.auctionRowId, auctions.id))
-          .where(eq(auctions.auctionId, linkedAuctionId))
+          .select({ slug: compendiumAchievements.slug })
+          .from(compendiumAchievements)
+          .innerJoin(auctions, eq(compendiumAchievements.ownerId, auctions.id))
+          .where(
+            and(
+              eq(compendiumAchievements.ownerKind, compendiumOwner.auction),
+              eq(auctions.auctionId, linkedAuctionId),
+            ),
+          )
       : []
 
   return new Set(
@@ -67,14 +75,19 @@ export async function getEffectiveBestiaryProgress(
       .limit(1),
     db
       .select({
-        slug: characterBestiary.slug,
-        step: characterBestiary.step,
-        kills: characterBestiary.kills,
-        masteryUnlocked: characterBestiary.masteryUnlocked,
-        displayName: characterBestiary.displayName,
+        slug: compendiumBestiary.slug,
+        step: compendiumBestiary.step,
+        kills: compendiumBestiary.kills,
+        masteryUnlocked: compendiumBestiary.masteryUnlocked,
+        displayName: compendiumBestiary.displayName,
       })
-      .from(characterBestiary)
-      .where(eq(characterBestiary.characterId, characterId)),
+      .from(compendiumBestiary)
+      .where(
+        and(
+          eq(compendiumBestiary.ownerKind, compendiumOwner.character),
+          eq(compendiumBestiary.ownerId, characterId),
+        ),
+      ),
   ])
 
   const linkedAuctionId = charRow[0]?.auctionId ?? null
@@ -82,15 +95,20 @@ export async function getEffectiveBestiaryProgress(
     linkedAuctionId != null
       ? await db
           .select({
-            slug: auctionBestiary.slug,
-            step: auctionBestiary.step,
-            kills: auctionBestiary.kills,
-            masteryUnlocked: auctionBestiary.masteryUnlocked,
-            displayName: auctionBestiary.displayName,
+            slug: compendiumBestiary.slug,
+            step: compendiumBestiary.step,
+            kills: compendiumBestiary.kills,
+            masteryUnlocked: compendiumBestiary.masteryUnlocked,
+            displayName: compendiumBestiary.displayName,
           })
-          .from(auctionBestiary)
-          .innerJoin(auctions, eq(auctionBestiary.auctionRowId, auctions.id))
-          .where(eq(auctions.auctionId, linkedAuctionId))
+          .from(compendiumBestiary)
+          .innerJoin(auctions, eq(compendiumBestiary.ownerId, auctions.id))
+          .where(
+            and(
+              eq(compendiumBestiary.ownerKind, compendiumOwner.auction),
+              eq(auctions.auctionId, linkedAuctionId),
+            ),
+          )
       : []
 
   let acc: BestiaryProgress = { entries: [] }
@@ -136,13 +154,18 @@ export async function getEffectiveBosstiaryProgress(
       .limit(1),
     db
       .select({
-        slug: characterBosstiary.slug,
-        step: characterBosstiary.step,
-        kills: characterBosstiary.kills,
-        displayName: characterBosstiary.displayName,
+        slug: compendiumBosstiary.slug,
+        step: compendiumBosstiary.step,
+        kills: compendiumBosstiary.kills,
+        displayName: compendiumBosstiary.displayName,
       })
-      .from(characterBosstiary)
-      .where(eq(characterBosstiary.characterId, characterId)),
+      .from(compendiumBosstiary)
+      .where(
+        and(
+          eq(compendiumBosstiary.ownerKind, compendiumOwner.character),
+          eq(compendiumBosstiary.ownerId, characterId),
+        ),
+      ),
   ])
 
   const linkedAuctionId = charRow[0]?.auctionId ?? null
@@ -150,14 +173,19 @@ export async function getEffectiveBosstiaryProgress(
     linkedAuctionId != null
       ? await db
           .select({
-            slug: auctionBosstiary.slug,
-            step: auctionBosstiary.step,
-            kills: auctionBosstiary.kills,
-            displayName: auctionBosstiary.displayName,
+            slug: compendiumBosstiary.slug,
+            step: compendiumBosstiary.step,
+            kills: compendiumBosstiary.kills,
+            displayName: compendiumBosstiary.displayName,
           })
-          .from(auctionBosstiary)
-          .innerJoin(auctions, eq(auctionBosstiary.auctionRowId, auctions.id))
-          .where(eq(auctions.auctionId, linkedAuctionId))
+          .from(compendiumBosstiary)
+          .innerJoin(auctions, eq(compendiumBosstiary.ownerId, auctions.id))
+          .where(
+            and(
+              eq(compendiumBosstiary.ownerKind, compendiumOwner.auction),
+              eq(auctions.auctionId, linkedAuctionId),
+            ),
+          )
       : []
 
   let acc: BosstiaryProgress = { entries: [] }

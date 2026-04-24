@@ -4,6 +4,7 @@ import { auth } from './lib/auth'
 import { bazaarRoutes } from './routes/bazaar'
 import { charactersRoutes } from './routes/characters'
 import { internalRoutes } from './routes/internal'
+import { bossChancesRoutes } from './routes/boss-chances'
 
 const app = new Hono()
 
@@ -24,5 +25,6 @@ app.get('/health', (c) => c.json({ ok: true }))
 app.route('/', bazaarRoutes)
 app.route('/', charactersRoutes)
 app.route('/', internalRoutes)
+app.route('/', bossChancesRoutes)
 
 export { app }

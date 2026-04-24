@@ -1,5 +1,5 @@
-import { eq } from 'drizzle-orm'
-import type { ParsedBazaarAuction } from '@tibiagram/bazaar-ingest'
+import { and, eq } from 'drizzle-orm'
+import type { ParsedBazaarAuction } from '@tibiagram/tibia-official'
 import {
   mergeBestiaryProgress,
   mergeBosstiaryProgress,
@@ -8,9 +8,6 @@ import {
 } from '@tibiagram/shared'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
-  auctionAchievements,
-  auctionBestiary,
-  auctionBosstiary,
   auctionFeaturedItems,
   auctionMounts,
   auctionOutfits,
@@ -18,6 +15,10 @@ import {
   auctionStoreItems,
   auctionStoreMounts,
   auctionStoreOutfits,
+  compendiumAchievements,
+  compendiumBestiary,
+  compendiumBosstiary,
+  compendiumOwner,
 } from './schema'
 import * as schema from './schema'
 
@@ -64,12 +65,33 @@ export async function replaceAuctionRelationsFromParsed(
   auctionRowId: string,
   parsed: ParsedBazaarAuction,
 ) {
+  const owner = compendiumOwner.auction
+
   await db.transaction(async (tx) => {
     await tx
-      .delete(auctionAchievements)
-      .where(eq(auctionAchievements.auctionRowId, auctionRowId))
-    await tx.delete(auctionBestiary).where(eq(auctionBestiary.auctionRowId, auctionRowId))
-    await tx.delete(auctionBosstiary).where(eq(auctionBosstiary.auctionRowId, auctionRowId))
+      .delete(compendiumAchievements)
+      .where(
+        and(
+          eq(compendiumAchievements.ownerKind, owner),
+          eq(compendiumAchievements.ownerId, auctionRowId),
+        ),
+      )
+    await tx
+      .delete(compendiumBestiary)
+      .where(
+        and(
+          eq(compendiumBestiary.ownerKind, owner),
+          eq(compendiumBestiary.ownerId, auctionRowId),
+        ),
+      )
+    await tx
+      .delete(compendiumBosstiary)
+      .where(
+        and(
+          eq(compendiumBosstiary.ownerKind, owner),
+          eq(compendiumBosstiary.ownerId, auctionRowId),
+        ),
+      )
     await tx.delete(auctionStoreItems).where(eq(auctionStoreItems.auctionRowId, auctionRowId))
     await tx.delete(auctionOutfits).where(eq(auctionOutfits.auctionRowId, auctionRowId))
     await tx.delete(auctionStoreOutfits).where(eq(auctionStoreOutfits.auctionRowId, auctionRowId))
@@ -80,15 +102,16 @@ export async function replaceAuctionRelationsFromParsed(
 
     const ach = [...new Set(parsed.achievements)].filter(Boolean)
     if (ach.length) {
-      await tx.insert(auctionAchievements).values(
-        ach.map((slug) => ({ auctionRowId, slug })),
+      await tx.insert(compendiumAchievements).values(
+        ach.map((slug) => ({ ownerKind: owner, ownerId: auctionRowId, slug })),
       )
     }
 
     const bestiaryDeduped = mergeBestiaryProgress(null, parsed.bestiary)
     for (const e of bestiaryDeduped.entries) {
-      await tx.insert(auctionBestiary).values({
-        auctionRowId,
+      await tx.insert(compendiumBestiary).values({
+        ownerKind: owner,
+        ownerId: auctionRowId,
         slug: normalizeBestiaryEntrySlug(e),
         step: e.step,
         kills: e.kills,
@@ -99,8 +122,9 @@ export async function replaceAuctionRelationsFromParsed(
 
     const bosstiaryDeduped = mergeBosstiaryProgress(null, parsed.bosstiary)
     for (const e of bosstiaryDeduped.entries) {
-      await tx.insert(auctionBosstiary).values({
-        auctionRowId,
+      await tx.insert(compendiumBosstiary).values({
+        ownerKind: owner,
+        ownerId: auctionRowId,
         slug: normalizeBosstiaryEntrySlug(e),
         step: e.step,
         kills: e.kills,

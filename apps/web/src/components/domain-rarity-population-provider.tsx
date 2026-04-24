@@ -13,6 +13,7 @@ import type { RarityCatalogMetric } from '@tibiagram/shared'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
 import type { DomainRarityPopulationSnapshot } from '@/lib/domain-rarity-population-types'
 import { mergeRarityPopulationWithWikiZeros } from '@/lib/rarityPopulationWikiMerge'
+import { getPublicApiUrl } from '@/lib/public-api-url'
 
 const DomainRarityPopulationContext = createContext<DomainRarityPopulationSnapshot | null>(null)
 
@@ -20,7 +21,7 @@ export function DomainRarityPopulationProvider({ children }: { children: ReactNo
   const [snapshot, setSnapshot] = useState<DomainRarityPopulationSnapshot | null>(null)
 
   useEffect(() => {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'
+    const base = getPublicApiUrl()
     let cancelled = false
     fetch(`${base}/bazaar/rarity-snapshot`)
       .then((r) => {

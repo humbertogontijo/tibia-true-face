@@ -10,18 +10,16 @@ import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { unionAll } from 'drizzle-orm/pg-core'
 import {
-  auctionAchievements,
-  auctionBestiary,
-  auctionBosstiary,
   auctionFeaturedItems,
   auctionMounts,
   auctionOutfits,
   auctionQuests,
   auctions,
-  characterAchievements,
-  characterBestiary,
-  characterBosstiary,
   characters,
+  compendiumAchievements,
+  compendiumBestiary,
+  compendiumBosstiary,
+  compendiumOwner,
   rarityCatalog,
 } from './schema'
 import * as schema from './schema'
@@ -118,15 +116,17 @@ export async function liveAchievementHolderCountsBySlug(
   const res = await db.execute(sql`
     SELECT u.slug::text AS slug, COUNT(DISTINCT u.cid)::int AS n
     FROM (
-      SELECT t.slug, t.character_id AS cid
-      FROM character_achievements t
-      WHERE ${sqlWhereSlugIn(sql`t.slug`, slugs)}
+      SELECT ca.slug, ca.owner_id AS cid
+      FROM compendium_achievements ca
+      WHERE ca.owner_kind = ${compendiumOwner.character}::compendium_owner_kind
+      AND ${sqlWhereSlugIn(sql`ca.slug`, slugs)}
       UNION ALL
-      SELECT aa.slug, c.id AS cid
-      FROM auction_achievements aa
-      INNER JOIN auctions a ON a.id = aa.auction_row_id
+      SELECT ca.slug, c.id AS cid
+      FROM compendium_achievements ca
+      INNER JOIN auctions a ON a.id = ca.owner_id
       INNER JOIN characters c ON c.name = a.character_name
-      WHERE ${sqlWhereSlugIn(sql`aa.slug`, slugs)}
+      WHERE ca.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
+      AND ${sqlWhereSlugIn(sql`ca.slug`, slugs)}
     ) u
     GROUP BY u.slug
   `)
@@ -141,15 +141,17 @@ export async function liveBestiaryHolderCountsBySlug(
   const res = await db.execute(sql`
     SELECT u.slug::text AS slug, COUNT(DISTINCT u.cid)::int AS n
     FROM (
-      SELECT t.slug, t.character_id AS cid
-      FROM character_bestiary t
-      WHERE ${sqlWhereSlugIn(sql`t.slug`, slugs)}
+      SELECT cb.slug, cb.owner_id AS cid
+      FROM compendium_bestiary cb
+      WHERE cb.owner_kind = ${compendiumOwner.character}::compendium_owner_kind
+      AND ${sqlWhereSlugIn(sql`cb.slug`, slugs)}
       UNION ALL
-      SELECT ab.slug, c.id AS cid
-      FROM auction_bestiary ab
-      INNER JOIN auctions a ON a.id = ab.auction_row_id
+      SELECT cb.slug, c.id AS cid
+      FROM compendium_bestiary cb
+      INNER JOIN auctions a ON a.id = cb.owner_id
       INNER JOIN characters c ON c.name = a.character_name
-      WHERE ${sqlWhereSlugIn(sql`ab.slug`, slugs)}
+      WHERE cb.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
+      AND ${sqlWhereSlugIn(sql`cb.slug`, slugs)}
     ) u
     GROUP BY u.slug
   `)
@@ -164,15 +166,17 @@ export async function liveBosstiaryHolderCountsBySlug(
   const res = await db.execute(sql`
     SELECT u.slug::text AS slug, COUNT(DISTINCT u.cid)::int AS n
     FROM (
-      SELECT t.slug, t.character_id AS cid
-      FROM character_bosstiary t
-      WHERE ${sqlWhereSlugIn(sql`t.slug`, slugs)}
+      SELECT cb.slug, cb.owner_id AS cid
+      FROM compendium_bosstiary cb
+      WHERE cb.owner_kind = ${compendiumOwner.character}::compendium_owner_kind
+      AND ${sqlWhereSlugIn(sql`cb.slug`, slugs)}
       UNION ALL
-      SELECT ab.slug, c.id AS cid
-      FROM auction_bosstiary ab
-      INNER JOIN auctions a ON a.id = ab.auction_row_id
+      SELECT cb.slug, c.id AS cid
+      FROM compendium_bosstiary cb
+      INNER JOIN auctions a ON a.id = cb.owner_id
       INNER JOIN characters c ON c.name = a.character_name
-      WHERE ${sqlWhereSlugIn(sql`ab.slug`, slugs)}
+      WHERE cb.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
+      AND ${sqlWhereSlugIn(sql`cb.slug`, slugs)}
     ) u
     GROUP BY u.slug
   `)
@@ -434,52 +438,58 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
     const achievementUnion = unionAll(
       q
         .select({
-          slug: characterAchievements.slug,
-          cid: characterAchievements.characterId,
+          slug: compendiumAchievements.slug,
+          cid: compendiumAchievements.ownerId,
         })
-        .from(characterAchievements),
+        .from(compendiumAchievements)
+        .where(eq(compendiumAchievements.ownerKind, compendiumOwner.character)),
       q
         .select({
-          slug: auctionAchievements.slug,
+          slug: compendiumAchievements.slug,
           cid: characters.id,
         })
-        .from(auctionAchievements)
-        .innerJoin(auctions, eq(auctionAchievements.auctionRowId, auctions.id))
-        .innerJoin(characters, eq(characters.name, auctions.characterName)),
+        .from(compendiumAchievements)
+        .innerJoin(auctions, eq(compendiumAchievements.ownerId, auctions.id))
+        .innerJoin(characters, eq(characters.name, auctions.characterName))
+        .where(eq(compendiumAchievements.ownerKind, compendiumOwner.auction)),
     ).as('u')
 
     const bestiaryUnion = unionAll(
       q
         .select({
-          slug: characterBestiary.slug,
-          cid: characterBestiary.characterId,
+          slug: compendiumBestiary.slug,
+          cid: compendiumBestiary.ownerId,
         })
-        .from(characterBestiary),
+        .from(compendiumBestiary)
+        .where(eq(compendiumBestiary.ownerKind, compendiumOwner.character)),
       q
         .select({
-          slug: auctionBestiary.slug,
+          slug: compendiumBestiary.slug,
           cid: characters.id,
         })
-        .from(auctionBestiary)
-        .innerJoin(auctions, eq(auctionBestiary.auctionRowId, auctions.id))
-        .innerJoin(characters, eq(characters.name, auctions.characterName)),
+        .from(compendiumBestiary)
+        .innerJoin(auctions, eq(compendiumBestiary.ownerId, auctions.id))
+        .innerJoin(characters, eq(characters.name, auctions.characterName))
+        .where(eq(compendiumBestiary.ownerKind, compendiumOwner.auction)),
     ).as('u')
 
     const bosstiaryUnion = unionAll(
       q
         .select({
-          slug: characterBosstiary.slug,
-          cid: characterBosstiary.characterId,
+          slug: compendiumBosstiary.slug,
+          cid: compendiumBosstiary.ownerId,
         })
-        .from(characterBosstiary),
+        .from(compendiumBosstiary)
+        .where(eq(compendiumBosstiary.ownerKind, compendiumOwner.character)),
       q
         .select({
-          slug: auctionBosstiary.slug,
+          slug: compendiumBosstiary.slug,
           cid: characters.id,
         })
-        .from(auctionBosstiary)
-        .innerJoin(auctions, eq(auctionBosstiary.auctionRowId, auctions.id))
-        .innerJoin(characters, eq(characters.name, auctions.characterName)),
+        .from(compendiumBosstiary)
+        .innerJoin(auctions, eq(compendiumBosstiary.ownerId, auctions.id))
+        .innerJoin(characters, eq(characters.name, auctions.characterName))
+        .where(eq(compendiumBosstiary.ownerKind, compendiumOwner.auction)),
     ).as('u')
 
     const mountSource = q

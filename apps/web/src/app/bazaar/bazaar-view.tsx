@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { api } from '@/lib/api'
+import { getPublicApiUrl } from '@/lib/public-api-url'
 import type {
   AchievementSlugSourceRow,
   CharacterAchievementsResponse,
@@ -130,7 +131,7 @@ export function BazaarView(props: {
     filterOverride?: BazaarListFilters,
     pageOverride?: number,
   ) => {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'
+    const base = getPublicApiUrl()
     const f = filterOverride ?? filtersRef.current
     const pg = pageOverride ?? pageRef.current
     setListRefreshing(true)

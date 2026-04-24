@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "bun --env-file=../../.env --watch src/index.ts",
     "start": "bun --env-file=../../.env src/index.ts",
+    "test": "bun test --preload ./src/test-preload.ts src",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tibiagram/bazaar-ingest": "workspace:*",
+    "@tibiagram/tibia-official": "workspace:*",
     "@tibiagram/db": "workspace:*",
     "@tibiagram/shared": "workspace:*",
     "@tibiagram/tibia-data": "workspace:*",

@@ -14,6 +14,7 @@ const navPaths = [
   { href: '/account' as const, labelKey: 'account' as const },
   { href: '/characters' as const, labelKey: 'characters' as const },
   { href: '/bazaar' as const, labelKey: 'bazaar' as const },
+  { href: '/bosses' as const, labelKey: 'bosses' as const },
   { href: '/compare' as const, labelKey: 'compare' as const },
 ]
 

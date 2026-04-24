@@ -58,9 +58,9 @@ export default function middleware(request: NextRequest) {
   const prefixMatch = pathname.match(/^\/(en|pt-br)(?=\/|$)/)
   if (prefixMatch) {
     const locale = prefixMatch[1] as 'en' | 'pt-br'
-    const legacy = pathname.slice(prefixMatch[0].length) || '/'
+    const pathWithoutLocalePrefix = pathname.slice(prefixMatch[0].length) || '/'
     const url = request.nextUrl.clone()
-    url.pathname = legacy
+    url.pathname = pathWithoutLocalePrefix
     const response = NextResponse.redirect(url)
     applyLocaleCookie(request, response, locale)
     return response

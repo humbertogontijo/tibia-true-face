@@ -12,13 +12,13 @@
     "backfill-compendium": "bun ./scripts/backfill-compendium.ts",
     "refresh-rarity-catalog": "bun ./scripts/refresh-rarity-catalog.ts",
     "generate": "drizzle-kit generate",
-    "migrate": "drizzle-kit migrate && bun --env-file=../../.env ./scripts/graphile-bootstrap.ts",
+    "migrate": "bun --env-file=../../.env ./scripts/repair-drizzle-squash-timestamp.ts && drizzle-kit migrate && bun --env-file=../../.env ./scripts/graphile-bootstrap.ts",
     "push": "drizzle-kit push",
     "studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tibiagram/bazaar-ingest": "workspace:*",
+    "@tibiagram/tibia-official": "workspace:*",
     "@tibiagram/shared": "workspace:*",
     "@tibiagram/tibia-wiki": "workspace:*",
     "@tibiagram/worker": "workspace:*",

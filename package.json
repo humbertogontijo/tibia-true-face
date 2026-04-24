@@ -1,5 +1,5 @@
 {
-  "name": "tibia-true-face",
+  "name": "tibiagram",
   "private": true,
   "packageManager": "bun@1.3.11",
   "workspaces": ["apps/*", "packages/*"],
@@ -12,8 +12,8 @@
     "db:push": "bun run --cwd packages/db push",
     "db:studio": "bun run --cwd packages/db studio",
     "generate:assets": "bun --bun turbo run generate --filter=@tibiagram/tibia-wiki --filter=@tibiagram/tibia-data --filter=web",
-    "typecheck": "bun --bun turbo run typecheck --filter=api --filter=web --filter=@tibiagram/db --filter=@tibiagram/shared --filter=@tibiagram/bazaar-ingest --filter=@tibiagram/worker && tsc --noEmit -p packages/tibia-wiki && tsc --noEmit -p packages/tibia-assets && tsc --noEmit -p packages/tibia-data",
-    "test": "bun --bun turbo run test --filter=@tibiagram/shared --filter=@tibiagram/bazaar-ingest --filter=web --filter=@tibiagram/tibia-wiki",
+    "typecheck": "bun --bun turbo run typecheck --filter=api --filter=web --filter=@tibiagram/db --filter=@tibiagram/shared --filter=@tibiagram/tibia-official --filter=@tibiagram/worker && tsc --noEmit -p packages/tibia-wiki && tsc --noEmit -p packages/tibia-assets && tsc --noEmit -p packages/tibia-data && tsc --noEmit -p packages/tibia-official",
+    "test": "bun --bun turbo run test --filter=@tibiagram/shared --filter=@tibiagram/tibia-official --filter=web --filter=api --filter=@tibiagram/tibia-wiki",
     "knip": "knip --exclude exports,types,nsExports,classMembers,enumMembers,catalog --no-config-hints",
     "build": "bun --bun turbo run build --filter=web",
     "start": "bun --bun turbo run start --filter=api --filter=web"

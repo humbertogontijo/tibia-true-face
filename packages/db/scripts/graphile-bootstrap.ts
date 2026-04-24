@@ -11,6 +11,10 @@ import {
   bazaarQueueName,
   bazaarSharedJobOpts,
   bazaarTaskIdentifiers,
+  bossChancesTaskIdentifiers,
+  generationJobPriority,
+  generationQueueName,
+  generationSharedJobOpts,
   rarityCatalogQueueName,
   rarityCatalogTaskIdentifiers,
 } from '@tibiagram/worker'
@@ -54,6 +58,22 @@ try {
         queueName: rarityCatalogQueueName,
         jobKey: 'rarity_catalog_rebuild_scheduler',
         maxAttempts: bazaarSharedJobOpts.maxAttempts,
+      },
+    )
+  }
+
+  if (
+    process.env.BOSS_CHANCES_SKIP_BOOTSTRAP !== '1' &&
+    process.env.BOSS_CHANCES_SKIP_BOOTSTRAP !== 'true'
+  ) {
+    await utils.addJob(
+      bossChancesTaskIdentifiers.REBUILD,
+      {},
+      {
+        queueName: generationQueueName,
+        jobKey: 'boss_chances_rebuild_boot',
+        priority: generationJobPriority.BOSS_CHANCES_REBUILD,
+        maxAttempts: generationSharedJobOpts.maxAttempts,
       },
     )
   }

@@ -4,6 +4,8 @@ import type {
   BestiaryProgress,
   BosstiaryProgress,
   CharacterOutfit,
+  CharacterRarityPopulationPcts,
+  PublicCharacter,
 } from '@tibiagram/shared'
 
 export type {
@@ -12,18 +14,8 @@ export type {
   BestiaryProgress,
   BosstiaryProgress,
   CharacterOutfit,
-}
-
-/** Population % per slug, keyed by rarity-catalog metric (from GET /characters/:id). */
-export type CharacterRarityPopulationPcts = {
-  achievement?: Record<string, number>
-  bestiary?: Record<string, number>
-  bosstiary?: Record<string, number>
-  item?: Record<string, number>
-  quest?: Record<string, number>
-  outfit_male?: Record<string, number>
-  outfit_female?: Record<string, number>
-  mount?: Record<string, number>
+  CharacterRarityPopulationPcts,
+  PublicCharacter,
 }
 
 /**
@@ -74,60 +66,6 @@ export type BazaarAuctionListCharacter = {
   mountCount: number
   storeMountCount: number
   storeLineCount: number
-  provenance: number
-  sourceUpdatedAt: string | null
-  createdAt: string
-  updatedAt: string
-}
-
-/** Public character row from GET /characters/:id or lookup */
-export type PublicCharacter = {
-  id: string
-  name: string
-  world: string | null
-  level: number | null
-  vocation: string | null
-  sex: string | null
-  skills: Record<string, number> | null
-  achievementPoints: number | null
-  bossPoints: number | null
-  huntingTaskPoints: number | null
-  outfit: CharacterOutfit | null
-  bestiary: BestiaryProgress | null
-  bosstiary: BosstiaryProgress | null
-  /** Auction end of the listing that last filled the snapshot fields below (merge policy). */
-  profileAuctionEnd?: string | null
-  transfer?: boolean | null
-  charmExpansion?: boolean | null
-  charmPointsTotal?: number | null
-  hirelingCount?: number | null
-  hirelingJobs?: number | null
-  hirelingOutfits?: number | null
-  huntingSlot?: boolean | null
-  preySlot?: boolean | null
-  animusMasteries?: number | null
-  imbuements?: string[] | null
-  quests?: string[] | null
-  items?: string[] | null
-  gemLesser?: number | null
-  gemRegular?: number | null
-  gemGreater?: number | null
-  greaterGems?: string[] | null
-  storeItems?: BazaarStoreItemRow[] | null
-  outfits?: BazaarOutfitEntry[] | null
-  storeOutfits?: BazaarOutfitEntry[] | null
-  mounts?: string[] | null
-  storeMounts?: string[] | null
-  /** Slug list from auction scrape / TibiaData migration (jsonb). */
-  achievements?: string[] | null
-  /** Slugs from verified owner (paste and/or picker). */
-  inputAchievements?: string[] | null
-  /** Owner-provided bestiary; merged with bazaar `bestiary` in API responses as `bestiary`. */
-  inputBestiary?: BestiaryProgress | null
-  /** Owner-provided bosstiary; merged with bazaar `bosstiary` in API responses as `bosstiary`. */
-  inputBosstiary?: BosstiaryProgress | null
-  /** Rarity snapshot for UI tinting (optional). */
-  rarityPopulationPcts?: CharacterRarityPopulationPcts
   provenance: number
   sourceUpdatedAt: string | null
   createdAt: string

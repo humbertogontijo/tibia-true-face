@@ -1,4 +1,4 @@
-const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001'
+import { getPublicApiUrl } from './public-api-url'
 
 /** Default browser/fetch wait for normal API calls (slow routes pass `timeoutMs` from `@tibiagram/shared` `LONG_HTTP_REQUEST_TIMEOUT_MS`). */
 const DEFAULT_FETCH_TIMEOUT_MS = 30_000
@@ -8,7 +8,7 @@ export async function api<T>(
   init?: RequestInit & { timeoutMs?: number },
 ): Promise<{ data?: T; error?: string; status: number }> {
   const { timeoutMs = DEFAULT_FETCH_TIMEOUT_MS, ...rest } = init ?? {}
-  const res = await fetch(`${base}${path}`, {
+  const res = await fetch(`${getPublicApiUrl()}${path}`, {
     ...rest,
     signal:
       rest.signal ??
