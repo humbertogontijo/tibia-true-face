@@ -14,15 +14,21 @@ import { useRouter } from '@/i18n/navigation'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { Pin, RefreshCw } from 'lucide-react'
 
 const PIN_KEY = 'tibiagram:bosses:pinned'
 
 const BOSS_GIF = (name: string) =>
-  `https://assets.service-exevopan.com/public/sprites/bosses/${encodeURIComponent(
-    name,
-  )}.gif`
+  `/sprites/bosses/${encodeURIComponent(name)}.gif`
 
 function formatChance(n: number | undefined): string {
   if (n == null) return '—'
@@ -89,13 +95,6 @@ export function BossTrackerView({ world, initialChances, worlds }: Props) {
     return h
   }, [chances.lastUpdated])
 
-  const onWorldChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const w = e.target.value
-    if (w) {
-      router.push(`/bosses/${encodeURIComponent(w)}`)
-    }
-  }
-
   const togglePin = useCallback(
     (name: string) => {
       setPinned((prev) => {
@@ -137,29 +136,34 @@ export function BossTrackerView({ world, initialChances, worlds }: Props) {
   return (
     <div className="space-y-8 px-3 py-6 sm:px-5">
       <div className="space-y-2">
-        <h1 className="font-mono text-xl font-bold uppercase tracking-wide sm:text-2xl">
-          {t('title')}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t('server')}: <strong className="text-foreground">{chances.server}</strong>{' '}
+        <h1 className="font-mono text-xl sm:text-2xl">{t('title')}</h1>
+        <p className="text-sm">
+          {t('server')}: <strong>{chances.server}</strong>{' '}
           · {t('updated', { hours: hoursSinceUpdate })}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs font-bold uppercase text-muted-foreground" htmlFor="world">
+          <Label htmlFor="world" className="text-xs">
             {t('worldLabel')}
-          </label>
-          <select
-            id="world"
-            className="rounded-sm border-2 border-border bg-background px-2 py-1.5 text-sm font-bold"
-            value={world}
-            onChange={onWorldChange}
-          >
-            {worlds.map((w) => (
-              <option key={w} value={w}>
-                {w}
-              </option>
-            ))}
-          </select>
+          </Label>
+          <div className="w-auto min-w-[9rem] max-w-[min(100%,16rem)]">
+            <Select
+              value={world}
+              onValueChange={(w) => {
+                if (w) router.push(`/bosses/${encodeURIComponent(w)}`)
+              }}
+            >
+              <SelectTrigger id="world" font="normal">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent font="normal">
+                {worlds.map((w) => (
+                  <SelectItem key={w} value={w}>
+                    {w}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <Button
             type="button"
             size="sm"
@@ -178,9 +182,7 @@ export function BossTrackerView({ world, initialChances, worlds }: Props) {
 
       {chances.bosses.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-bold uppercase text-muted-foreground">
-            {t('listBy')}
-          </h2>
+          <h2 className="text-sm">{t('listBy')}</h2>
           <div className="flex flex-wrap gap-1.5">
             {LIST_OPTIONS.map((opt) => (
               <Button
@@ -202,7 +204,7 @@ export function BossTrackerView({ world, initialChances, worlds }: Props) {
 
       {chances.bosses.length === 0 ? (
         <Card>
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+          <CardContent className="py-10 text-center text-sm">
             {t('emptyBosses')}
           </CardContent>
         </Card>
@@ -224,22 +226,23 @@ export function BossTrackerView({ world, initialChances, worlds }: Props) {
 
       {recent.length > 0 && chances.bosses.length > 0 && (
         <section className="space-y-3">
-          <h2 className="font-mono text-lg font-bold">{t('recentlyAppeared')}</h2>
+          <h2 className="font-mono text-lg">{t('recentlyAppeared')}</h2>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {recent.map((r) => (
-              <li
-                key={r.name}
-                className="flex items-center gap-2 rounded-sm border-2 border-border/80 bg-muted/20 px-2 py-1.5"
-              >
-                <Image
-                  src={BOSS_GIF(r.name)}
-                  alt=""
-                  width={40}
-                  height={40}
-                  className="pixelated h-10 w-10 shrink-0 object-contain"
-                  unoptimized
-                />
-                <span className="text-xs font-bold leading-tight">{r.name}</span>
+              <li key={r.name}>
+                <Card className="h-full gap-0 py-0 sm:gap-0 sm:py-0">
+                  <CardContent className="flex items-center gap-2 px-2 py-1.5">
+                    <Image
+                      src={BOSS_GIF(r.name)}
+                      alt=""
+                      width={40}
+                      height={40}
+                      className="pixelated h-10 w-10 shrink-0 object-contain"
+                      unoptimized
+                    />
+                    <span className="text-xs leading-tight">{r.name}</span>
+                  </CardContent>
+                </Card>
               </li>
             ))}
           </ul>
@@ -261,7 +264,7 @@ function BossCard({
   const t = useTranslations('bossTracker')
   const { name, currentChance, expectedIn, lastAppearence, daysLeftForPossibleSpawns } = boss
   return (
-    <Card size="sm">
+    <Card className="text-base gap-2.5 py-2.5 sm:gap-3 sm:py-3">
       <CardHeader className="flex flex-row items-start justify-between gap-2 pb-0">
         <div className="flex min-w-0 items-start gap-2">
           <Image
@@ -275,7 +278,7 @@ function BossCard({
           <div className="min-w-0">
             <CardTitle className="text-base leading-tight">{name}</CardTitle>
             {lastAppearence != null && (
-              <p className="text-[10px] text-muted-foreground sm:text-xs">
+              <p className="text-[10px] sm:text-xs">
                 {t('lastSeen', {
                   t: new Date(lastAppearence).toLocaleString(),
                 })}
@@ -297,17 +300,13 @@ function BossCard({
       <CardContent className="space-y-1 text-sm">
         <p>
           {t('chance')}{' '}
-          <span className="font-bold text-primary">
-            {formatChance(currentChance)}
-          </span>
+          <span>{formatChance(currentChance)}</span>
         </p>
         {expectedIn != null && (
-          <p className="text-muted-foreground">
-            {t('expectedIn', { d: String(expectedIn) })}
-          </p>
+          <p>{t('expectedIn', { d: String(expectedIn) })}</p>
         )}
         {daysLeftForPossibleSpawns && daysLeftForPossibleSpawns.length > 0 && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs">
             {t('spawns', {
               s: daysLeftForPossibleSpawns.map((d) => String(d)).join(', '),
             })}

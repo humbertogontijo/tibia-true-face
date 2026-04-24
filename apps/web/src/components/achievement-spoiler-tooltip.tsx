@@ -68,7 +68,7 @@ export function AchievementSpoilerTooltip({
         >
           <Tooltip.Popup
             className={cn(
-              'max-w-sm rounded-md border border-border bg-popover px-3 py-2 text-xs leading-snug text-popover-foreground shadow-md',
+              'max-w-sm  border border-border bg-popover px-3 py-2 text-xs leading-snug text-popover-foreground shadow-md',
               'origin-[var(--transform-origin)]',
             )}
           >

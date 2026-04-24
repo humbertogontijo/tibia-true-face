@@ -10,11 +10,11 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { authClient } from '@/lib/auth-client'
 import { api } from '@/lib/api'
-import { Button, buttonVariants } from '@/components/ui/button'
 import { AchievementPasteEditor } from '@/components/achievement-paste-editor'
 import { BazaarCatalogMultiSelect } from '@/components/bazaar-catalog-multi-select'
 import { OutfitEditor } from '@/components/outfit-editor'
 import { PageHeader } from '@/components/page-header'
+import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -42,7 +42,6 @@ import {
 } from '@/components/character-compendium-input-editor'
 import type { PublicCharacter } from '@/lib/characterProfileTypes'
 import { accountCharacterEditPath, publicCharacterPath } from '@/lib/routes'
-import { cn } from '@/lib/utils'
 import { previewAchievementPaste } from './achievement-paste-actions'
 
 function sameSortedSlugs(a: string[], b: string[]) {
@@ -501,7 +500,7 @@ export default function CharacterEditPage() {
   if (characterLoad === 'missing' || !character) {
     return (
       <div className="mx-auto max-w-lg">
-        <Card className="border-border/80">
+        <Card>
           <CardHeader>
             <CardTitle>Character not found</CardTitle>
             <CardDescription>
@@ -509,12 +508,9 @@ export default function CharacterEditPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Link
-              href="/account"
-              className={cn(buttonVariants({ variant: 'outline' }))}
-            >
-              Back to characters
-            </Link>
+            <Button asChild variant="outline">
+              <Link href="/account">Back to characters</Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -530,7 +526,7 @@ export default function CharacterEditPage() {
   if (editGate === 'need_auth') {
     return (
       <div className="mx-auto max-w-lg">
-        <Card className="border-border/80 shadow-md">
+        <Card>
           <CardHeader>
             <CardTitle>Sign in to edit</CardTitle>
             <CardDescription>
@@ -540,18 +536,18 @@ export default function CharacterEditPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            <Link
-              href={`/login?next=${encodeURIComponent(accountCharacterEditPath(character.id))}`}
-              className={cn(buttonVariants())}
-            >
-              Sign in
-            </Link>
-            <Link
-              href={publicCharacterPath(character.id)}
-              className={cn(buttonVariants({ variant: 'outline' }))}
-            >
-              View public profile
-            </Link>
+            <Button asChild>
+              <Link
+                href={`/login?next=${encodeURIComponent(accountCharacterEditPath(character.id))}`}
+              >
+                Sign in
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={publicCharacterPath(character.id)}>
+                View public profile
+              </Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -561,7 +557,7 @@ export default function CharacterEditPage() {
   if (editGate === 'forbidden') {
     return (
       <div className="mx-auto max-w-lg">
-        <Card className="border-border/80 shadow-md">
+        <Card>
           <CardHeader>
             <CardTitle>Not your character</CardTitle>
             <CardDescription>
@@ -571,12 +567,11 @@ export default function CharacterEditPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Link
-              href={publicCharacterPath(character.id)}
-              className={cn(buttonVariants())}
-            >
-              Open public profile
-            </Link>
+            <Button asChild>
+              <Link href={publicCharacterPath(character.id)}>
+                Open public profile
+              </Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -589,16 +584,13 @@ export default function CharacterEditPage() {
         title={character.name}
         description={`Edit · ${character.world ?? '—'} · Level ${character.level ?? '—'}`}
       >
-        <Link
-          href={publicCharacterPath(character.id)}
-          className={cn(buttonVariants({ variant: 'outline' }))}
-        >
-          Public page
-        </Link>
+        <Button asChild variant="outline">
+          <Link href={publicCharacterPath(character.id)}>Public page</Link>
+        </Button>
       </PageHeader>
 
       {token ? (
-        <Card className="border-border/80 shadow-md">
+        <Card>
           <CardHeader>
             <CardTitle>Verify ownership</CardTitle>
             <CardDescription>
@@ -607,9 +599,11 @@ export default function CharacterEditPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <code className="block rounded-lg border border-border bg-muted px-4 py-3 text-sm font-mono">
-              {token}
-            </code>
+            <Card>
+              <CardContent className="p-0">
+                <code className="block px-4 py-3 text-sm font-mono">{token}</code>
+              </CardContent>
+            </Card>
             <Button onClick={() => void verify()}>Verify now</Button>
           </CardContent>
         </Card>
@@ -620,7 +614,7 @@ export default function CharacterEditPage() {
           <p className="text-muted-foreground animate-pulse">Loading compendium…</p>
         ) : (
           <>
-            <Card className="border-border/80 shadow-md">
+            <Card>
               <CardHeader>
                 <CardTitle>Achievements</CardTitle>
                 <CardDescription>
@@ -667,7 +661,7 @@ export default function CharacterEditPage() {
               ) : null}
             </Card>
 
-            <Card className="border-border/80 shadow-md">
+            <Card>
               <CardHeader>
                 <CardTitle>Bestiary</CardTitle>
                 <CardDescription>
@@ -691,7 +685,7 @@ export default function CharacterEditPage() {
               ) : null}
             </Card>
 
-            <Card className="border-border/80 shadow-md">
+            <Card>
               <CardHeader>
                 <CardTitle>Bosstiary</CardTitle>
                 <CardDescription>
@@ -745,9 +739,11 @@ export default function CharacterEditPage() {
       />
 
       {msg ? (
-        <p className="rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-          {msg}
-        </p>
+        <Card>
+          <CardContent className="px-4 py-3 text-sm">
+            {msg}
+          </CardContent>
+        </Card>
       ) : null}
     </div>
   )

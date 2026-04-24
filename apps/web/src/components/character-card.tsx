@@ -15,7 +15,7 @@ import {
   CharacterCompactStatTile,
   CharacterGemsDisplay,
   CharacterHuntingTaskPointsDisplay,
-  CharacterWorldDisplay,
+  CharacterWorldCompactTile,
   formatCharacterGemsLrgLabel,
 } from '@/components/character-stat-displays'
 import { TibiaOutfitPreview } from '@/components/tibia-outfit-preview'
@@ -93,6 +93,8 @@ export type CharacterCardCompactLayoutProps = {
    * Default `colorized` for account / profile cards.
    */
   outfitPreview?: CharacterCardOutfitPreviewMode
+  /** Bazaar list: wrap name/world/vocation/gems instead of truncating narrow columns. */
+  wrapLongLabels?: boolean
 }
 
 function CompactGridArea({
@@ -118,6 +120,7 @@ export function CharacterCardCompactLayout({
   transpose = false,
   omitOuterPadding = false,
   outfitPreview = 'colorized',
+  wrapLongLabels = false,
 }: CharacterCardCompactLayoutProps) {
   const tProfile = useTranslations('profile')
   const preview = resolveCharacterOutfitPreview(character.outfit)
@@ -205,13 +208,16 @@ export function CharacterCardCompactLayout({
           tooltipLabel={tProfile('tableName')}
           tone="neutral"
           value={character.name}
+          valueWrap={wrapLongLabels}
           className="h-full min-h-0 w-full min-w-0"
         />
       </CompactGridArea>
       <CompactGridArea area="world">
-        <CharacterWorldDisplay
-          value={character.world}
+        <CharacterWorldCompactTile
+          world={character.world}
           transfer={character.transfer}
+          valueWrap={wrapLongLabels}
+          className="h-full min-h-0 w-full min-w-0"
         />
       </CompactGridArea>
 
@@ -230,6 +236,7 @@ export function CharacterCardCompactLayout({
           tooltipLabel={tProfile('vocationShort')}
           tone="muted"
           value={character.vocation}
+          valueWrap={wrapLongLabels}
           className="h-full min-h-0 w-full min-w-0"
         />
       </CompactGridArea>
@@ -247,7 +254,7 @@ export function CharacterCardCompactLayout({
         <CharacterAnimusMasteriesDisplay value={pointProps.animusMasteries} />
       </CompactGridArea>
       <CompactGridArea area="gems" className="flex min-h-0 flex-col">
-        <CharacterGemsDisplay value={gemsLabel} />
+        <CharacterGemsDisplay value={gemsLabel} valueWrap={wrapLongLabels} />
       </CompactGridArea>
       <CompactGridArea area="bossPoints" className="flex min-h-0 flex-col">
         <CharacterBossPointsDisplay value={pointProps.bossPoints} className="min-h-0 flex-1" />
@@ -263,6 +270,7 @@ type CharacterCardShellProps = {
   onCardClick?: () => void
   className?: string
   outfitPreview: CharacterCardOutfitPreviewMode
+  wrapLongLabels?: boolean
 }
 
 function CharacterCardShell({
@@ -272,6 +280,7 @@ function CharacterCardShell({
   onCardClick,
   className,
   outfitPreview,
+  wrapLongLabels = false,
 }: CharacterCardShellProps) {
   const tProfile = useTranslations('profile')
   const isAccount = variant === 'account'
@@ -280,13 +289,13 @@ function CharacterCardShell({
   const card = (
     <Card
       className={cn(
-        'relative overflow-hidden transition-all',
+        'relative gap-0 py-0 transition-all sm:gap-0 sm:py-0',
         (isAccount || isBazaar) && 'hover:-translate-y-1 hover:brightness-105',
         isBazaar &&
-        'rounded-none border-0 shadow-none ring-0 hover:translate-y-0 hover:brightness-100',
+          'rounded-none border-0 shadow-none ring-0 hover:translate-y-0 hover:brightness-100',
         isBazaar &&
-        onCardClick &&
-        'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+          onCardClick &&
+          'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
         className,
       )}
       tabIndex={isBazaar && onCardClick ? 0 : undefined}
@@ -326,6 +335,7 @@ function CharacterCardShell({
           transpose={false}
           omitOuterPadding={Boolean(menu)}
           outfitPreview={outfitPreview}
+          wrapLongLabels={wrapLongLabels}
         />
       </CardContent>
     </Card>
@@ -377,6 +387,7 @@ export function AuctionCard({ character, menu, onCardClick, className }: Auction
       onCardClick={onCardClick}
       className={className}
       outfitPreview="staticTrade"
+      wrapLongLabels
     />
   )
 }

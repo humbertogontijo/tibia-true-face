@@ -18,19 +18,17 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Input } from '@/components/ui/input'
 import { AchievementSpoilerTooltip } from '@/components/achievement-spoiler-tooltip'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
 import { formatPopulationPercent } from '@/lib/formatPopulationPct'
-import { cn } from '@/lib/utils'
 import { CompareSortableHead } from './compare-sortable-head'
 import {
   compendiumEntryDisplayName,
@@ -386,30 +384,33 @@ export function ComparePageInner() {
 
       {result ? (
         <div className="space-y-4">
-          <div className="fan-surface rounded-xl border border-border/60 bg-card/40 p-4 md:p-5">
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t('versus')}
-                </p>
-                <p className="mt-1 text-lg font-bold tracking-tight text-foreground md:text-xl">
-                  <span className="text-primary">{labelA}</span>
-                  <span className="mx-2 text-muted-foreground">{t('vs')}</span>
-                  <span className="text-primary">{labelB}</span>
-                </p>
-                <p className="mt-2 max-w-prose text-sm text-muted-foreground">{t('populationFooter')}</p>
+          <Card className="min-w-0 w-full gap-0 overflow-hidden py-0 sm:gap-0 sm:py-0">
+            <CardContent className="p-4 md:p-5">
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {t('versus')}
+                  </p>
+                  <p className="mt-1 text-lg font-bold tracking-tight text-foreground md:text-xl">
+                    <span className="text-primary">{labelA}</span>
+                    <span className="mx-2 text-muted-foreground">{t('vs')}</span>
+                    <span className="text-primary">{labelB}</span>
+                  </p>
+                  <p className="mt-2 max-w-prose text-sm text-muted-foreground">{t('populationFooter')}</p>
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {t('totalProfiles', { count: result.totalCharacters.toLocaleString() })}
+                </div>
               </div>
-              <div className="text-sm text-muted-foreground">
-                {t('totalProfiles', { count: result.totalCharacters.toLocaleString() })}
-              </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div
-              className="inline-flex flex-wrap gap-1 rounded-lg border border-border/80 bg-muted/30 p-1"
+            <Card
+              className="inline-flex min-w-0 max-w-full gap-0 py-0 sm:gap-0 sm:py-0"
               role="tablist"
             >
+              <CardContent className="inline-flex flex-1 flex-wrap gap-1 p-1">
               {(
                 [
                   ['achievements', t('tabAchievements')],
@@ -423,13 +424,13 @@ export function ComparePageInner() {
                   role="tab"
                   variant={tab === key ? 'default' : 'ghost'}
                   size="sm"
-                  className={cn(tab === key && 'shadow-sm')}
                   onClick={() => setTab(key)}
                 >
                   {lab}
                 </Button>
               ))}
-            </div>
+              </CardContent>
+            </Card>
             <Input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
@@ -440,8 +441,8 @@ export function ComparePageInner() {
           </div>
 
           {tab === 'achievements' ? (
-            <Card className="overflow-hidden border-border/80 shadow-sm">
-              <CardHeader className="border-b border-border/60 pb-3">
+            <Card>
+              <CardHeader className="pb-3">
                 <CardTitle className="text-base">{t('tabAchievements')}</CardTitle>
                 <CardDescription>
                   {t('tabSummary', {
@@ -521,8 +522,8 @@ export function ComparePageInner() {
           ) : null}
 
           {tab === 'bestiary' ? (
-            <Card className="overflow-hidden border-border/80 shadow-sm">
-              <CardHeader className="border-b border-border/60 pb-3">
+            <Card>
+              <CardHeader className="pb-3">
                 <CardTitle className="text-base">{t('tabBestiary')}</CardTitle>
                 <CardDescription>
                   {t('tabSummary', {
@@ -622,8 +623,8 @@ export function ComparePageInner() {
           ) : null}
 
           {tab === 'bosstiary' ? (
-            <Card className="overflow-hidden border-border/80 shadow-sm">
-              <CardHeader className="border-b border-border/60 pb-3">
+            <Card>
+              <CardHeader className="pb-3">
                 <CardTitle className="text-base">{t('tabBosstiary')}</CardTitle>
                 <CardDescription>
                   {t('tabSummary', {

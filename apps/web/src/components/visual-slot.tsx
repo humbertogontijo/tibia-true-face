@@ -13,7 +13,7 @@ export function VisualSlot({ children, className }: VisualSlotProps) {
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-lg border border-border bg-muted shadow-inner',
+        'relative overflow-hidden  border border-border bg-muted shadow-inner',
         className,
       )}
     >

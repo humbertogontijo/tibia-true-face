@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { api } from '@/lib/api'
 import type { PublicCharacter } from '@/lib/characterProfileTypes'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -131,9 +133,7 @@ export function CharacterSearchInput({
   return (
     <div ref={containerRef} className={cn('relative space-y-2', className)}>
       {label ? (
-        <Label htmlFor={baseId} className="text-foreground">
-          {label}
-        </Label>
+        <Label htmlFor={baseId}>{label}</Label>
       ) : null}
       <Input
         id={baseId}
@@ -175,36 +175,37 @@ export function CharacterSearchInput({
         }}
         placeholder={placeholder}
         autoComplete="off"
-        className={cn('font-sans text-sm', inputClassName)}
+        className={cn('text-sm', inputClassName)}
       />
       {loading ? (
         <p className="text-xs text-muted-foreground">{t('searching')}</p>
       ) : null}
       {open && hits.length > 0 ? (
-        <ul
-          id={listId}
-          role="listbox"
-          className="absolute z-[200] mt-1 max-h-60 w-full overflow-auto rounded-md border border-border bg-popover p-1 text-sm shadow-md"
-        >
-          {hits.map((h) => (
-            <li key={h.id}>
-              <button
-                type="button"
-                role="option"
-                className="flex w-full flex-col items-start gap-0.5 rounded-sm px-2 py-2 text-left hover:bg-accent"
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  pick(h)
-                }}
-              >
-                <span className="font-medium">{h.name}</span>
-                <span className="font-mono text-xs text-muted-foreground">
-                  {h.id}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="absolute left-0 right-0 z-[200] mt-1 w-full max-w-full">
+          <Card className="gap-0 py-0 sm:gap-0 sm:py-0">
+            <CardContent className="max-h-60 overflow-auto p-1 text-sm">
+              <ul id={listId} role="listbox">
+              {hits.map((h) => (
+                <li key={h.id}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    role="option"
+                    className="h-auto w-full flex-col items-start gap-0.5 px-2 py-2 text-left"
+                    onMouseDown={(e) => {
+                      e.preventDefault()
+                      pick(h)
+                    }}
+                  >
+                    <span>{h.name}</span>
+                    <span className="font-mono text-xs">{h.id}</span>
+                  </Button>
+                </li>
+              ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </div>
       ) : null}
     </div>
   )

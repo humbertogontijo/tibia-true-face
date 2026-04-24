@@ -29,11 +29,14 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { AchievementSpoilerTooltip } from '@/components/achievement-spoiler-tooltip'
-import { TibiaOutfitPreview } from '@/components/tibia-outfit-preview'
 import { useMergedPopulationPctGetter } from '@/components/domain-rarity-population-provider'
+import { TibiaOutfitPreview } from '@/components/tibia-outfit-preview'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
+import {
+  bazaarRarityTableRowClass,
+  bazaarRarityTextClass,
+} from '@/lib/bazaarRarityStyle'
 import { enrichAchievementRowsFromCatalog } from '@/lib/enrichAchievementRows'
-import { bazaarRarityTableRowClass, bazaarRarityTextClass } from '@/lib/bazaarRarityStyle'
 import { cn } from '@/lib/utils'
 import type {
   AchievementSlugSourceRow,
@@ -47,6 +50,7 @@ import {
   bosstiaryCountsByStep,
   type BestiaryProgress,
   type BosstiaryProgress,
+  type RarityCatalogMetric,
 } from '@tibiagram/shared'
 import {
   outfitImageUrl,
@@ -95,8 +99,8 @@ function BestiaryBosstiaryCompactSummary({
   if (bestiary?.entries.length) {
     const c = bestiaryCountsByStep(bestiary)
     lines.push(
-      <p key="b" className="text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">{t('bestiary')}</span> {bestiary.entries.length}{' '}
+      <p key="b" className="text-xs">
+        <span>{t('bestiary')}</span> {bestiary.entries.length}{' '}
         {t('creatures')} ·{' '}
         {BESTIARY_STEP_ORDER.map((s) => t('compactStep', { step: s, count: c[s] })).join(' · ')}
       </p>,
@@ -105,8 +109,8 @@ function BestiaryBosstiaryCompactSummary({
   if (bosstiary?.entries.length) {
     const c = bosstiaryCountsByStep(bosstiary)
     lines.push(
-      <p key="bs" className="text-xs text-muted-foreground">
-        <span className="font-medium text-foreground">{t('bosstiary')}</span> {bosstiary.entries.length}{' '}
+      <p key="bs" className="text-xs">
+        <span>{t('bosstiary')}</span> {bosstiary.entries.length}{' '}
         {t('bosses')} ·{' '}
         {BOSSTIARY_STEP_ORDER.map((s) => t('compactStep', { step: s, count: c[s] })).join(' · ')}
       </p>,
@@ -125,15 +129,15 @@ function StepCountPills({
   return (
     <div className="flex flex-wrap gap-2">
       {labels.map((label, i) => (
-        <div
+        <Card
           key={label}
-          className="rounded-md border border-border/80 bg-muted/30 px-2.5 py-1.5 text-center"
+          className="w-auto min-w-0 p-0"
         >
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {label}
-          </div>
-          <div className="font-mono text-sm font-semibold tabular-nums">{counts[i]}</div>
-        </div>
+          <CardContent className="px-2.5 py-1.5 text-center font-sans">
+            <div className="text-xs">{label}</div>
+            <div className="font-mono text-sm tabular-nums">{counts[i]}</div>
+          </CardContent>
+        </Card>
       ))}
     </div>
   )
@@ -145,6 +149,16 @@ const sourceVariant: Record<
 > = {
   auction: 'secondary',
   paste: 'default',
+}
+
+function mergedCharacterRarityPct(
+  mergePopulationPct: ReturnType<typeof useMergedPopulationPctGetter>,
+  metric: RarityCatalogMetric,
+  key: string | null | undefined,
+  primary: number | null | undefined,
+): number {
+  const k = key?.trim() || null
+  return mergePopulationPct(metric, k, primary) ?? 0
 }
 
 export function publicCharacterToCardModel(c: PublicCharacter): CharacterCardModel {
@@ -210,6 +224,7 @@ export function CharacterView({
   const preview = resolveCharacterOutfitPreview(character.outfit)
   const catalog = useTibiaWikiCatalog()
   const mergePopulationPct = useMergedPopulationPctGetter()
+  const rarity = character.rarityPopulationPcts
   const achievementRows = useMemo(
     () => enrichAchievementRowsFromCatalog(achievements, catalog),
     [achievements, catalog],
@@ -242,8 +257,8 @@ export function CharacterView({
   if (compact) {
     return (
       <div className={cn('space-y-3', className)}>
-        <Card className="overflow-hidden">
-          <CardContent className="p-0">
+        <Card className="gap-0 py-0 sm:gap-0 sm:py-0">
+          <CardContent className="overflow-hidden p-0">
             <CharacterCardCompactLayout
               character={cardModel}
               transpose
@@ -253,7 +268,7 @@ export function CharacterView({
           </CardContent>
         </Card>
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
+          <div className="flex flex-wrap gap-1.5 text-xs">
             {achievementRows.length > 0 ? (
               <span>
                 {achievementRows.length === 1
@@ -263,29 +278,17 @@ export function CharacterView({
             ) : null}
           </div>
           {achievementRows.length > 0 ? (
-            <p className="text-xs text-muted-foreground line-clamp-3">
+            <p className="text-xs line-clamp-3">
               {achievementRows.slice(0, 8).map((row, i) => (
                 <span key={`${row.slug}-${row.source}`}>
-                  {i > 0 ? <span className="text-muted-foreground/70"> · </span> : null}
-                  <AchievementSpoilerTooltip spoiler={row.spoiler} triggerClassName="text-foreground/90">
-                    <span
-                      className={cn(
-                        bazaarRarityTextClass(
-                          mergePopulationPct(
-                            'achievement',
-                            row.slug,
-                            character.rarityPopulationPcts?.achievement?.[row.slug],
-                          ),
-                        ),
-                      )}
-                    >
-                      {row.displayName}
-                    </span>
+                  {i > 0 ? <span> · </span> : null}
+                  <AchievementSpoilerTooltip spoiler={row.spoiler}>
+                    <span>{row.displayName}</span>
                   </AchievementSpoilerTooltip>
                 </span>
               ))}
               {achievementRows.length > 8 ? (
-                <span className="text-muted-foreground/80">
+                <span>
                   {' '}
                   · +{achievementRows.length - 8}
                 </span>
@@ -293,7 +296,7 @@ export function CharacterView({
             </p>
           ) : null}
           {skillEntries.length > 0 ? (
-            <p className="text-xs text-muted-foreground line-clamp-2">
+            <p className="text-xs line-clamp-2">
               {skillEntries
                 .slice(0, 4)
                 .map(([k, v]) => `${skillLabel(k)} ${v}`)
@@ -303,7 +306,7 @@ export function CharacterView({
           ) : null}
         </div>
         {(character.bestiary?.entries.length || character.bosstiary?.entries.length) ? (
-          <div className="space-y-1 border-t border-border/60 pt-2">
+          <div className="space-y-1 pt-2">
             <BestiaryBosstiaryCompactSummary
               bestiary={character.bestiary}
               bosstiary={character.bosstiary}
@@ -327,17 +330,10 @@ export function CharacterView({
       )}
     >
       <div
-        className={cn(
-          'space-y-3 border border-border/70 shadow-sm',
-          isDialog
-            ? 'rounded-sm bg-muted/10 p-3 sm:p-3.5'
-            : 'fan-surface p-4 sm:p-5',
-        )}
+        className={cn('relative space-y-3', isDialog ? 'p-3 sm:p-3.5' : 'p-4 sm:p-5')}
       >
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {t('overview')}
-        </p>
-        <Card className="relative overflow-hidden border-border/80 shadow-sm">
+        <p className="text-xs">{t('overview')}</p>
+        <Card className="relative gap-0 py-0 sm:gap-0 sm:py-0">
           {overviewMenu ? (
             <div
               data-character-card-menu
@@ -347,7 +343,12 @@ export function CharacterView({
               {overviewMenu}
             </div>
           ) : null}
-          <CardContent className={cn('p-0', overviewMenu && 'p-2 sm:p-2.5 md:p-3')}>
+          <CardContent
+            className={cn(
+              'overflow-hidden p-0',
+              overviewMenu && 'p-2 sm:p-2.5 md:p-3',
+            )}
+          >
             <CharacterCardCompactLayout
               character={cardModel}
               transpose
@@ -368,45 +369,47 @@ export function CharacterView({
           title={t('outfit')}
           description={t('outfitDescription')}
         >
-          <Card>
+          <Card className="gap-0 py-0 sm:gap-0 sm:py-0">
             <CardContent className="pt-6">
               <div className="flex flex-col gap-6 sm:flex-row sm:gap-10">
                 <div className="flex shrink-0 flex-col items-center gap-2 sm:items-start">
-                  <div
-                    className="relative overflow-hidden rounded-sm border-2 border-border bg-muted shadow-pixel"
+                  <Card
+                    className="overflow-hidden p-0"
                     style={{
                       width: CHARACTER_CARD_OUTFIT_PREVIEW_PX,
                       height: CHARACTER_CARD_OUTFIT_PREVIEW_PX,
                     }}
                   >
-                    {preview ? (
-                      outfitPreview === 'staticTrade' ? (
-                        <Image
-                          src={outfitImageUrl(preview.lookTypeId, preview.addons)}
-                          width={CHARACTER_CARD_OUTFIT_PREVIEW_PX}
-                          height={CHARACTER_CARD_OUTFIT_PREVIEW_PX}
-                          alt={`${character.name} outfit`}
-                          className="object-contain object-bottom"
-                          unoptimized
-                        />
+                    <CardContent className="flex h-full items-center justify-center p-0">
+                      {preview ? (
+                        outfitPreview === 'staticTrade' ? (
+                          <Image
+                            src={outfitImageUrl(preview.lookTypeId, preview.addons)}
+                            width={CHARACTER_CARD_OUTFIT_PREVIEW_PX}
+                            height={CHARACTER_CARD_OUTFIT_PREVIEW_PX}
+                            alt={`${character.name} outfit`}
+                            className="object-contain object-bottom"
+                            unoptimized
+                          />
+                        ) : (
+                          <TibiaOutfitPreview
+                            lookTypeId={preview.lookTypeId}
+                            addons={preview.addons}
+                            colors={preview.colors}
+                            mountId={character.outfit?.mountId ?? null}
+                            width={CHARACTER_CARD_OUTFIT_PREVIEW_PX}
+                            height={CHARACTER_CARD_OUTFIT_PREVIEW_PX}
+                            alt={`${character.name} outfit`}
+                            className="object-contain object-bottom"
+                          />
+                        )
                       ) : (
-                        <TibiaOutfitPreview
-                          lookTypeId={preview.lookTypeId}
-                          addons={preview.addons}
-                          colors={preview.colors}
-                          mountId={character.outfit?.mountId ?? null}
-                          width={CHARACTER_CARD_OUTFIT_PREVIEW_PX}
-                          height={CHARACTER_CARD_OUTFIT_PREVIEW_PX}
-                          alt={`${character.name} outfit`}
-                          className="object-contain object-bottom"
-                        />
-                      )
-                    ) : (
-                      <span className="flex h-full items-center justify-center px-2 text-center text-sm text-muted-foreground">
-                        {t('noOutfit')}
-                      </span>
-                    )}
-                  </div>
+                        <span className="flex h-full items-center justify-center px-2 text-center text-sm">
+                          {t('noOutfit')}
+                        </span>
+                      )}
+                    </CardContent>
+                  </Card>
                 </div>
                 <dl className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
                   <div>
@@ -438,16 +441,16 @@ export function CharacterView({
           title={t('skills')}
           description={t('skillsDescription')}
         >
-          <div
-            className={cn(
-              'border border-border/80 shadow-md',
-              isDialog
-                ? 'rounded-sm bg-card/40 p-3 sm:p-3.5'
-                : 'fan-surface p-4 sm:p-5',
-            )}
-          >
-            <CharacterSkillBars skills={character.skills} density="comfortable" />
-          </div>
+          <Card className="overflow-hidden gap-0 py-0 sm:gap-0 sm:py-0">
+            <CardContent
+              className={cn(
+                isDialog ? 'p-3 sm:p-3.5' : 'p-4 sm:p-5',
+                'font-sans',
+              )}
+            >
+              <CharacterSkillBars skills={character.skills} density="comfortable" />
+            </CardContent>
+          </Card>
         </SiteSection>
       ) : null}
 
@@ -467,24 +470,20 @@ export function CharacterView({
             : t('achievementsDescriptionEmpty')
         }
       >
-        <div
-          className={cn(
-            'overflow-hidden border border-border/80 shadow-md',
-            isDialog ? 'rounded-sm bg-card/30' : 'fan-surface',
-          )}
-        >
-          <details className="group" open={achievementRows.length > 0}>
+        <Card className="overflow-hidden gap-0 py-0 sm:gap-0 sm:py-0">
+          <CardContent className="p-0">
+            <details className="group" open={achievementRows.length > 0}>
             <summary
               className={cn(
-                'flex cursor-pointer list-none items-start justify-between gap-3 [&::-webkit-details-marker]:hidden',
+                'flex cursor-pointer list-none items-start justify-between gap-3 font-sans [&::-webkit-details-marker]:hidden',
                 isDialog ? 'px-3 py-2 sm:px-4' : 'px-4 py-3 sm:px-5',
               )}
             >
               <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-sm font-medium text-foreground">
+                <p className="text-sm">
                   {achievementRows.length > 0 ? t('fullTable') : t('nothingYet')}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs">
                   {achievementRows.length > 0
                     ? t('collapseHint')
                     : t('ownersHint')}
@@ -492,23 +491,26 @@ export function CharacterView({
               </div>
               <ChevronDown
                 aria-hidden
-                className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+                className="mt-0.5 h-5 w-5 shrink-0 transition-transform duration-200 group-open:rotate-180"
               />
             </summary>
             {achievementRows.length > 0 ? (
               <div
                 className={cn(
-                  'border-t border-border/60 px-2 pb-3 pt-2 sm:px-4',
+                  'px-2 pb-3 pt-2 sm:px-4',
                   isDialog && 'pb-2',
+                  'font-sans text-xs antialiased',
                 )}
               >
                 <div
                   className={cn(
-                    'w-full overflow-x-auto rounded-lg border border-border/80 bg-background/40',
-                    isDialog && 'max-h-[min(38vh,22rem)] overflow-y-auto',
+                    'w-full overflow-x-auto',
+                    isDialog
+                      ? 'max-h-[min(38vh,22rem)] overflow-y-auto'
+                      : '',
                   )}
                 >
-                  <Table>
+                  <Table variant="borderless" className="w-full" font="normal">
                     <TableHeader>
                       <TableRow>
                         <TableHead>{t('tableName')}</TableHead>
@@ -521,22 +523,13 @@ export function CharacterView({
                     </TableHeader>
                     <TableBody>
                       {achievementRows.map((row) => (
-                        <TableRow
-                          key={`${row.slug}-${row.source}`}
-                          className={bazaarRarityTableRowClass(
-                            mergePopulationPct(
-                              'achievement',
-                              row.slug,
-                              character.rarityPopulationPcts?.achievement?.[row.slug],
-                            ),
-                          )}
-                        >
-                          <TableCell className="font-medium">
+                        <TableRow key={`${row.slug}-${row.source}`}>
+                          <TableCell>
                             <AchievementSpoilerTooltip spoiler={row.spoiler}>
                               <span>{row.displayName}</span>
                             </AchievementSpoilerTooltip>
                           </TableCell>
-                          <TableCell className="text-xs tabular-nums text-muted-foreground">
+                          <TableCell className="text-xs tabular-nums">
                             {row.grade ?? '—'}
                           </TableCell>
                           <TableCell>
@@ -545,11 +538,11 @@ export function CharacterView({
                                 {t('secretBadge')}
                               </Badge>
                             ) : (
-                              <span className="text-xs text-muted-foreground">—</span>
+                              <span className="text-xs">—</span>
                             )}
                           </TableCell>
                           <TableCell
-                            className="max-w-md text-xs text-muted-foreground"
+                            className="max-w-md text-xs"
                             title={row.description ?? undefined}
                           >
                             {row.description ? (
@@ -562,7 +555,7 @@ export function CharacterView({
                             {row.points ?? '—'}
                           </TableCell>
                           <TableCell>
-                            <Badge variant={sourceVariant[row.source]} className="text-xs capitalize">
+                            <Badge variant={sourceVariant[row.source]} className="text-xs">
                               {row.source}
                             </Badge>
                           </TableCell>
@@ -573,14 +566,15 @@ export function CharacterView({
                 </div>
               </div>
             ) : (
-              <div className="border-t border-border/60 px-4 pb-4 pt-3 sm:px-5">
-                <p className="text-sm text-muted-foreground">
+              <div className="px-4 pb-4 pt-3 font-sans sm:px-5">
+                <p className="text-sm">
                   {t('emptyAchievementsBody')}
                 </p>
               </div>
             )}
-          </details>
-        </div>
+            </details>
+          </CardContent>
+        </Card>
       </SiteSection>
 
       {hasHuntingLog ? (
@@ -595,7 +589,7 @@ export function CharacterView({
             {character.bestiary != null && character.bestiary.entries.length > 0 ? (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className={cn(isDialog && 'text-base')}>{t('bestiaryCardTitle')}</CardTitle>
+                  <CardTitle>{t('bestiaryCardTitle')}</CardTitle>
                   <CardDescription>
                     {character.bestiary.entries.length === 1
                       ? t('bestiaryCardDescription', { count: character.bestiary.entries.length })
@@ -611,11 +605,11 @@ export function CharacterView({
                   />
                   <div
                     className={cn(
-                      'w-full overflow-auto rounded-md border border-border/80',
+                      'w-full overflow-auto font-sans text-sm antialiased',
                       isDialog ? 'max-h-[min(34vh,16rem)]' : 'max-h-96',
                     )}
                   >
-                    <Table>
+                    <Table variant="borderless" className="w-full" font="normal">
                       <TableHeader>
                         <TableRow>
                           <TableHead className="w-16">{t('stepCol')}</TableHead>
@@ -625,37 +619,40 @@ export function CharacterView({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {sortedBestiaryEntries(character.bestiary).map((row, i) => (
+                        {sortedBestiaryEntries(character.bestiary).map((row, i) => {
+                          const bk = row.slug?.trim() || null
+                          const bestiaryPct = mergedCharacterRarityPct(
+                            mergePopulationPct,
+                            'bestiary',
+                            bk,
+                            bk ? rarity?.bestiary?.[bk] : undefined,
+                          )
+                          return (
                           <TableRow
                             key={`${row.slug ?? row.name}-${row.step}-${i}`}
-                            className={bazaarRarityTableRowClass(
-                              mergePopulationPct(
-                                'bestiary',
-                                row.slug,
-                                row.slug
-                                  ? character.rarityPopulationPcts?.bestiary?.[row.slug]
-                                  : undefined,
-                              ),
-                            )}
+                            className={bazaarRarityTableRowClass(bestiaryPct)}
                           >
-                            <TableCell className="tabular-nums text-muted-foreground">
+                            <TableCell className="tabular-nums">
                               {row.step}
                             </TableCell>
                             <TableCell className="font-mono text-xs tabular-nums">
                               {row.kills.toLocaleString()}
                             </TableCell>
-                            <TableCell className="text-sm">{row.name}</TableCell>
+                            <TableCell className={cn('text-sm', bazaarRarityTextClass(bestiaryPct))}>
+                              {row.name}
+                            </TableCell>
                             <TableCell>
                               {row.masteryUnlocked ? (
                                 <Badge variant="secondary" className="text-xs">
                                   {tc('yes')}
                                 </Badge>
                               ) : (
-                                <span className="text-xs text-muted-foreground">—</span>
+                                <span className="text-xs">—</span>
                               )}
                             </TableCell>
                           </TableRow>
-                        ))}
+                          )
+                        })}
                       </TableBody>
                     </Table>
                   </div>
@@ -665,7 +662,7 @@ export function CharacterView({
             {character.bosstiary != null && character.bosstiary.entries.length > 0 ? (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className={cn(isDialog && 'text-base')}>{t('bosstiaryCardTitle')}</CardTitle>
+                  <CardTitle>{t('bosstiaryCardTitle')}</CardTitle>
                   <CardDescription>
                     {character.bosstiary.entries.length === 1
                       ? t('bosstiaryCardDescription', { count: character.bosstiary.entries.length })
@@ -681,11 +678,11 @@ export function CharacterView({
                   />
                   <div
                     className={cn(
-                      'w-full overflow-auto rounded-md border border-border/80',
+                      'w-full overflow-auto font-sans text-sm antialiased',
                       isDialog ? 'max-h-[min(34vh,16rem)]' : 'max-h-96',
                     )}
                   >
-                    <Table>
+                    <Table variant="borderless" className="w-full" font="normal">
                       <TableHeader>
                         <TableRow>
                           <TableHead className="w-16">{t('stepCol')}</TableHead>
@@ -694,28 +691,31 @@ export function CharacterView({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {sortedBosstiaryEntries(character.bosstiary).map((row, i) => (
+                        {sortedBosstiaryEntries(character.bosstiary).map((row, i) => {
+                          const sk = row.slug?.trim() || null
+                          const bosstiaryPct = mergedCharacterRarityPct(
+                            mergePopulationPct,
+                            'bosstiary',
+                            sk,
+                            sk ? rarity?.bosstiary?.[sk] : undefined,
+                          )
+                          return (
                           <TableRow
                             key={`${row.slug ?? row.name}-${row.step}-${i}`}
-                            className={bazaarRarityTableRowClass(
-                              mergePopulationPct(
-                                'bosstiary',
-                                row.slug,
-                                row.slug
-                                  ? character.rarityPopulationPcts?.bosstiary?.[row.slug]
-                                  : undefined,
-                              ),
-                            )}
+                            className={bazaarRarityTableRowClass(bosstiaryPct)}
                           >
-                            <TableCell className="tabular-nums text-muted-foreground">
+                            <TableCell className="tabular-nums">
                               {row.step}
                             </TableCell>
                             <TableCell className="font-mono text-xs tabular-nums">
                               {row.kills.toLocaleString()}
                             </TableCell>
-                            <TableCell className="text-sm">{row.name}</TableCell>
+                            <TableCell className={cn('text-sm', bazaarRarityTextClass(bosstiaryPct))}>
+                              {row.name}
+                            </TableCell>
                           </TableRow>
-                        ))}
+                          )
+                        })}
                       </TableBody>
                     </Table>
                   </div>
@@ -735,14 +735,7 @@ export function CharacterView({
             title={t('servicesTitle')}
             description={t('servicesDescription')}
           >
-            <div
-              className={cn(
-                'border border-border/80 shadow-md',
-                isDialog
-                  ? 'rounded-sm bg-card/40 p-3 sm:p-4'
-                  : 'fan-surface p-4 sm:p-6',
-              )}
-            >
+            <div className={cn(isDialog ? 'p-3 sm:p-4' : 'p-4 sm:p-6')}>
               <CharacterListingServicesContent c={character} />
             </div>
           </SiteSection>
@@ -753,14 +746,7 @@ export function CharacterView({
             title={t('storeTitle')}
             description={t('storeDescription')}
           >
-            <div
-              className={cn(
-                'border border-border/80 shadow-md',
-                isDialog
-                  ? 'rounded-sm bg-card/40 p-3 sm:p-4'
-                  : 'fan-surface p-4 sm:p-6',
-              )}
-            >
+            <div className={cn(isDialog ? 'p-3 sm:p-4' : 'p-4 sm:p-6')}>
               <CharacterListingStoreExtrasContent c={character} />
             </div>
           </SiteSection>

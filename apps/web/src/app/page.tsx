@@ -2,8 +2,8 @@ import Image from 'next/image'
 import { getTranslations } from 'next-intl/server'
 import { GitCompare, Globe, Heart, Swords, Users } from 'lucide-react'
 import { Link } from '@/i18n/navigation'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 
 export default async function Home() {
   const t = await getTranslations('home')
@@ -39,16 +39,11 @@ export default async function Home() {
   return (
     <div className="w-full space-y-8 md:space-y-12 lg:space-y-14">
       <section className="fan-surface relative overflow-hidden">
-        <div className="absolute left-2 top-2 h-3 w-3 border-l-2 border-t-2 border-accent" aria-hidden />
-        <div className="absolute right-2 top-2 h-3 w-3 border-r-2 border-t-2 border-accent" aria-hidden />
-        <div className="absolute bottom-2 left-2 h-3 w-3 border-b-2 border-l-2 border-accent" aria-hidden />
-        <div className="absolute bottom-2 right-2 h-3 w-3 border-b-2 border-r-2 border-accent" aria-hidden />
-
-        <div className="relative border-b-4 border-border bg-muted/40 px-3 py-2.5 text-center sm:px-4 sm:py-3">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">
-            {t('pressStart')}
-          </p>
-        </div>
+        <Card className="relative w-full max-w-full gap-0 py-0 sm:gap-0 sm:py-0">
+          <CardHeader className="px-3 py-2.5 text-center sm:px-4 sm:py-3">
+            <p className="text-xs">{t('pressStart')}</p>
+          </CardHeader>
+        </Card>
 
         <div className="relative space-y-6 px-0 py-6 sm:space-y-8 sm:px-4 sm:py-10 md:px-6 md:py-12">
           <div className="flex flex-col items-center gap-5 text-center sm:gap-6 md:flex-row md:items-center md:justify-center md:gap-10 md:text-left lg:gap-12">
@@ -62,63 +57,64 @@ export default async function Home() {
               priority
             />
             <div className="flex min-w-0 flex-col items-center gap-4 md:items-start md:gap-5">
-              <h1 className="max-w-4xl text-4xl font-bold leading-snug text-primary sm:text-5xl md:text-6xl">
+              <h1 className="max-w-4xl text-4xl leading-snug sm:text-5xl md:text-6xl">
                 {t('title')}
               </h1>
-              <p className="max-w-2xl text-muted-foreground text-base sm:text-lg md:text-xl">
+              <p className="max-w-2xl text-base sm:text-lg md:text-xl">
                 {t('subtitle')}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <Link href="/account#add-character" className={cn(buttonVariants({ size: 'lg' }))}>
-              {t('newGame')}
-            </Link>
-            <Link href="/compare" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }))}>
-              {t('versus')}
-            </Link>
+            <Button asChild size="lg">
+              <Link href="/account#add-character">{t('newGame')}</Link>
+            </Button>
+            <Button asChild variant="outline" size="lg">
+              <Link href="/compare">{t('versus')}</Link>
+            </Button>
           </div>
 
-          <div className="mx-auto grid max-w-md grid-cols-3 gap-2 border-2 border-dashed border-border/80 bg-background/60 p-3 text-center text-sm">
-            <div>
-              <Swords className="mx-auto mb-1 h-5 w-5 text-accent" />
-              <span className="font-bold text-foreground">{t('outfits')}</span>
-            </div>
-            <div>
-              <Heart className="mx-auto mb-1 h-5 w-5 text-destructive" />
-              <span className="font-bold text-foreground">{t('huntLog')}</span>
-            </div>
-            <div>
-              <Globe className="mx-auto mb-1 h-5 w-5 text-primary" />
-              <span className="font-bold text-foreground">{t('bazaar')}</span>
-            </div>
-          </div>
+          <Card className="mx-auto w-full max-w-md gap-0 py-0 sm:gap-0 sm:py-0">
+            <CardContent className="grid grid-cols-3 gap-2 p-3 text-center text-sm">
+              <div>
+                <Swords className="mx-auto mb-1 h-5 w-5" aria-hidden />
+                <span>{t('outfits')}</span>
+              </div>
+              <div>
+                <Heart className="mx-auto mb-1 h-5 w-5" aria-hidden />
+                <span>{t('huntLog')}</span>
+              </div>
+              <div>
+                <Globe className="mx-auto mb-1 h-5 w-5" aria-hidden />
+                <span>{t('bazaar')}</span>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </section>
 
       <section aria-labelledby="quests" className="space-y-4">
-        <h2
-          id="quests"
-          className="text-center text-base font-bold uppercase tracking-wide text-muted-foreground sm:text-lg"
-        >
+        <h2 id="quests" className="text-center text-base sm:text-lg">
           {t('chooseQuest')}
         </h2>
         <ul className="grid gap-4 sm:grid-cols-3">
           {quests.map((item) => (
             <li key={item.title}>
-              <div className="fan-surface flex h-full flex-col p-3 transition-transform hover:-translate-y-1 sm:p-4">
-                <div className="mb-3 flex items-center gap-2 border-b-2 border-dashed border-border pb-2">
-                  <span className="flex h-9 w-9 items-center justify-center border-2 border-border bg-muted text-primary shadow-pixel">
-                    <item.icon className="h-4 w-4" aria-hidden />
-                  </span>
-                  <span className="text-base font-bold leading-tight text-foreground">{item.title}</span>
-                </div>
-                <p className="mb-4 flex-1 text-muted-foreground">{item.blurb}</p>
-                <Link href={item.href} className={cn(buttonVariants({ variant: item.variant }), 'w-full justify-center')}>
-                  {item.cta}
-                </Link>
-              </div>
+              <Card className="flex h-full w-full flex-col gap-0 py-0 sm:gap-0 sm:py-0">
+                <CardContent className="flex flex-1 flex-col p-3 sm:p-4">
+                  <div className="mb-3 flex items-center gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center">
+                      <item.icon className="h-4 w-4" aria-hidden />
+                    </span>
+                    <span className="text-base leading-tight">{item.title}</span>
+                  </div>
+                  <p className="mb-4 flex-1">{item.blurb}</p>
+                  <Button asChild variant={item.variant} className="w-full justify-center">
+                    <Link href={item.href}>{item.cta}</Link>
+                  </Button>
+                </CardContent>
+              </Card>
             </li>
           ))}
         </ul>

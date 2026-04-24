@@ -10,8 +10,17 @@ import {
   type BosstiaryProgress,
 } from '@tibiagram/shared'
 import { BazaarCatalogMultiSelect } from '@/components/bazaar-catalog-multi-select'
+import { Card, CardContent } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
 export type CatalogPickItem = { slug: string; name: string }
@@ -87,55 +96,70 @@ export function BestiaryInputEditor(props: {
             {sortedEntries.map((e) => {
               const slug = normalizeBestiaryEntrySlug(e)
               return (
-                <li
-                  key={slug}
-                  className="rounded-md border border-border/80 bg-muted/20 px-3 py-2 text-sm"
-                >
-                  <div className="font-medium text-foreground">{e.name}</div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <div>
-                      <Label className="text-xs">Step</Label>
-                      <select
-                        className="mt-0.5 flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                        value={e.step}
-                        onChange={(ev) =>
-                          updateEntry(slug, {
-                            step: Number(ev.target.value) as (typeof e)['step'],
-                          })
-                        }
-                      >
-                        {BESTIARY_STEP_ORDER.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <Label className="text-xs">Kills</Label>
-                      <Input
-                        type="number"
-                        min={0}
-                        className="mt-0.5 h-9"
-                        value={e.kills}
-                        onChange={(ev) =>
-                          updateEntry(slug, { kills: Math.max(0, Number(ev.target.value) || 0) })
-                        }
-                      />
-                    </div>
-                    <div className="flex items-end pb-0.5">
-                      <label className="flex cursor-pointer items-center gap-2 text-xs">
-                        <input
-                          type="checkbox"
-                          checked={e.masteryUnlocked}
-                          onChange={(ev) =>
-                            updateEntry(slug, { masteryUnlocked: ev.target.checked })
-                          }
-                        />
-                        Mastery
-                      </label>
-                    </div>
-                  </div>
+                <li key={slug}>
+                  <Card>
+                    <CardContent className="px-3 py-2">
+                      <div className="font-medium text-foreground">{e.name}</div>
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <div>
+                          <Label htmlFor={`${slug}-bestiary-step`}>
+                            Step
+                          </Label>
+                          <div className="mt-0.5">
+                            <Select
+                              value={String(e.step)}
+                              onValueChange={(v) =>
+                                updateEntry(slug, {
+                                  step: Number(v ?? 0) as (typeof e)['step'],
+                                })
+                              }
+                            >
+                              <SelectTrigger
+                                id={`${slug}-bestiary-step`}
+                                font="normal"
+                                className="h-9"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent font="normal">
+                                {BESTIARY_STEP_ORDER.map((s) => (
+                                  <SelectItem key={s} value={String(s)}>
+                                    {s}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <div>
+                          <Label>Kills</Label>
+                          <Input
+                            type="number"
+                            min={0}
+                            className="mt-0.5 h-9"
+                            value={e.kills}
+                            onChange={(ev) =>
+                              updateEntry(slug, { kills: Math.max(0, Number(ev.target.value) || 0) })
+                            }
+                          />
+                        </div>
+                        <div className="flex items-end pb-0.5">
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              id={`${slug}-bestiary-mastery`}
+                              checked={e.masteryUnlocked}
+                              onCheckedChange={(c) =>
+                                updateEntry(slug, { masteryUnlocked: c === true })
+                              }
+                            />
+                            <Label htmlFor={`${slug}-bestiary-mastery`} className="cursor-pointer text-xs">
+                              Mastery
+                            </Label>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
                 </li>
               )
             })}
@@ -207,43 +231,56 @@ export function BosstiaryInputEditor(props: {
             {sortedEntries.map((e) => {
               const slug = normalizeBosstiaryEntrySlug(e)
               return (
-                <li
-                  key={slug}
-                  className="rounded-md border border-border/80 bg-muted/20 px-3 py-2 text-sm"
-                >
-                  <div className="font-medium text-foreground">{e.name}</div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <div>
-                      <Label className="text-xs">Step</Label>
-                      <select
-                        className="mt-0.5 flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                        value={e.step}
-                        onChange={(ev) =>
-                          updateEntry(slug, {
-                            step: Number(ev.target.value) as (typeof e)['step'],
-                          })
-                        }
-                      >
-                        {BOSSTIARY_STEP_ORDER.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <Label className="text-xs">Kills</Label>
-                      <Input
-                        type="number"
-                        min={0}
-                        className="mt-0.5 h-9"
-                        value={e.kills}
-                        onChange={(ev) =>
-                          updateEntry(slug, { kills: Math.max(0, Number(ev.target.value) || 0) })
-                        }
-                      />
-                    </div>
-                  </div>
+                <li key={slug}>
+                  <Card>
+                    <CardContent className="px-3 py-2">
+                      <div className="font-medium text-foreground">{e.name}</div>
+                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <div>
+                          <Label htmlFor={`${slug}-bosstiary-step`}>
+                            Step
+                          </Label>
+                          <div className="mt-0.5">
+                            <Select
+                              value={String(e.step)}
+                              onValueChange={(v) =>
+                                updateEntry(slug, {
+                                  step: Number(v ?? 0) as (typeof e)['step'],
+                                })
+                              }
+                            >
+                              <SelectTrigger
+                                id={`${slug}-bosstiary-step`}
+                                font="normal"
+                                className="h-9"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent font="normal">
+                                {BOSSTIARY_STEP_ORDER.map((s) => (
+                                  <SelectItem key={s} value={String(s)}>
+                                    {s}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <div>
+                          <Label>Kills</Label>
+                          <Input
+                            type="number"
+                            min={0}
+                            className="mt-0.5 h-9"
+                            value={e.kills}
+                            onChange={(ev) =>
+                              updateEntry(slug, { kills: Math.max(0, Number(ev.target.value) || 0) })
+                            }
+                          />
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
                 </li>
               )
             })}

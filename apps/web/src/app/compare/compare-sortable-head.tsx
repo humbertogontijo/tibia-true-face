@@ -2,9 +2,8 @@
 
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import {
-  TableHead,
-} from '@/components/ui/table'
+import { Button } from '@/components/ui/button'
+import { TableHead } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import type { SortDir } from './compare-helpers'
 
@@ -47,11 +46,13 @@ export function CompareSortableHead<K extends string>({
         align === 'end' && '!text-end',
       )}
     >
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
         onClick={() => onSort(column)}
         className={cn(
-          '-mx-1 inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md px-1 py-0.5 font-medium hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          '-mx-1 h-auto max-w-full min-w-0 gap-1.5 px-1 py-0.5 font-medium',
           alignCls,
           align === 'center' && 'w-full',
           align === 'end' && 'ml-auto',
@@ -68,7 +69,7 @@ export function CompareSortableHead<K extends string>({
             <ArrowDown className="size-3.5" aria-hidden />
           )}
         </span>
-      </button>
+      </Button>
     </TableHead>
   )
 }

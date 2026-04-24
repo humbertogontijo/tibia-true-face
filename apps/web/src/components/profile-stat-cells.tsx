@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { ArrowRightLeft } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
 export function ProfileStatCell({
@@ -12,21 +13,15 @@ export function ProfileStatCell({
 }: {
   label: string
   children: ReactNode
-  /** Merges with default shell; pass e.g. `auctionStatShell.green` for tinted panels. */
   className?: string
 }) {
   return (
-    <div
-      className={cn(
-        'rounded-md border border-border/70 bg-card/60 px-3 py-2.5 shadow-sm',
-        className,
-      )}
-    >
-      <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </p>
-      <div className="mt-1 text-sm font-medium leading-snug text-foreground">{children}</div>
-    </div>
+    <Card className={cn('gap-0 py-0 sm:gap-0 sm:py-0', className)}>
+      <CardContent className="px-3 py-2.5 font-sans text-sm">
+        <p className="mb-1 text-[0.65rem] leading-none">{label}</p>
+        <div className="text-sm leading-snug">{children}</div>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -35,15 +30,10 @@ export function TransferBadge({ transfer }: { transfer: boolean | null | undefin
   const tr = transfer === true
   return (
     <span
-      className={cn(
-        'inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[0.7rem] font-semibold',
-        tr
-          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-400'
-          : 'border-border/60 bg-muted/40 text-muted-foreground',
-      )}
+      className={cn('inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[0.7rem]')}
       title={tr ? t('transferTitleYes') : t('transferTitleNo')}
     >
-      <ArrowRightLeft className="h-3 w-3" aria-hidden />
+      <ArrowRightLeft className="h-3 w-3 shrink-0" aria-hidden />
       {tr ? t('transferBadgeYes') : t('transferBadgeNo')}
     </span>
   )

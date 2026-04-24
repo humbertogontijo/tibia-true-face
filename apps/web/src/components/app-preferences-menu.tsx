@@ -51,7 +51,7 @@ export function AppPreferencesMenu({ className }: { className?: string }) {
           >
             <Menu.Popup
               className={cn(
-                'z-[1100] min-w-[14rem] overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg',
+                'z-[1100] min-w-[14rem] overflow-hidden  border border-border bg-popover p-1 text-popover-foreground shadow-lg',
                 'origin-[var(--transform-origin)] outline-none',
               )}
             >

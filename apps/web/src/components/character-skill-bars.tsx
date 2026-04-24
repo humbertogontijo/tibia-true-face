@@ -89,14 +89,14 @@ export function CharacterSkillBars({
             </div>
             <div
               className={cn(
-                'overflow-hidden rounded-sm border border-border/60 bg-muted/50',
+                'overflow-hidden  border border-border/60 bg-muted/50',
                 density === 'compact' ? 'h-1 max-sm:h-0.5 sm:h-1.5' : 'h-1.5',
               )}
               title={`${skillLabel(key)} ${level} (${pct}%)`}
             >
               <div
                 className={cn(
-                  'h-full rounded-sm transition-[width] duration-300',
+                  'h-full  transition-[width] duration-300',
                   isHi
                     ? 'bg-emerald-500/90 shadow-[0_0_0_1px_rgba(16,185,129,0.35)] dark:bg-emerald-500/75'
                     : 'bg-blue-500/45 dark:bg-blue-500/40',

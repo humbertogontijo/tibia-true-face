@@ -4,8 +4,16 @@ import type { ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { BazaarCatalogMultiSelect } from '@/components/bazaar-catalog-multi-select'
 import { MinMaxFilter } from '@/components/min-max-filter'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   bazaarSortFieldOptions,
   type BazaarListFilters,
@@ -19,12 +27,6 @@ import {
 } from '@tibiagram/shared'
 import type { PublicWikiCatalog } from '@tibiagram/tibia-wiki'
 
-const selectClassName = cn(
-  'h-9 w-full min-w-0 rounded-sm border-2 border-input bg-card px-2.5 py-1 text-sm shadow-pixel',
-  'outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50',
-  'disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/40',
-)
-
 const metricsGrid = cn(
   'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0 sm:gap-4',
 )
@@ -34,12 +36,13 @@ const statsGrid = cn(
 const compendiumPairsGrid = cn(
   'grid grid-cols-1 gap-4 xl:grid-cols-3 xl:gap-6 [&>*]:min-w-0',
 )
-const compendiumPairCell = cn(
-  'flex min-w-0 flex-col gap-2 rounded-sm border border-border/60 bg-muted/10 p-2.5 sm:gap-3 sm:p-4',
-)
+const compendiumPairCell = cn('flex min-w-0 flex-col gap-2 p-2.5 sm:gap-3 sm:p-4')
 const bidSortGrid = cn(
   'grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2 lg:items-start [&>*]:min-w-0',
 )
+
+/** Radix Select disallows `value=""` on items; map to real filter state as `""` (no filter). */
+const BAZAAR_SELECT_NO_FILTER = '__bazaar_no_filter__' as const
 
 function AdvancedFilterSection(props: {
   title: string
@@ -50,19 +53,15 @@ function AdvancedFilterSection(props: {
   return (
     <section
       className={cn(
-        'space-y-2 rounded-sm border-2 border-border/80 bg-muted/15 sm:space-y-3',
+        'space-y-2 sm:space-y-3',
         props.density === 'compact'
           ? 'px-2.5 py-2.5 sm:px-4 sm:py-4'
           : 'px-3 py-3 sm:px-4 sm:py-4',
       )}
     >
       <header className="space-y-0.5">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {props.title}
-        </h2>
-        {props.hint ? (
-          <p className="text-xs text-muted-foreground/90">{props.hint}</p>
-        ) : null}
+        <h2 className="text-xs">{props.title}</h2>
+        {props.hint ? <p className="text-xs">{props.hint}</p> : null}
       </header>
       <div className="space-y-3">{props.children}</div>
     </section>
@@ -114,38 +113,40 @@ export function BazaarBidSortFilters(props: BazaarBidSortFiltersProps) {
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1.5">
             <Label htmlFor="bazaar-sort-field">{t('sortBy')}</Label>
-            <select
-              id="bazaar-sort-field"
-              className={selectClassName}
+            <Select
               value={parsedSort.field}
-              onChange={(e) =>
-                onSortFieldChange(e.target.value as BazaarSortField)
-              }
+              onValueChange={(v) => onSortFieldChange(v as BazaarSortField)}
             >
-              {bazaarSortFieldOptions.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {t(`sortFields.${o.value}`)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="bazaar-sort-field" font="normal">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent font="normal">
+                {bazaarSortFieldOptions.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {t(`sortFields.${o.value}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <Label htmlFor="bazaar-sort-order">{t('order')}</Label>
-            <select
-              id="bazaar-sort-order"
-              className={selectClassName}
+            <Select
               disabled={parsedSort.field === 'scraped'}
               value={parsedSort.order}
-              onChange={(e) =>
-                onSortOrderChange(e.target.value as BazaarSortDir)
-              }
+              onValueChange={(v) => onSortOrderChange(v as BazaarSortDir)}
             >
-              {sortOrderChoices.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {t(`sortOrder.${parsedSort.field}.${o.value}`)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="bazaar-sort-order" font="normal">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent font="normal">
+                {sortOrderChoices.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {t(`sortOrder.${parsedSort.field}.${o.value}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </div>
@@ -223,43 +224,57 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <Label htmlFor="bazaar-world">{t('world')}</Label>
-            <select
-              id="bazaar-world"
-              className={selectClassName}
+            <Select
               value={
                 filters.world !== '' && worldNameSet.has(filters.world)
                   ? filters.world
-                  : ''
+                  : BAZAAR_SELECT_NO_FILTER
               }
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, world: e.target.value }))
+              onValueChange={(v) =>
+                setFilters((f) => ({
+                  ...f,
+                  world: v === BAZAAR_SELECT_NO_FILTER ? '' : (v ?? ''),
+                }))
               }
             >
-              <option value="">{t('anyWorld')}</option>
-              {worldOptions.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="bazaar-world" font="normal">
+                <SelectValue placeholder={t('anyWorld')} />
+              </SelectTrigger>
+              <SelectContent font="normal">
+                <SelectItem value={BAZAAR_SELECT_NO_FILTER}>{t('anyWorld')}</SelectItem>
+                {worldOptions.map((name) => (
+                  <SelectItem key={name} value={name}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <Label htmlFor="bazaar-vocation">{t('vocationField')}</Label>
-            <select
-              id="bazaar-vocation"
-              className={selectClassName}
-              value={filters.vocation}
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, vocation: e.target.value }))
+            <Select
+              value={filters.vocation === '' ? BAZAAR_SELECT_NO_FILTER : filters.vocation}
+              onValueChange={(v) =>
+                setFilters((f) => ({
+                  ...f,
+                  vocation: v === BAZAAR_SELECT_NO_FILTER ? '' : (v ?? ''),
+                }))
               }
             >
-              <option value="">{t('anyVocation')}</option>
-              {bazaarVocationFilterOptions.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {t(`vocation.${o.value}`)}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="bazaar-vocation" font="normal">
+                <SelectValue placeholder={t('anyVocation')} />
+              </SelectTrigger>
+              <SelectContent font="normal">
+                <SelectItem value={BAZAAR_SELECT_NO_FILTER}>
+                  {t('anyVocation')}
+                </SelectItem>
+                {bazaarVocationFilterOptions.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {t(`vocation.${o.value}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </AdvancedFilterSection>
@@ -297,36 +312,45 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
             />
             <div
               className={cn(
-                'col-span-full flex min-w-0 flex-col rounded-sm border border-border/60 bg-muted/10',
+                'col-span-full flex min-w-0 flex-col',
                 compact
                   ? 'gap-2 p-2 sm:gap-3 sm:p-3'
                   : 'gap-3 p-3',
-                !filters.skillKey && 'opacity-90',
               )}
             >
               <div className="flex min-w-0 flex-col gap-1.5">
                 <Label htmlFor="bazaar-skill">{t('skillField')}</Label>
-                <select
-                  id="bazaar-skill"
-                  className={selectClassName}
-                  value={filters.skillKey}
-                  onChange={(e) => {
-                    const v = e.target.value
+                <Select
+                  value={
+                    filters.skillKey === ''
+                      ? BAZAAR_SELECT_NO_FILTER
+                      : filters.skillKey
+                  }
+                  onValueChange={(v) => {
+                    const key =
+                      v === BAZAAR_SELECT_NO_FILTER ? '' : (v ?? '')
                     setFilters((f) => ({
                       ...f,
-                      skillKey: v,
-                      minSkill: v ? f.minSkill : '',
-                      maxSkill: v ? f.maxSkill : '',
+                      skillKey: key,
+                      minSkill: key ? f.minSkill : '',
+                      maxSkill: key ? f.maxSkill : '',
                     }))
                   }}
                 >
-                  <option value="">{t('anySkill')}</option>
-                  {BAZAAR_SKILL_FILTER_KEYS.map((k) => (
-                    <option key={k} value={k}>
-                      {t(`skillKeys.${k}`)}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="bazaar-skill" font="normal">
+                    <SelectValue placeholder={t('anySkill')} />
+                  </SelectTrigger>
+                  <SelectContent font="normal">
+                    <SelectItem value={BAZAAR_SELECT_NO_FILTER}>
+                      {t('anySkill')}
+                    </SelectItem>
+                    {BAZAAR_SKILL_FILTER_KEYS.map((k) => (
+                      <SelectItem key={k} value={k}>
+                        {t(`skillKeys.${k}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <MinMaxFilter
                 idPrefix="bazaar-skill-val"
@@ -342,24 +366,22 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                 }
                 anyPlaceholder={t('any')}
                 disabled={!filters.skillKey}
-                className={!filters.skillKey ? 'opacity-60' : undefined}
                 pairLayout="column"
                 fieldBasis="w-full"
               />
             </div>
           </div>
-          <div className="border-t border-border/50 pt-1">
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 rounded border-2 border-input"
-                checked={filters.transferOnly}
-                onChange={(e) =>
-                  setFilters((f) => ({ ...f, transferOnly: e.target.checked }))
-                }
-              />
-              <span>{t('transferAvailable')}</span>
-            </label>
+          <div className="flex items-center gap-2 pt-1">
+            <Checkbox
+              id="bazaar-transfer-only"
+              checked={filters.transferOnly}
+              onCheckedChange={(c) =>
+                setFilters((f) => ({ ...f, transferOnly: c === true }))
+              }
+            />
+            <Label htmlFor="bazaar-transfer-only" className="cursor-pointer text-sm">
+              {t('transferAvailable')}
+            </Label>
           </div>
         </div>
       </AdvancedFilterSection>
@@ -371,7 +393,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
       >
         <div className={blockGap}>
           {!wikiCatalog ? (
-            <p className="text-xs text-amber-800 dark:text-amber-400">
+            <p className="text-xs">
               {t('wikiMissing', { command: t('wikiCommand') })}
             </p>
           ) : null}

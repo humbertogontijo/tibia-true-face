@@ -8,17 +8,15 @@ import type {
   BazaarAuctionListCharacter,
   PublicCharacter,
 } from '@/lib/characterProfileTypes'
-import type { AuctionStatTone } from '@/lib/auctionStatTone'
-import { auctionStatShell } from '@/lib/auctionStatTone'
-import { characterTradeObjectGifUrl } from '@/lib/outfitLookTypes'
 import { useMergedPopulationPctGetter } from '@/components/domain-rarity-population-provider'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
-import { VisualSlot } from '@/components/visual-slot'
+import { characterTradeObjectGifUrl } from '@/lib/outfitLookTypes'
 import {
   bazaarRaritySlotClass,
-  bazaarRarityTextClass,
   effectiveBazaarItemPopulationPctForTint,
 } from '@/lib/bazaarRarityStyle'
+import { Card, CardContent } from '@/components/ui/card'
+import { VisualSlot } from '@/components/visual-slot'
 import { cn } from '@/lib/utils'
 
 const FEATURED_ITEM_SLOTS = 4
@@ -36,18 +34,11 @@ function featuredItemsForDisplay(
 
 function BoolChip({ label, on }: { label: string; on: boolean }) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-0.5 rounded-md border px-1 py-px text-[0.6rem] font-medium sm:px-1.5 sm:py-0.5 sm:text-[0.65rem]',
-        on
-          ? 'border-emerald-500/35 bg-emerald-500/10 text-foreground'
-          : 'border-border/60 bg-muted/30 text-muted-foreground',
-      )}
-    >
+    <span className="inline-flex items-center gap-0.5 px-1 py-px text-[0.6rem] sm:px-1.5 sm:py-0.5 sm:text-[0.65rem]">
       {on ? (
-        <Check className="h-2 w-2 shrink-0 text-emerald-600 dark:text-emerald-400 sm:h-2.5 sm:w-2.5" />
+        <Check className="h-2 w-2 shrink-0 sm:h-2.5 sm:w-2.5" aria-hidden />
       ) : (
-        <X className="h-2 w-2 shrink-0 opacity-50 sm:h-2.5 sm:w-2.5" />
+        <X className="h-2 w-2 shrink-0 sm:h-2.5 sm:w-2.5" aria-hidden />
       )}
       {label}
     </span>
@@ -56,33 +47,29 @@ function BoolChip({ label, on }: { label: string; on: boolean }) {
 
 function InsightBlock({
   label,
-  tone = 'neutral',
   span = 'half',
   className,
   children,
 }: {
   label: string
-  tone?: AuctionStatTone
   /** `full` spans both columns on sm+ (odd grid row or wardrobe strip). */
   span?: 'half' | 'full'
   className?: string
   children: ReactNode
 }) {
   return (
-    <div
+    <Card
       className={cn(
-        'rounded-sm px-2 py-1.5 shadow-sm max-sm:px-1.5 max-sm:py-1 sm:px-2 sm:py-1.5',
-        'min-w-0',
+        'min-w-0 gap-0 py-0 sm:gap-0 sm:py-0',
         span === 'full' && 'sm:col-span-2',
-        auctionStatShell[tone],
         className,
       )}
     >
-      <p className="text-[0.62rem] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[0.65rem]">
-        {label}
-      </p>
-      <div className="mt-0.5 min-h-0 space-y-0.5 sm:mt-0.5">{children}</div>
-    </div>
+      <CardContent className="px-2 py-1.5 max-sm:px-1.5 max-sm:py-1 sm:px-2 sm:py-1.5">
+        <p className="text-[0.62rem] leading-none sm:text-[0.65rem]">{label}</p>
+        <div className="mt-0.5 min-h-0 space-y-0.5 sm:mt-0.5">{children}</div>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -194,44 +181,6 @@ export function BazaarAuctionFeaturedItems({
   )
 }
 
-export type BazaarAuctionQuestLinesProps = {
-  character: PublicCharacter | BazaarAuctionListCharacter
-  className?: string
-}
-
-/** Comma-separated quest lines from the listing, tinted by population rarity when stats exist. */
-export function BazaarAuctionQuestLines({
-  character,
-  className,
-}: BazaarAuctionQuestLinesProps) {
-  const mergePopulationPct = useMergedPopulationPctGetter()
-  if (!hasBazaarListExtras(character)) return null
-  const lines =
-    'questLines' in character && Array.isArray(character.questLines)
-      ? character.questLines
-      : []
-  const pcts =
-    'questPopulationPcts' in character ? character.questPopulationPcts : undefined
-  if (lines.length === 0) return null
-  return (
-    <div
-      className={cn(
-        'line-clamp-3 text-[0.62rem] leading-snug text-muted-foreground sm:text-[0.65rem]',
-        className,
-      )}
-    >
-      {lines.map((q, i) => (
-        <span key={`${q}-${i}`}>
-          {i > 0 ? <span className="text-muted-foreground/55"> · </span> : null}
-          <span className={cn(bazaarRarityTextClass(mergePopulationPct('quest', q, pcts?.[i])))}>
-            {q}
-          </span>
-        </span>
-      ))}
-    </div>
-  )
-}
-
 export type BazaarAuctionInsightsProps = {
   character: PublicCharacter | BazaarAuctionListCharacter
   className?: string
@@ -262,25 +211,19 @@ export function BazaarAuctionInsights({ character, className }: BazaarAuctionIns
   return (
     <div className={cn('min-w-0', className)}>
       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-1.5">
-        <InsightBlock label={t('hirelings')} tone="blue">
-          <p className="text-[0.65rem] leading-snug text-foreground sm:text-xs">
-            <span className="font-semibold tabular-nums text-blue-900 dark:text-blue-300">
-              {hireC}
-            </span>
-            <span className="text-muted-foreground"> · </span>
-            <span className="text-muted-foreground">{t('jobs')} </span>
-            <span className="font-semibold tabular-nums text-blue-900 dark:text-blue-300">
-              {hireJ}
-            </span>
-            <span className="text-muted-foreground"> · </span>
-            <span className="text-muted-foreground">{t('outfits')} </span>
-            <span className="font-semibold tabular-nums text-blue-900 dark:text-blue-300">
-              {hireO}
-            </span>
+        <InsightBlock label={t('hirelings')}>
+          <p className="text-[0.65rem] leading-snug sm:text-xs">
+            <span className="tabular-nums">{hireC}</span>
+            <span> · </span>
+            <span>{t('jobs')} </span>
+            <span className="tabular-nums">{hireJ}</span>
+            <span> · </span>
+            <span>{t('outfits')} </span>
+            <span className="tabular-nums">{hireO}</span>
           </p>
         </InsightBlock>
 
-        <InsightBlock label={t('expansions')} tone="muted">
+        <InsightBlock label={t('expansions')}>
           <div className="flex flex-wrap gap-0.5 sm:gap-1">
             <BoolChip label={t('weeklyTask')} on={hunt} />
             <BoolChip label={t('preySlot')} on={prey} />
@@ -288,35 +231,29 @@ export function BazaarAuctionInsights({ character, className }: BazaarAuctionIns
           </div>
         </InsightBlock>
 
-        <InsightBlock label={t('imbuements')} tone="amber">
-          <p className="text-sm font-semibold tabular-nums leading-none text-amber-900 dark:text-amber-300 sm:text-base">
+        <InsightBlock label={t('imbuements')}>
+          <p className="text-sm tabular-nums leading-none sm:text-base">
             {imbuements.length.toLocaleString()}
           </p>
         </InsightBlock>
 
-        <InsightBlock label={t('wardrobe')} tone="neutral">
+        <InsightBlock label={t('wardrobe')}>
           <div className="space-y-1 text-[0.65rem] leading-snug sm:text-xs">
             <p>
-              <span className="text-muted-foreground">{t('outfitLine')}</span>{' '}
-              <span className="font-semibold tabular-nums text-foreground">{outfitLen}</span>
-              <span className="text-muted-foreground"> · {t('store')} </span>
-              <span className="font-semibold tabular-nums text-blue-900/90 dark:text-blue-300/90">
-                {storeOutfitLen}
-              </span>
+              <span>{t('outfitLine')}</span>{' '}
+              <span className="tabular-nums">{outfitLen}</span>
+              <span> · {t('store')} </span>
+              <span className="tabular-nums">{storeOutfitLen}</span>
             </p>
             <p>
-              <span className="text-muted-foreground">{t('mountLine')}</span>{' '}
-              <span className="font-semibold tabular-nums text-foreground">{mountLen}</span>
-              <span className="text-muted-foreground"> · {t('store')} </span>
-              <span className="font-semibold tabular-nums text-blue-900/90 dark:text-blue-300/90">
-                {storeMountLen}
-              </span>
+              <span>{t('mountLine')}</span>{' '}
+              <span className="tabular-nums">{mountLen}</span>
+              <span> · {t('store')} </span>
+              <span className="tabular-nums">{storeMountLen}</span>
             </p>
             <p>
-              <span className="text-muted-foreground">{t('storeLines')}</span>{' '}
-              <span className="font-semibold tabular-nums text-blue-900 dark:text-blue-300">
-                {storeLineLen}
-              </span>
+              <span>{t('storeLines')}</span>{' '}
+              <span className="tabular-nums">{storeLineLen}</span>
             </p>
           </div>
         </InsightBlock>

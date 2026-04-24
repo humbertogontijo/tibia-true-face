@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useDomainRarityMetricMap } from '@/components/domain-rarity-population-provider'
@@ -117,27 +118,29 @@ export function BazaarCatalogMultiSelect(props: {
             ) : (
               filtered.map((row) => {
                 const checked = selectedSet.has(row.slug)
+                const rowId = `${id}-${row.slug}`
                 return (
-                  <label
+                  <div
                     key={row.slug}
                     className="flex cursor-pointer items-start gap-2 rounded-sm px-1 py-0.5 hover:bg-muted/60"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
+                      id={rowId}
                       className="mt-1 shrink-0"
                       checked={checked}
-                      onChange={() => toggle(row.slug)}
+                      onCheckedChange={() => toggle(row.slug)}
                     />
-                    <span
+                    <Label
+                      htmlFor={rowId}
                       className={cn(
-                        'min-w-0 leading-snug font-medium text-foreground',
+                        'min-w-0 cursor-pointer leading-snug font-medium text-foreground',
                         rarityMap != null &&
                           bazaarRarityTextClass(rarityMap[row.slug] ?? 0),
                       )}
                     >
                       {row.name}
-                    </span>
-                  </label>
+                    </Label>
+                  </div>
                 )
               })
             )}

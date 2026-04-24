@@ -12,8 +12,7 @@ import {
 import { CharacterCardAccountMenu } from '@/components/character-card-menus'
 import { AccountDialog } from '@/components/account-dialog'
 import { PageHeader } from '@/components/page-header'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -99,15 +98,12 @@ export default function AccountPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            <Link href="/login" className={cn(buttonVariants())}>
-              {tc('signIn')}
-            </Link>
-            <Link
-              href="/register"
-              className={cn(buttonVariants({ variant: 'secondary' }))}
-            >
-              {tc('register')}
-            </Link>
+            <Button asChild>
+              <Link href="/login">{tc('signIn')}</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href="/register">{tc('register')}</Link>
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -189,7 +185,7 @@ export default function AccountPage() {
         ) : null}
 
         {characters.length === 0 && !loadError ? (
-          <Card className="border-dashed">
+          <Card>
             <CardContent className="flex flex-col items-center gap-3 py-8 text-center sm:py-12">
               <p className="text-muted-foreground">{t('noCharacters')}</p>
               <Button

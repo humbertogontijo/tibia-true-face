@@ -17,6 +17,7 @@ import {
   BazaarBidSortFilters,
 } from '@/components/bazaar-advanced-filters'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { api } from '@/lib/api'
 import { getPublicApiUrl } from '@/lib/public-api-url'
@@ -410,7 +411,7 @@ export function BazaarView(props: {
           />
 
           <details
-            className="group overflow-hidden rounded-sm border-2 border-border/70 bg-muted/10"
+            className="group overflow-hidden  border-2 border-border/70 bg-muted/10"
             open={advancedFiltersOpen ? true : undefined}
             onToggle={(e) => setAdvancedFiltersOpen(e.currentTarget.open)}
           >
@@ -421,27 +422,29 @@ export function BazaarView(props: {
                 aria-hidden
               />
             </summary>
-            <div className="space-y-2 border-t border-border/60 px-2 pb-2.5 pt-2.5 sm:space-y-3 sm:px-3 sm:pb-3 sm:pt-3 md:space-y-4 md:px-4 md:pb-4 md:pt-4">
-              <BazaarAdvancedFilters
-                compact={!isMdUp}
-                filters={filters}
-                setFilters={setFilters}
-                worldOptions={worldOptions}
-                worldNameSet={worldNameSet}
-                wikiCatalog={wikiCatalog}
-                achievementPickItems={achievementPickItems}
-                bestiaryPickItems={bestiaryPickItems}
-                bosstiaryPickItems={bosstiaryPickItems}
-                outfitPickItems={outfitPickItems}
-                storeOutfitPickItems={storeOutfitPickItems}
-                outfitTradeRarityPopulationPct={outfitTradeRarityPopulationPct}
-                mountPickItems={mountPickItems}
-                storeMountPickItems={storeMountPickItems}
-                questPickItems={questPickItems}
-                featuredItemPickItems={featuredItemPickItems}
-                itemTradeRarityPopulationPct={itemTradeRarityPopulationPct}
-              />
-            </div>
+            <Card className="w-full max-w-full gap-0 py-0 sm:gap-0 sm:py-0">
+              <CardContent className="space-y-2 px-2 pb-2.5 pt-2.5 sm:space-y-3 sm:px-3 sm:pb-3 sm:pt-3 md:space-y-4 md:px-4 md:pb-4 md:pt-4">
+                <BazaarAdvancedFilters
+                  compact={!isMdUp}
+                  filters={filters}
+                  setFilters={setFilters}
+                  worldOptions={worldOptions}
+                  worldNameSet={worldNameSet}
+                  wikiCatalog={wikiCatalog}
+                  achievementPickItems={achievementPickItems}
+                  bestiaryPickItems={bestiaryPickItems}
+                  bosstiaryPickItems={bosstiaryPickItems}
+                  outfitPickItems={outfitPickItems}
+                  storeOutfitPickItems={storeOutfitPickItems}
+                  outfitTradeRarityPopulationPct={outfitTradeRarityPopulationPct}
+                  mountPickItems={mountPickItems}
+                  storeMountPickItems={storeMountPickItems}
+                  questPickItems={questPickItems}
+                  featuredItemPickItems={featuredItemPickItems}
+                  itemTradeRarityPopulationPct={itemTradeRarityPopulationPct}
+                />
+              </CardContent>
+            </Card>
           </details>
         </div>
       </div>

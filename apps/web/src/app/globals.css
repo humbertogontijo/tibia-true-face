@@ -1,142 +1,196 @@
-@import "../../node_modules/tw-animate-css/dist/tw-animate.css";
-@import "../../node_modules/shadcn/dist/tailwind.css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@custom-variant dark (&:is(.dark *));
+:root {
+  --background: oklch(1.0000 0 0);
+  --foreground: oklch(0.3211 0 0);
+  --card: oklch(1.0000 0 0);
+  --card-foreground: oklch(0.3211 0 0);
+  --popover: oklch(1.0000 0 0);
+  --popover-foreground: oklch(0.3211 0 0);
+  --primary: oklch(0.6231 0.1880 259.8145);
+  --primary-foreground: oklch(1.0000 0 0);
+  --secondary: oklch(0.9670 0.0029 264.5419);
+  --secondary-foreground: oklch(0.4461 0.0263 256.8018);
+  --muted: oklch(0.9846 0.0017 247.8389);
+  --muted-foreground: oklch(0.5510 0.0234 264.3637);
+  --accent: oklch(0.9514 0.0250 236.8242);
+  --accent-foreground: oklch(0.3791 0.1378 265.5222);
+  --destructive: oklch(0.6368 0.2078 25.3313);
+  --destructive-foreground: oklch(1.0000 0 0);
+  --border: oklch(0.9276 0.0058 264.5313);
+  --input: oklch(0.9276 0.0058 264.5313);
+  --ring: oklch(0.6231 0.1880 259.8145);
+  --chart-1: oklch(0.6231 0.1880 259.8145);
+  --chart-2: oklch(0.5461 0.2152 262.8809);
+  --chart-3: oklch(0.4882 0.2172 264.3763);
+  --chart-4: oklch(0.4244 0.1809 265.6377);
+  --chart-5: oklch(0.3791 0.1378 265.5222);
+  --sidebar: oklch(0.9846 0.0017 247.8389);
+  --sidebar-foreground: oklch(0.3211 0 0);
+  --sidebar-primary: oklch(0.6231 0.1880 259.8145);
+  --sidebar-primary-foreground: oklch(1.0000 0 0);
+  --sidebar-accent: oklch(0.9514 0.0250 236.8242);
+  --sidebar-accent-foreground: oklch(0.3791 0.1378 265.5222);
+  --sidebar-border: oklch(0.9276 0.0058 264.5313);
+  --sidebar-ring: oklch(0.6231 0.1880 259.8145);
+  --radius: 0.375rem;
+  --shadow-x: 0;
+  --shadow-y: 1px;
+  --shadow-blur: 3px;
+  --shadow-spread: 0px;
+  --shadow-opacity: 0.1;
+  --shadow-color: oklch(0 0 0);
+  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+}
+
+.dark {
+  --background: oklch(0.2046 0 0);
+  --foreground: oklch(0.9219 0 0);
+  --card: oklch(0.2686 0 0);
+  --card-foreground: oklch(0.9219 0 0);
+  --popover: oklch(0.2686 0 0);
+  --popover-foreground: oklch(0.9219 0 0);
+  --primary: oklch(0.6231 0.1880 259.8145);
+  --primary-foreground: oklch(1.0000 0 0);
+  --secondary: oklch(0.2686 0 0);
+  --secondary-foreground: oklch(0.9219 0 0);
+  --muted: oklch(0.2393 0 0);
+  --muted-foreground: oklch(0.7155 0 0);
+  --accent: oklch(0.3791 0.1378 265.5222);
+  --accent-foreground: oklch(0.8823 0.0571 254.1284);
+  --destructive: oklch(0.6368 0.2078 25.3313);
+  --destructive-foreground: oklch(1.0000 0 0);
+  --border: oklch(0.3715 0 0);
+  --input: oklch(0.3715 0 0);
+  --ring: oklch(0.6231 0.1880 259.8145);
+  --chart-1: oklch(0.7137 0.1434 254.6240);
+  --chart-2: oklch(0.6231 0.1880 259.8145);
+  --chart-3: oklch(0.5461 0.2152 262.8809);
+  --chart-4: oklch(0.4882 0.2172 264.3763);
+  --chart-5: oklch(0.4244 0.1809 265.6377);
+  --sidebar: oklch(0.2046 0 0);
+  --sidebar-foreground: oklch(0.9219 0 0);
+  --sidebar-primary: oklch(0.6231 0.1880 259.8145);
+  --sidebar-primary-foreground: oklch(1.0000 0 0);
+  --sidebar-accent: oklch(0.3791 0.1378 265.5222);
+  --sidebar-accent-foreground: oklch(0.8823 0.0571 254.1284);
+  --sidebar-border: oklch(0.3715 0 0);
+  --sidebar-ring: oklch(0.6231 0.1880 259.8145);
+  --radius: 0.375rem;
+  --shadow-x: 0;
+  --shadow-y: 1px;
+  --shadow-blur: 3px;
+  --shadow-spread: 0px;
+  --shadow-opacity: 0.1;
+  --shadow-color: oklch(0 0 0);
+  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 1px 2px -1px hsl(0 0% 0% / 0.10);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 2px 4px -1px hsl(0 0% 0% / 0.10);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 4px 6px -1px hsl(0 0% 0% / 0.10);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.10), 0 8px 10px -1px hsl(0 0% 0% / 0.10);
+  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-serif: var(--font-serif);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-2xs: var(--shadow-2xs);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow: var(--shadow);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+  --shadow-2xl: var(--shadow-2xl);
+}
 
 @layer base {
-  .theme {
-    --font-heading: var(--font-sans);
-    --font-sans: var(--font-sans);
-  }
-
-  /**
-   * Light: zinc-gray surfaces + slate secondary; indigo primary + amber accent
-   * Dark: charcoal gray chrome + soft indigo primary + warm amber accent
-   */
-  :root {
-    /** Bitmap “filled” face; defaults to Tibia client font until a dedicated filled asset is wired */
-    --font-filled: var(--font-sans);
-
-    --background: #eceef2;
-    --foreground: #18181b;
-
-    --card: #f7f8fa;
-    --card-foreground: #18181b;
-
-    --popover: #fcfcfd;
-    --popover-foreground: #18181b;
-
-    --primary: #4d5fc4;
-    --primary-foreground: #fafafa;
-
-    --secondary: #5b6472;
-    --secondary-foreground: #f4f4f5;
-
-    --muted: #dfe3e9;
-    --muted-foreground: #525866;
-
-    --accent: #b45309;
-    --accent-foreground: #fffbeb;
-
-    --destructive: #c43232;
-    --destructive-foreground: #fff8f8;
-
-    --border: #b8bec9;
-    --input: #d1d6df;
-    --ring: #4d5fc4;
-
-    --chart-1: #4d5fc4;
-    --chart-2: #b45309;
-    --chart-3: #5b6472;
-    --chart-4: #0d9488;
-    --chart-5: #7c6f9e;
-
-    --radius: 0.125rem;
-
-    --pixel-shadow: 4px 4px 0 0 rgb(24 24 27 / 0.16);
-    --pixel-shadow-sm: 3px 3px 0 0 rgb(24 24 27 / 0.12);
-    --pixel-inset: inset 2px 2px 0 rgb(255 255 255 / 0.5);
-  }
-
-  .dark {
-    --background: #0f1114;
-    --foreground: #eceef2;
-
-    --card: #181b20;
-    --card-foreground: #eceef2;
-
-    --popover: #1e2229;
-    --popover-foreground: #eceef2;
-
-    --primary: #9cb0ff;
-    --primary-foreground: #0c0e12;
-
-    --secondary: #3a404c;
-    --secondary-foreground: #eceef2;
-
-    --muted: #252a32;
-    --muted-foreground: #a1a8b5;
-
-    --accent: #fbbf24;
-    --accent-foreground: #1a1408;
-
-    --destructive: #f87171;
-    --destructive-foreground: #1a0505;
-
-    --border: #3e4552;
-    --input: #252b34;
-    --ring: #9cb0ff;
-
-    --chart-1: #9cb0ff;
-    --chart-2: #fbbf24;
-    --chart-3: #a1a8b5;
-    --chart-4: #34d399;
-    --chart-5: #c4b5fd;
-
-    --pixel-shadow: 4px 4px 0 0 rgb(0 0 0 / 0.48);
-    --pixel-shadow-sm: 3px 3px 0 0 rgb(0 0 0 / 0.4);
-    --pixel-inset: inset 2px 2px 0 rgb(255 255 255 / 0.05);
-  }
-
   * {
-    border-color: var(--border);
+    @apply border-border outline-ring/50;
   }
-
-  /**
-   * Slightly larger root (125% ≈ 20px) so Tailwind rem-based text-* utilities read bigger everywhere.
-   */
-  html {
-    @apply scroll-smooth;
-    font-size: 125%;
-  }
-
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: var(--font-sans), ui-monospace, monospace;
-    font-size: 1rem;
-    line-height: 1.62;
+    @apply bg-background text-foreground;
   }
 }
 
-@layer utilities {
-  /**
-   * Single horizontal rhythm for main + nav (avoid stacking px-4 + lg:px-12 with page-level padding).
-   * Mobile stays tight; desktop scales without “double gutter” feeling.
-   */
-  .app-page-inner {
-    @apply px-3 pb-5 pt-5 sm:px-5 sm:pb-8 sm:pt-8 md:pb-10 md:pt-10 lg:px-8 xl:px-10;
-  }
 
+@layer utilities {
   /* Same idea as light: soft grid + warm wash (dark uses low-contrast lines like light) */
   .app-page-bg {
     background-color: var(--background);
     background-image:
-      linear-gradient(rgb(24 24 27 / 0.05) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(24 24 27 / 0.05) 1px, transparent 1px),
-      radial-gradient(ellipse 120% 75% at 50% -25%, rgb(77 95 196 / 0.09), transparent 58%),
-      radial-gradient(ellipse 55% 45% at 100% 0%, rgb(180 83 9 / 0.06), transparent 52%);
+      linear-gradient(
+        color-mix(in oklch, var(--foreground) 5%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        90deg,
+        color-mix(in oklch, var(--foreground) 5%, transparent) 1px,
+        transparent 1px
+      ),
+      radial-gradient(
+        ellipse 120% 75% at 50% -25%,
+        color-mix(in oklch, var(--primary) 10%, transparent),
+        transparent 58%
+      ),
+      radial-gradient(
+        ellipse 55% 45% at 100% 0%,
+        color-mix(in oklch, var(--accent) 6%, transparent),
+        transparent 52%
+      );
     background-size:
       8px 8px,
       8px 8px,
@@ -146,10 +200,25 @@
 
   .dark .app-page-bg {
     background-image:
-      linear-gradient(rgb(255 255 255 / 0.032) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(255 255 255 / 0.032) 1px, transparent 1px),
-      radial-gradient(ellipse 110% 70% at 50% -20%, rgb(156 176 255 / 0.08), transparent 58%),
-      radial-gradient(ellipse 50% 40% at 0% 15%, rgb(251 191 36 / 0.05), transparent 48%);
+      linear-gradient(
+        color-mix(in oklch, white 3.2%, transparent) 1px,
+        transparent 1px
+      ),
+      linear-gradient(
+        90deg,
+        color-mix(in oklch, white 3.2%, transparent) 1px,
+        transparent 1px
+      ),
+      radial-gradient(
+        ellipse 110% 70% at 50% -20%,
+        color-mix(in oklch, var(--primary) 8%, transparent),
+        transparent 58%
+      ),
+      radial-gradient(
+        ellipse 50% 40% at 0% 15%,
+        color-mix(in oklch, var(--accent) 5%, transparent),
+        transparent 48%
+      );
     background-size:
       8px 8px,
       8px 8px,
@@ -175,43 +244,5 @@
 
   .dark .app-vignette::after {
     opacity: 0.035;
-  }
-
-  .fan-surface {
-    border-radius: var(--radius);
-    border-width: 3px;
-    border-style: solid;
-    border-color: var(--border);
-    background: var(--card);
-    box-shadow: var(--pixel-shadow), var(--pixel-inset);
-  }
-
-  .fan-hero-glow {
-    background-image:
-      radial-gradient(ellipse 95% 75% at 50% 0%, rgb(77 95 196 / 0.1), transparent 62%),
-      radial-gradient(ellipse 50% 40% at 90% 10%, rgb(91 100 114 / 0.08), transparent 55%);
-  }
-
-  .dark .fan-hero-glow {
-    background-image:
-      radial-gradient(ellipse 100% 80% at 50% -5%, rgb(156 176 255 / 0.1), transparent 60%),
-      radial-gradient(ellipse 45% 35% at 10% 20%, rgb(251 191 36 / 0.07), transparent 50%);
-  }
-
-  .pixel-hud {
-    @apply border-2 border-dashed px-2 py-1 text-xs font-bold uppercase tracking-[0.2em] text-primary;
-    border-color: color-mix(in oklch, var(--primary) 45%, var(--border));
-    background-color: color-mix(in oklch, var(--card) 88%, transparent);
-    box-shadow: 2px 2px 0 rgb(0 0 0 / 0.2);
-  }
-
-  .dark .pixel-hud {
-    box-shadow: 2px 2px 0 rgb(0 0 0 / 0.4);
-  }
-
-  /** Tiny arcade labels only — body text uses Tibia font */
-  .font-display {
-    font-family: var(--font-display), var(--font-sans), monospace;
-    -webkit-font-smoothing: antialiased;
   }
 }

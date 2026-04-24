@@ -5,8 +5,6 @@ import { useTranslations } from 'next-intl'
 import { Link, useRouter } from '@/i18n/navigation'
 import { authClient } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Card,
   CardContent,
@@ -14,6 +12,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 export default function RegisterPage() {
   const t = useTranslations('auth')
@@ -45,9 +45,9 @@ export default function RegisterPage() {
 
   return (
     <div className="mx-auto flex min-h-[50vh] max-w-lg flex-col justify-center px-0 sm:px-4">
-      <Card className="shadow-pixel-lg">
+      <Card>
         <CardHeader className="space-y-1 text-center sm:text-left">
-          <CardTitle className="text-2xl font-bold">{t('registerTitle')}</CardTitle>
+          <CardTitle>{t('registerTitle')}</CardTitle>
           <CardDescription>{t('registerDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -85,15 +85,13 @@ export default function RegisterPage() {
                 minLength={8}
               />
             </div>
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+            {error ? <p className="text-sm">{error}</p> : null}
             <Button type="submit" className="w-full" size="lg" disabled={loading}>
               {loading ? t('creating') : tc('register')}
             </Button>
-            <p className="text-center text-sm text-muted-foreground">
+            <p className="text-center text-sm">
               {t('hasAccount')}{' '}
-              <Link href="/login" className="font-medium text-primary underline-offset-4 hover:underline">
-                {tc('signIn')}
-              </Link>
+              <Link href="/login">{tc('signIn')}</Link>
             </p>
           </form>
         </CardContent>

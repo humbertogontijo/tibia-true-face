@@ -50,7 +50,7 @@ export function LazyMountWhenVisible({
         ? children
         : (fallback ?? (
             <div
-              className="min-h-[9rem] w-full animate-pulse rounded-md bg-muted/50 sm:min-h-[12rem]"
+              className="min-h-[9rem] w-full animate-pulse  bg-muted/50 sm:min-h-[12rem]"
               aria-hidden
             />
           ))}

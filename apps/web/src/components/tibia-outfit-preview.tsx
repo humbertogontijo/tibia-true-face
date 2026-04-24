@@ -144,7 +144,7 @@ export function TibiaOutfitPreview({
           />
         ))}
       {showSkeleton ? (
-        <Skeleton className="pointer-events-none col-start-1 row-start-1 z-[1] h-full w-full min-h-0 rounded-md" />
+        <Skeleton className="pointer-events-none col-start-1 row-start-1 z-[1] h-full w-full min-h-0 " />
       ) : null}
     </div>
   )

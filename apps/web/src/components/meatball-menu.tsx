@@ -26,8 +26,8 @@ export function MeatballMenu({
         <Menu.Trigger
           type="button"
           className={cn(
-            buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
-            'cursor-pointer text-muted-foreground hover:text-foreground',
+            buttonVariants({ variant: 'ghost', size: 'icon' }),
+            'h-8 w-8 min-h-0 min-w-0 cursor-pointer text-muted-foreground hover:text-foreground',
           )}
           aria-label={ariaLabel}
         >
@@ -43,7 +43,7 @@ export function MeatballMenu({
           >
             <Menu.Popup
               className={cn(
-                'z-[1100] min-w-[12rem] overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg',
+                'z-[1100] min-w-[12rem] overflow-hidden  border border-border bg-popover p-1 text-popover-foreground shadow-lg',
                 'origin-[var(--transform-origin)] outline-none',
               )}
             >
@@ -57,4 +57,4 @@ export function MeatballMenu({
 }
 
 export const menuItemClass =
-  'flex cursor-pointer select-none rounded-md px-2 py-1.5 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground'
+  'flex cursor-pointer select-none  px-2 py-1.5 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground'

@@ -2,23 +2,13 @@
 
 import type { ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  CHARACTER_CARD_STAT_SHELL,
+  type AuctionStatTone,
+} from '@/lib/auctionStatTone'
 import { cn } from '@/lib/utils'
-import type { AuctionStatTone } from '@/lib/auctionStatTone'
 import { CHARACTER_CARD_STAT_GIFS } from '@/lib/characterCardStatGifs'
-
-/**
- * Readable shells on top of `bg-card` / `.fan-surface` — matches character card point tiles.
- */
-export const CHARACTER_CARD_STAT_SHELL: Record<AuctionStatTone, string> = {
-  neutral: 'border border-border bg-muted/40 dark:bg-muted/30',
-  green:
-    'border border-emerald-600/35 bg-emerald-500/[0.1] dark:border-emerald-500/40 dark:bg-emerald-950/35',
-  blue: 'border border-blue-600/35 bg-blue-500/[0.1] dark:border-blue-500/40 dark:bg-blue-950/35',
-  amber:
-    'border border-amber-600/35 bg-amber-500/[0.1] dark:border-amber-500/40 dark:bg-amber-950/35',
-  red: 'border border-red-600/35 bg-red-500/[0.1] dark:border-red-500/40 dark:bg-red-950/35',
-  muted: 'border border-border bg-muted/40 dark:bg-muted/30',
-}
 
 export function formatCharacterStatNum(n: number | null | undefined) {
   if (n == null) return '—'
@@ -81,7 +71,8 @@ export type CharacterCompactStatTileProps = {
   /** Value only — no icon or leading label (e.g. name, vocation). */
   omitLeading?: boolean
   tooltipLabel: string
-  tone: AuctionStatTone
+  /** Tile border / wash (point stats set automatically via {@link CharacterPointStatDisplay}). */
+  tone?: AuctionStatTone
   /** Plain text / number (tabular when numeric). Ignored if `children` is set. */
   value?: string | number | null
   /** Rich value (e.g. world + transfer). */
@@ -93,6 +84,8 @@ export type CharacterCompactStatTileProps = {
   valueId?: string
   /** Extra classes on the value slot (e.g. `text-left` for long names). */
   valueSlotClassName?: string
+  /** When set, long text wraps instead of truncating (e.g. bazaar grid cards). */
+  valueWrap?: boolean
 }
 
 type LeadingKind = 'image' | 'text' | 'none'
@@ -118,13 +111,14 @@ export function CharacterCompactStatTile({
   leadingText,
   omitLeading,
   tooltipLabel,
-  tone,
+  tone = 'neutral',
   value,
   children,
   className,
   density = 'default',
   valueId,
   valueSlotClassName,
+  valueWrap = false,
 }: CharacterCompactStatTileProps) {
   const leading = resolveLeading({ iconSrc, leadingText, omitLeading })
 
@@ -141,7 +135,11 @@ export function CharacterCompactStatTile({
     children != null ? (
       <span
         id={valueId}
-        className={cn('min-w-0 flex-1', density === 'tight' && 'min-h-0', valueSlotClassName)}
+        className={cn(
+          'min-w-0 flex-1',
+          density === 'tight' && 'min-h-0',
+          valueSlotClassName,
+        )}
       >
         {children}
       </span>
@@ -149,10 +147,20 @@ export function CharacterCompactStatTile({
       <span
         id={valueId}
         className={cn(
-          'min-w-0 flex-1 self-center truncate font-bold tabular-nums leading-none text-foreground',
-          density === 'tight'
-            ? 'text-center text-[0.65rem] @min-[18rem]/point-stats:text-xs'
-            : 'text-center text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base',
+          'min-w-0 flex-1 font-bold text-foreground',
+          valueWrap
+            ? cn(
+                'wrap-anywhere text-left leading-snug',
+                density === 'tight'
+                  ? 'self-start text-[0.65rem] @min-[18rem]/point-stats:text-xs'
+                  : 'self-start text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base',
+              )
+            : cn(
+                'self-center truncate tabular-nums leading-none',
+                density === 'tight'
+                  ? 'text-center text-[0.65rem] @min-[18rem]/point-stats:text-xs'
+                  : 'text-center text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base',
+              ),
           valueSlotClassName,
         )}
       >
@@ -176,34 +184,41 @@ export function CharacterCompactStatTile({
     ) : null
 
   return (
-    <div
+    <Card
+      title={tooltipLabel}
+      aria-label={ariaLabel}
       className={cn(
-        'flex h-full min-h-0 min-w-0 w-full items-center justify-center gap-1 rounded-md py-0.5 shadow-sm @min-[18rem]/point-stats:gap-1.5 @min-[24rem]/point-stats:gap-2 @min-[24rem]/point-stats:py-1',
-        leading === 'none' ? 'px-1.5 @min-[18rem]/point-stats:px-2' : 'px-1 @min-[18rem]/point-stats:px-1.5 @min-[24rem]/point-stats:px-2',
-        density === 'tight' && '@min-[24rem]/point-stats:gap-1.5',
+        'h-full min-h-0 min-w-0 gap-0 py-0 shadow-none',
         CHARACTER_CARD_STAT_SHELL[tone],
         className,
       )}
-      title={tooltipLabel}
-      aria-label={ariaLabel}
     >
-      {leading === 'image' && iconSrc ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={iconSrc}
-          alt=""
-          className={cn(
-            'max-h-[min(100%,2.75rem)] w-auto shrink-0 object-contain [image-rendering:pixelated]',
-            density === 'tight'
-              ? 'size-4 @min-[18rem]/point-stats:size-[1.125rem] @min-[24rem]/point-stats:size-5'
-              : 'size-5 @min-[18rem]/point-stats:size-6 @min-[24rem]/point-stats:size-7 @min-[32rem]/point-stats:size-8',
-          )}
-          draggable={false}
-        />
-      ) : null}
-      {leadingTextEl}
-      {valueEl}
-    </div>
+      <CardContent
+        className={cn(
+          'flex min-h-0 min-w-0 flex-1 flex-row justify-center gap-1 py-0.5 font-sans @min-[18rem]/point-stats:gap-1.5 @min-[24rem]/point-stats:gap-2 @min-[24rem]/point-stats:py-1',
+          valueWrap ? 'items-start' : 'items-center',
+          leading === 'none' ? 'px-1.5 @min-[18rem]/point-stats:px-2' : 'px-1 @min-[18rem]/point-stats:px-1.5 @min-[24rem]/point-stats:px-2',
+          density === 'tight' && '@min-[24rem]/point-stats:gap-1.5',
+        )}
+      >
+        {leading === 'image' && iconSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={iconSrc}
+            alt=""
+            className={cn(
+              'max-h-[min(100%,2.75rem)] w-auto shrink-0 object-contain [image-rendering:pixelated]',
+              density === 'tight'
+                ? 'size-4 @min-[18rem]/point-stats:size-[1.125rem] @min-[24rem]/point-stats:size-5'
+                : 'size-5 @min-[18rem]/point-stats:size-6 @min-[24rem]/point-stats:size-7 @min-[32rem]/point-stats:size-8',
+            )}
+            draggable={false}
+          />
+        ) : null}
+        {leadingTextEl}
+        {valueEl}
+      </CardContent>
+    </Card>
   )
 }
 
@@ -211,12 +226,14 @@ type PointStatDisplayProps = {
   kind: CharacterPointStatKind
   value: string | number | null | undefined
   className?: string
+  valueWrap?: boolean
 }
 
 function CharacterPointStatDisplay({
   kind,
   value,
   className,
+  valueWrap,
 }: PointStatDisplayProps) {
   const t = useTranslations('profile')
   const meta = POINT_META[kind]
@@ -234,6 +251,7 @@ function CharacterPointStatDisplay({
       tone={meta.tone}
       value={v}
       className={className}
+      valueWrap={valueWrap}
     />
   )
 }
@@ -290,11 +308,13 @@ export function CharacterWorldCompactTile({
   world,
   transfer,
   showTransferIndicator = true,
+  valueWrap = false,
   className,
 }: {
   world: string | null
   transfer: boolean | null | undefined
   showTransferIndicator?: boolean
+  valueWrap?: boolean
   className?: string
 }) {
   const t = useTranslations('profile')
@@ -314,11 +334,13 @@ export function CharacterWorldCompactTile({
       tone="neutral"
       density="tight"
       valueSlotClassName="text-left"
+      valueWrap={valueWrap}
       className={className}
     >
       <span
         className={cn(
-          'block min-w-0 truncate font-semibold leading-none text-[0.65rem] @min-[18rem]/point-stats:text-xs',
+          'block min-w-0 font-semibold text-[0.65rem] @min-[18rem]/point-stats:text-xs',
+          valueWrap ? 'wrap-anywhere leading-snug' : 'truncate leading-none',
           tr && 'text-emerald-900 dark:text-emerald-100',
         )}
         title={

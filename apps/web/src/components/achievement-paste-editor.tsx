@@ -75,7 +75,7 @@ export function AchievementPasteEditor({
         data-slot="achievement-paste-editor"
         onInput={handleInput}
         className={cn(
-          'w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm',
+          'w-full  border border-input bg-background px-3 py-2 text-sm shadow-sm',
           'ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           'overflow-auto',
           '[&_img]:max-h-4 [&_img]:inline [&_img]:align-text-bottom',

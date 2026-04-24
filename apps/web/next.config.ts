@@ -53,11 +53,6 @@ const nextConfig: NextConfig = {
         hostname: "static.tibia.com",
         pathname: "/images/**",
       },
-      {
-        protocol: "https",
-        hostname: "assets.service-exevopan.com",
-        pathname: "/public/**",
-      },
     ],
   },
 };

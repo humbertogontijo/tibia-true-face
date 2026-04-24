@@ -3,8 +3,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Card,
   CardContent,
@@ -12,6 +11,15 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { TibiaOutfitPreview } from '@/components/tibia-outfit-preview'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
 import { cn } from '@/lib/utils'
@@ -31,9 +39,6 @@ import {
   type OutfitGender,
   type TibiaOutfitColors,
 } from '@/lib/outfitLookTypes'
-
-const selectClassName =
-  'flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 const SLOT_TABS: {
   key: keyof TibiaOutfitColors
@@ -159,7 +164,7 @@ export function OutfitEditor({
   }
 
   return (
-    <Card className="border-border/80 shadow-md">
+    <Card>
       <CardHeader>
         <CardTitle>Outfit</CardTitle>
         <CardDescription>
@@ -173,7 +178,7 @@ export function OutfitEditor({
           <div className="flex flex-col items-center gap-3 lg:w-[200px] shrink-0">
             <div className="flex w-full flex-col items-center gap-2">
               <div
-                className="relative flex h-48 w-48 items-end justify-center overflow-hidden rounded-lg border-2 border-border shadow-inner"
+                className="relative flex h-48 w-48 items-end justify-center overflow-hidden  border-2 border-border shadow-inner"
                 style={{
                   backgroundColor: '#18181b',
                   backgroundImage:
@@ -212,19 +217,16 @@ export function OutfitEditor({
                   { x: 3, label: 'S' },
                   { x: 4, label: 'W' },
                 ].map(({ x, label }) => (
-                  <button
+                  <Button
                     key={x}
                     type="button"
-                    className={cn(
-                      'h-7 min-w-[2rem] rounded border px-2 text-xs font-medium transition-colors',
-                      previewDirectionX === x
-                        ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                        : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                    )}
+                    size="sm"
+                    variant={previewDirectionX === x ? 'default' : 'outline'}
+                    className="h-7 min-w-[2rem] px-2 text-xs"
                     onClick={() => setPreviewDirectionX(x)}
                   >
                     {label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -242,74 +244,90 @@ export function OutfitEditor({
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="oe-outfit">Outfit</Label>
-                <select
-                  id="oe-outfit"
-                  className={selectClassName}
-                  value={outfitIndex}
-                  onChange={(e) => setOutfitIndex(+e.target.value)}
+                <Select
+                  value={String(outfitIndex)}
+                  onValueChange={(v) => setOutfitIndex(+(v ?? '0'))}
                 >
-                  {OUTFIT_ROWS.map((row, i) => (
-                    <option key={row.name} value={i}>
-                      {row.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="oe-outfit" font="normal">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent font="normal">
+                    {OUTFIT_ROWS.map((row, i) => (
+                      <SelectItem key={row.name} value={String(i)}>
+                        {row.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="oe-gender">Sex</Label>
-                <select
-                  id="oe-gender"
-                  className={selectClassName}
+                <Select
                   value={gender}
-                  onChange={(e) => setGender(e.target.value as OutfitGender)}
+                  onValueChange={(v) =>
+                    setGender((v ?? 'male') as OutfitGender)
+                  }
                 >
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                </select>
+                  <SelectTrigger id="oe-gender" font="normal">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent font="normal">
+                    <SelectItem value="male">Male</SelectItem>
+                    <SelectItem value="female">Female</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
             <div className="space-y-2">
               <span className="text-sm font-medium">Configure</span>
-              <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3">
-                <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 shrink-0 rounded border-input accent-primary"
-                    checked={addonFirst}
-                    onChange={(e) => setAddonFirst(e.target.checked)}
-                  />
-                  <span>Addon 1</span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 shrink-0 rounded border-input accent-primary"
-                    checked={addonSecond}
-                    onChange={(e) => setAddonSecond(e.target.checked)}
-                  />
-                  <span>Addon 2</span>
-                </label>
-              </div>
+              <Card className="p-0">
+                <CardContent className="flex flex-col gap-3 px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <Checkbox
+                      id="oe-addon-1"
+                      checked={addonFirst}
+                      onCheckedChange={(c) => setAddonFirst(c === true)}
+                    />
+                    <Label htmlFor="oe-addon-1" className="cursor-pointer text-sm font-normal">
+                      Addon 1
+                    </Label>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <Checkbox
+                      id="oe-addon-2"
+                      checked={addonSecond}
+                      onCheckedChange={(c) => setAddonSecond(c === true)}
+                    />
+                    <Label htmlFor="oe-addon-2" className="cursor-pointer text-sm font-normal">
+                      Addon 2
+                    </Label>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="oe-mount">Mount</Label>
-              <select
-                id="oe-mount"
-                className={selectClassName}
+              <Select
                 value={mountId ?? ''}
-                onChange={(e) =>
-                  setMountId(e.target.value === '' ? null : e.target.value)
-                }
+                onValueChange={(v) => {
+                  const s = v ?? ''
+                  setMountId(s === '' ? null : s)
+                }}
               >
-                <option value="">None</option>
-                {mountChoices.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="oe-mount" font="normal">
+                  <SelectValue placeholder="None" />
+                </SelectTrigger>
+                <SelectContent font="normal">
+                  <SelectItem value="">None</SelectItem>
+                  {mountChoices.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <p className="text-xs text-muted-foreground">
                 Optional; shown on your profile next to the outfit.
               </p>
@@ -317,53 +335,43 @@ export function OutfitEditor({
           </div>
         </div>
 
-        <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
+        <Card className="p-0">
+          <CardContent className="space-y-3 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-medium text-foreground">Colour palette</span>
             <div className="flex flex-wrap gap-1">
               {SLOT_TABS.map(({ key, label, short }) => (
-                <button
+                <Button
                   key={key}
                   type="button"
+                  size="sm"
+                  variant={paintSlot === key ? 'default' : 'outline'}
+                  className="px-2.5 py-1 text-xs"
                   onClick={() => setPaintSlot(key)}
-                  className={cn(
-                    'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
-                    paintSlot === key
-                      ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                      : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                  )}
                   title={label}
                 >
                   {label}
-                  <span className="ml-1 text-xs opacity-80">({short})</span>
-                </button>
+                  <span className="ml-1 text-xs">({short})</span>
+                </Button>
               ))}
             </div>
           </div>
           <div
-            className="grid w-fit gap-px rounded-md border border-border bg-border p-px"
+            className="grid w-fit gap-px p-px"
             style={{
               gridTemplateColumns: `repeat(${TIBIA_HSI_H_STEPS}, minmax(0, 1fr))`,
             }}
           >
             {Array.from({ length: TIBIA_OUTFIT_PALETTE_SIZE }, (_, index) => {
               const selected = outfitColors[paintSlot] === index
-              const used =
-                outfitColors.head === index ||
-                outfitColors.primary === index ||
-                outfitColors.secondary === index ||
-                outfitColors.detail === index
               return (
-                <button
+                <Button
                   key={index}
                   type="button"
+                  variant="ghost"
                   title={`#${index}`}
                   className={cn(
-                    'h-5 w-5 sm:h-[22px] sm:w-[22px]',
-                    'border border-black/15 transition-transform hover:z-10 hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    selected &&
-                      'z-10 scale-110 ring-2 ring-primary ring-offset-2 ring-offset-background',
-                    !selected && used && 'ring-1 ring-foreground/25',
+                    'h-5 w-5 min-h-0 min-w-0 shrink-0 rounded-none p-0 sm:h-[22px] sm:w-[22px]',
                   )}
                   style={{ background: tibiaOutfitPaletteCss(index) }}
                   onClick={() => setOutfitColorSlot(paintSlot, index)}
@@ -374,9 +382,11 @@ export function OutfitEditor({
             })}
           </div>
           <p className="font-mono text-xs text-muted-foreground">{colorsLine}</p>
-        </div>
+          </CardContent>
+        </Card>
 
-        <div className="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
+        <Card className="p-0">
+          <CardContent className="space-y-4 p-4">
           <div>
             <p className="text-sm font-medium text-foreground">Copy / paste (Tibia client)</p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -423,7 +433,8 @@ export function OutfitEditor({
               </Button>
             </div>
           </div>
-        </div>
+        </CardContent>
+        </Card>
       </CardContent>
       {footer}
     </Card>

@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl'
 import { Menu, X } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 import { Link, usePathname } from '@/i18n/navigation'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import { AppPreferencesMenu } from '@/components/app-preferences-menu'
 import { cn } from '@/lib/utils'
 
@@ -17,14 +18,6 @@ const navPaths = [
   { href: '/bosses' as const, labelKey: 'bosses' as const },
   { href: '/compare' as const, labelKey: 'compare' as const },
 ]
-
-const navLinkClass = (active: boolean) =>
-  cn(
-    'rounded-sm border-2 px-3 py-2 text-sm font-bold uppercase tracking-wide transition-[transform,box-shadow,background-color,border-color,color] active:translate-y-px',
-    active
-      ? 'border-border bg-primary text-primary-foreground shadow-pixel'
-      : 'border-transparent bg-transparent text-muted-foreground hover:border-border/80 hover:bg-muted/80 hover:text-foreground',
-  )
 
 export function Nav() {
   const t = useTranslations('nav')
@@ -74,47 +67,56 @@ export function Nav() {
               <span className="inline-flex items-center leading-none drop-shadow-[2px_2px_0_rgb(0,0,0,0.12)] transition-transform group-hover:translate-x-px group-hover:translate-y-px dark:drop-shadow-[2px_2px_0_rgb(0,0,0,0.45)]">
                 {tc('brandName')}
               </span>
-              <span className="hidden font-sans text-xs font-bold uppercase tracking-[0.28em] text-muted-foreground sm:block">
-                {tc('brandSubtitle')}
-              </span>
             </span>
           </Link>
 
           <nav
-            className="hidden min-w-0 items-center lg:flex"
+            className="hidden min-w-0 flex-1 items-center lg:flex"
             aria-label={t('mainNav')}
           >
             <div
               className={cn(
-                'flex items-center gap-1 rounded-sm border-2 border-border/80 bg-muted/40 p-1',
-                'shadow-[inset_0_2px_6px_rgb(0,0,0,0.06)]',
-                'dark:border-border/60 dark:bg-muted/25 dark:shadow-[inset_0_2px_10px_rgb(0,0,0,0.35)]',
+                'flex max-w-full min-w-0 flex-1 items-center justify-center overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
               )}
             >
-              {navPaths.map(({ href, labelKey }) => {
-                const active =
-                  pathname === href || pathname.startsWith(`${href}/`)
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    className={navLinkClass(active)}
-                    aria-current={active ? 'page' : undefined}
-                  >
-                    {t(labelKey)}
-                  </Link>
-                )
-              })}
+              <div
+                className={cn(
+                  'inline-flex w-max max-w-full min-w-0 items-center gap-1 rounded-sm border-2 border-border/80 bg-muted/40 p-1',
+                  'shadow-[inset_0_2px_6px_rgb(0,0,0,0.06)]',
+                  'dark:border-border/60 dark:bg-muted/25 dark:shadow-[inset_0_2px_10px_rgb(0,0,0,0.35)]',
+                )}
+              >
+                {navPaths.map(({ href, labelKey }) => {
+                  const active =
+                    pathname === href || pathname.startsWith(`${href}/`)
+                  return (
+                    <Button
+                      key={href}
+                      asChild
+                      variant={active ? 'default' : 'ghost'}
+                      size="sm"
+                      className={cn(
+                        'h-9 min-h-0 shrink-0 rounded-sm px-3 text-sm font-bold uppercase tracking-wide',
+                        !active && 'shadow-none',
+                      )}
+                    >
+                      <Link
+                        href={href}
+                        aria-current={active ? 'page' : undefined}
+                      >
+                        {t(labelKey)}
+                      </Link>
+                    </Button>
+                  )
+                })}
+              </div>
             </div>
           </nav>
         </div>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <AppPreferencesMenu />
-          <span
-            className="hidden h-9 w-px bg-border/70 lg:block"
-            aria-hidden
-          />
+          <span className="hidden h-9 w-px bg-border/70 lg:block" aria-hidden />
           <Button
             type="button"
             variant="outline"
@@ -145,24 +147,17 @@ export function Nav() {
             </>
           ) : (
             <>
-              <Link
-                href="/login"
-                className={cn(
-                  buttonVariants({ variant: 'ghost', size: 'sm' }),
-                  'hidden sm:inline-flex',
-                )}
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="hidden sm:inline-flex"
               >
-                {tc('signIn')}
-              </Link>
-              <Link
-                href="/register"
-                className={cn(
-                  buttonVariants({ size: 'sm' }),
-                  'hidden sm:inline-flex',
-                )}
-              >
-                {tc('register')}
-              </Link>
+                <Link href="/login">{tc('signIn')}</Link>
+              </Button>
+              <Button asChild size="sm" className="hidden sm:inline-flex">
+                <Link href="/register">{tc('register')}</Link>
+              </Button>
             </>
           )}
         </div>
@@ -192,40 +187,41 @@ export function Nav() {
 
           <nav className="relative flex flex-col gap-2" aria-label={t('mobileNav')}>
             {session?.user ? (
-              <p className="mb-1 truncate rounded-sm border-2 border-dashed border-border/70 bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
-                {session.user.email}
-              </p>
+              <div className="mb-1">
+                <Card className="py-0">
+                  <CardContent className="truncate px-3 py-2 text-sm">
+                    {session.user.email}
+                  </CardContent>
+                </Card>
+              </div>
             ) : null}
             {navPaths.map(({ href, labelKey }) => {
               const active =
                 pathname === href || pathname.startsWith(`${href}/`)
               return (
-                <Link
+                <Button
                   key={href}
-                  href={href}
-                  className={cn(
-                    'rounded-sm border-2 px-3 py-2.5 text-center text-base font-bold uppercase tracking-wide transition-[transform,box-shadow] active:translate-y-px',
-                    active
-                      ? 'border-border bg-primary text-primary-foreground shadow-pixel'
-                      : 'border-border bg-card text-foreground shadow-pixel hover:bg-muted/60',
-                  )}
-                  aria-current={active ? 'page' : undefined}
+                  asChild
+                  variant={active ? 'default' : 'secondary'}
+                  className="w-full justify-center rounded-sm font-bold uppercase tracking-wide"
                 >
-                  {t(labelKey)}
-                </Link>
+                  <Link
+                    href={href}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    {t(labelKey)}
+                  </Link>
+                </Button>
               )
             })}
             {!session?.user ? (
               <div className="mt-2 flex flex-col gap-2 border-t-2 border-dashed border-border pt-3">
-                <Link
-                  href="/login"
-                  className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
-                >
-                  {tc('signIn')}
-                </Link>
-                <Link href="/register" className={cn(buttonVariants(), 'w-full')}>
-                  {tc('register')}
-                </Link>
+                <Button asChild variant="outline" className="w-full">
+                  <Link href="/login">{tc('signIn')}</Link>
+                </Button>
+                <Button asChild className="w-full">
+                  <Link href="/register">{tc('register')}</Link>
+                </Button>
               </div>
             ) : (
               <Button
