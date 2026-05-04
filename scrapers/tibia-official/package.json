@@ -1,5 +1,5 @@
 {
-  "name": "@tibiagram/tibia-official",
+  "name": "@tibia-true-face/tibia-official",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,7 @@
     "test": "bun test src"
   },
   "dependencies": {
-    "@tibiagram/shared": "workspace:*",
+    "@tibia-true-face/shared": "workspace:*",
     "cheerio": "^1.2.0",
     "user-agents": "^2.1.40"
   },

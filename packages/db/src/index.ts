@@ -19,6 +19,8 @@ export {
   getEffectiveAchievementSlugs,
   getEffectiveBestiaryProgress,
   getEffectiveBosstiaryProgress,
+  getEffectiveQuestKeys,
+  getLinkedAuctionCompendiumSlugSets,
 } from './effectiveCompendium'
 export {
   getRarityCatalogPctsForMetric,
@@ -36,7 +38,19 @@ export {
   type RarityPopulationSnapshot,
 } from './rarityCatalog'
 export { hashAuctionHtml } from './auctionHtml'
-
+export { rebuildPointStats } from './pointStatsRebuild'
+export {
+  getLatestPointStatsRunId,
+  getPointStatSnapshotForCharacter,
+  getPointStatSnapshotsForCharacterIds,
+  getPointStatsSummary,
+  getPointStatsFilters,
+  getPointStatsDistribution,
+  getPointStatsLeaders,
+  getPointStatWorldsForCharacters,
+  getCharacterNames,
+} from './pointStatsQuery'
+export type { PointStatsSummaryRow, PointStatSnapshotData } from './pointStatsQuery'
 export function createDb(connectionString: string) {
   const client = postgres(connectionString)
   return drizzle(client, { schema })

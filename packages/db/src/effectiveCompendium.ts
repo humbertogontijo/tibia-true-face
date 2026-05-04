@@ -1,14 +1,15 @@
 import { and, eq } from 'drizzle-orm'
-import type { BestiaryEntry, BestiaryProgress, BosstiaryProgress } from '@tibiagram/shared'
+import type { BestiaryEntry, BestiaryProgress, BosstiaryProgress } from '@tibia-true-face/shared'
 import {
   mergeBestiaryProgress,
   mergeBosstiaryProgress,
   normalizeBestiaryEntrySlug,
   normalizeBosstiaryEntrySlug,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
   auction,
+  auctionQuests,
   characters,
   compendiumAchievements,
   compendiumBestiary,
@@ -60,6 +61,47 @@ export async function getEffectiveAchievementSlugs(
   return new Set(
     [...fromInput, ...fromAuctions].map((r) => r.slug).filter(Boolean),
   )
+}
+
+/** Quest lines from the linked bazaar listing (`auction.quests` JSON ∪ `auction_quests` rows). */
+export async function getEffectiveQuestKeys(
+  db: Db,
+  characterId: string,
+): Promise<Set<string>> {
+  const [charRow] = await db
+    .select({ auctionId: characters.auctionId })
+    .from(characters)
+    .where(eq(characters.id, characterId))
+    .limit(1)
+
+  const linkedAuctionId = charRow?.auctionId ?? null
+  if (linkedAuctionId == null) return new Set()
+
+  const [auctionRow] = await db
+    .select({ id: auction.id, quests: auction.quests })
+    .from(auction)
+    .where(eq(auction.auctionId, linkedAuctionId))
+    .limit(1)
+
+  if (!auctionRow) return new Set()
+
+  const keys = new Set<string>()
+  const fromJson = Array.isArray(auctionRow.quests)
+    ? auctionRow.quests.filter((q): q is string => typeof q === 'string' && q.trim() !== '')
+    : []
+  for (const k of fromJson) keys.add(k.trim())
+
+  const junctionRows = await db
+    .select({ questKey: auctionQuests.questKey })
+    .from(auctionQuests)
+    .where(eq(auctionQuests.auctionRowId, auctionRow.id))
+
+  for (const r of junctionRows) {
+    const k = r.questKey?.trim()
+    if (k) keys.add(k)
+  }
+
+  return keys
 }
 
 /** Effective bestiary: linked auction listing (`characters.auction_id`), then merge with user input. */
@@ -140,6 +182,87 @@ export async function getEffectiveBestiaryProgress(
   }
 
   return mergeBestiaryProgress(acc, inputAcc)
+}
+
+/** Slugs stored on the linked bazaar listing (`owner_kind = auction`) for this character. */
+export async function getLinkedAuctionCompendiumSlugSets(
+  db: Db,
+  characterId: string,
+): Promise<{
+  achievements: string[]
+  bestiary: string[]
+  bosstiary: string[]
+}> {
+  const [charRow] = await db
+    .select({ auctionId: characters.auctionId })
+    .from(characters)
+    .where(eq(characters.id, characterId))
+    .limit(1)
+  const linkedAuctionId = charRow?.auctionId ?? null
+  if (linkedAuctionId == null) {
+    return { achievements: [], bestiary: [], bosstiary: [] }
+  }
+
+  const [achRows, bestRows, bossRows] = await Promise.all([
+    db
+      .select({ slug: compendiumAchievements.slug })
+      .from(compendiumAchievements)
+      .innerJoin(auction, eq(compendiumAchievements.ownerId, auction.id))
+      .where(
+        and(
+          eq(compendiumAchievements.ownerKind, compendiumOwner.auction),
+          eq(auction.auctionId, linkedAuctionId),
+        ),
+      ),
+    db
+      .select({ slug: compendiumBestiary.slug })
+      .from(compendiumBestiary)
+      .innerJoin(auction, eq(compendiumBestiary.ownerId, auction.id))
+      .where(
+        and(
+          eq(compendiumBestiary.ownerKind, compendiumOwner.auction),
+          eq(auction.auctionId, linkedAuctionId),
+        ),
+      ),
+    db
+      .select({ slug: compendiumBosstiary.slug })
+      .from(compendiumBosstiary)
+      .innerJoin(auction, eq(compendiumBosstiary.ownerId, auction.id))
+      .where(
+        and(
+          eq(compendiumBosstiary.ownerKind, compendiumOwner.auction),
+          eq(auction.auctionId, linkedAuctionId),
+        ),
+      ),
+  ])
+
+  const uniqSortSlugs = (slugs: string[]) =>
+    [...new Set(slugs.filter(Boolean))].sort((a, b) => a.localeCompare(b))
+
+  return {
+    achievements: uniqSortSlugs(achRows.map((r) => r.slug)),
+    bestiary: uniqSortSlugs(
+      bestRows.map((r) =>
+        normalizeBestiaryEntrySlug({
+          slug: r.slug ?? '',
+          step: 0,
+          kills: 0,
+          name: '',
+          masteryUnlocked: false,
+        }),
+      ),
+    ),
+    bosstiary: uniqSortSlugs(
+      bossRows.map((r) =>
+        normalizeBosstiaryEntrySlug({
+          slug: r.slug ?? '',
+          step: 0,
+          kills: 0,
+          name: '',
+        }),
+      ),
+    ),
+  }
 }
 
 export async function getEffectiveBosstiaryProgress(

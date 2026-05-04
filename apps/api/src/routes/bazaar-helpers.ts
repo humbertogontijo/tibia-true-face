@@ -14,8 +14,9 @@ import {
   auctionStoreMounts,
   auctionStoreOutfits,
   characters,
-} from '@tibiagram/db/schema'
-import type { BazaarSkillFilterKey } from '@tibiagram/shared'
+} from '@tibia-true-face/db/schema'
+import type { BazaarSkillFilterKey } from '@tibia-true-face/shared'
+import type { PublicPointStatSnapshot } from '@tibia-true-face/shared'
 import { db } from '../lib/db'
 
 export function bazaarSkillValueExpr(key: BazaarSkillFilterKey): SQL {
@@ -86,6 +87,7 @@ export function serializeAuctionListCharacter(
   counts: CatalogCounts,
   itemPopulationPctByKey?: Map<string, number>,
   questPopulationPctByKey?: Map<string, number>,
+  pointStatSnapshot?: PublicPointStatSnapshot,
 ) {
   const rawIcons = listing.items ?? []
   const featuredItems = Array.isArray(rawIcons)
@@ -145,6 +147,7 @@ export function serializeAuctionListCharacter(
     sourceUpdatedAt: c?.sourceUpdatedAt?.toISOString() ?? null,
     createdAt: (c?.createdAt ?? listing.createdAt).toISOString(),
     updatedAt: (c?.updatedAt ?? listing.updatedAt).toISOString(),
+    ...(pointStatSnapshot != null ? { pointStatSnapshot } : {}),
   }
 }
 

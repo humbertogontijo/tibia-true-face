@@ -10,9 +10,14 @@ import {
   primaryKey,
   uniqueIndex,
   index,
+  bigserial,
+  bigint,
+  doublePrecision,
+  real,
+  smallint,
 } from 'drizzle-orm/pg-core'
 import { relations } from 'drizzle-orm'
-import type { BossAppearanceState, BossChances, CharacterOutfit } from '@tibiagram/shared'
+import type { BossAppearanceState, BossChances, CharacterOutfit } from '@tibia-true-face/shared'
 import { snowflakeColumn } from './snowflakeColumn'
 
 const snowflakeId = () => sql`snowflake_id()`
@@ -118,6 +123,7 @@ export const auction = pgTable(
     auctionId: integer('auction_id').notNull().unique(),
     /** Normalized Tibia character name (matches `characters.name` when that row exists). */
     characterName: text('character_name').notNull(),
+    /** Tibia Coins (Char Bazaar listing), not gold. */
     bidValue: integer('bid_value'),
     hasBeenBidded: boolean('has_been_bidded'),
     auctionEnd: timestamp('auction_end', { mode: 'date' }),
@@ -575,12 +581,123 @@ function tibiaDataSyncSingleton(tableName: string) {
   })
 }
 
+/**
+ * One row per point-stats rebuild. Old rows are deleted on rebuild (CASCADE to children).
+ * Cohort summaries, histograms, and per-character share/tier for statistics and card tinting.
+ */
+export const pointStatsRun = pgTable('point_stats_run', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  finishedAt: timestamp('finished_at', { mode: 'date' }).notNull().defaultNow(),
+  cohortCount: integer('cohort_count').notNull(),
+})
+
+/** Per-character point stats for one run. Indexes mirror `0003_point_stats.sql` (SQL uses DESC NULLS LAST). */
+export const characterPointStats = pgTable(
+  'character_point_stats',
+  {
+    runId: bigint('run_id', { mode: 'number' })
+      .notNull()
+      .references(() => pointStatsRun.id, { onDelete: 'cascade' }),
+    characterId: snowflakeColumn('character_id')
+      .notNull()
+      .references(() => characters.id, { onDelete: 'cascade' }),
+    worldMerged: text('world_merged'),
+    vocationMerged: text('vocation_merged'),
+    achievementMerged: integer('achievement_merged'),
+    huntingMerged: integer('hunting_merged'),
+    charmMerged: integer('charm_merged'),
+    bossMerged: integer('boss_merged'),
+    animusMerged: integer('animus_merged'),
+    gemsMerged: integer('gems_merged'),
+    achievementShare: real('achievement_share'),
+    huntingShare: real('hunting_share'),
+    charmShare: real('charm_share'),
+    bossShare: real('boss_share'),
+    animusShare: real('animus_share'),
+    gemsShare: real('gems_share'),
+    achievementTier: text('achievement_tier'),
+    huntingTier: text('hunting_tier'),
+    charmTier: text('charm_tier'),
+    bossTier: text('boss_tier'),
+    animusTier: text('animus_tier'),
+    gemsTier: text('gems_tier'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.runId, t.characterId] }),
+    index('character_point_stats_run_world_achievement_idx').on(
+      t.runId,
+      t.worldMerged,
+      t.achievementMerged,
+    ),
+    index('character_point_stats_run_world_hunting_idx').on(
+      t.runId,
+      t.worldMerged,
+      t.huntingMerged,
+    ),
+    index('character_point_stats_run_world_charm_idx').on(t.runId, t.worldMerged, t.charmMerged),
+    index('character_point_stats_run_world_boss_idx').on(t.runId, t.worldMerged, t.bossMerged),
+    index('character_point_stats_run_world_animus_idx').on(t.runId, t.worldMerged, t.animusMerged),
+    index('character_point_stats_run_world_gems_idx').on(t.runId, t.worldMerged, t.gemsMerged),
+  ],
+)
+
+export const pointStatsGlobal = pgTable(
+  'point_stats_global',
+  {
+    runId: bigint('run_id', { mode: 'number' })
+      .notNull()
+      .references(() => pointStatsRun.id, { onDelete: 'cascade' }),
+    stat: text('stat').notNull(),
+    nNonNull: integer('n_non_null').notNull(),
+    minVal: integer('min_val'),
+    maxVal: integer('max_val'),
+    p25: doublePrecision('p25'),
+    p50: doublePrecision('p50'),
+    p75: doublePrecision('p75'),
+    p90: doublePrecision('p90'),
+  },
+  (t) => [primaryKey({ columns: [t.runId, t.stat] })],
+)
+
+export const pointStatsHistogram = pgTable(
+  'point_stats_histogram',
+  {
+    runId: bigint('run_id', { mode: 'number' })
+      .notNull()
+      .references(() => pointStatsRun.id, { onDelete: 'cascade' }),
+    stat: text('stat').notNull(),
+    bucketIndex: smallint('bucket_index').notNull(),
+    bucketLo: integer('bucket_lo'),
+    bucketHi: integer('bucket_hi'),
+    count: integer('count').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.runId, t.stat, t.bucketIndex] })],
+)
+
+export const pointStatsLeader = pgTable(
+  'point_stats_leader',
+  {
+    runId: bigint('run_id', { mode: 'number' })
+      .notNull()
+      .references(() => pointStatsRun.id, { onDelete: 'cascade' }),
+    stat: text('stat').notNull(),
+    rank: integer('rank').notNull(),
+    characterId: snowflakeColumn('character_id')
+      .notNull()
+      .references(() => characters.id, { onDelete: 'cascade' }),
+    value: integer('value'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.runId, t.stat, t.rank] }),
+    index('point_stats_leader_character_idx').on(t.characterId),
+  ],
+)
+
 export const world = tibiaDataSyncSingleton('world')
 export const boostableBosses = tibiaDataSyncSingleton('boostable_bosses')
 export const creature = tibiaDataSyncSingleton('creature')
 export const fansite = tibiaDataSyncSingleton('fansite')
 export const guild = tibiaDataSyncSingleton('guild')
-export const highscore = tibiaDataSyncSingleton('highscore')
 export const house = tibiaDataSyncSingleton('house')
 export const news = tibiaDataSyncSingleton('news')
 export const spell = tibiaDataSyncSingleton('spell')

@@ -29,8 +29,15 @@ export const TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS =
   TIBIA_KILL_STATISTICS_DELAY_AFTER_SERVER_SAVE_MS + 15 * MINUTE_MS
 
 /**
- * On the `auctionEnd` instant, the listing is not “historical” until the first **server save
- * at or after** that time has finished. Returns that save’s **UTC** instant (ms).
+ * UTC cron (minute hour dom month dow) matching {@link nextBossChancesFetchUtcMs} for Graphile
+ * Worker crontab (always 01:30 UTC: server save + kill-stat delay + fetch buffer).
+ */
+export const TIBIA_BOSS_CHANCES_FETCH_CRON_UTC = '30 1 * * *' as const
+
+/**
+ * First daily Tibia **server save** instant (UTC) on or after `auctionEnd` (ms).
+ * Used for schedules tied to server save; bazaar **current vs historical** listing split uses
+ * wall-clock `auctionEnd` vs “now” instead (see {@link isBazaarAuctionHistorical}).
  */
 export function firstServerSaveUtcMsOnOrAfter(auctionEndMs: number): number {
   if (!Number.isFinite(auctionEndMs)) {
@@ -48,14 +55,12 @@ export function firstServerSaveUtcMsOnOrAfter(auctionEndMs: number): number {
 }
 
 /**
- * `true` when the auction listing should appear under **historical** bazaar: only after
- * the server save that processes the end (first daily save on or after `auctionEnd`), strictly
- * after that instant.
+ * `true` when `auctionEnd` is strictly before `nowMs` (wall clock). Matches API `scope=historical`.
+ * Non-finite `auctionEndMs` → false (treat as not historical).
  */
 export function isBazaarAuctionHistorical(auctionEndMs: number, nowMs: number = Date.now()): boolean {
-  const firstSs = firstServerSaveUtcMsOnOrAfter(auctionEndMs)
-  if (!Number.isFinite(firstSs)) return true
-  return nowMs > firstSs
+  if (!Number.isFinite(auctionEndMs)) return false
+  return nowMs > auctionEndMs
 }
 
 function nextEventAfterServerSave(

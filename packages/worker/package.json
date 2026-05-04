@@ -1,20 +1,29 @@
 {
-  "name": "@tibiagram/worker",
+  "name": "@tibia-true-face/worker",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./bootstrap": "./src/bootstrap.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "emq-bootstrap": "bun run scripts/emq-bootstrap.ts"
   },
   "dependencies": {
-    "@tibiagram/shared": "workspace:*",
-    "graphile-worker": "^0.16.6"
+    "@tibia-true-face/db": "workspace:*",
+    "@tibia-true-face/shared": "workspace:*",
+    "@tibia-true-face/tibia-data": "workspace:*",
+    "@tibia-true-face/tibia-official": "workspace:*",
+    "@tibia-true-face/tibia-wiki": "workspace:*",
+    "drizzle-orm": "^0.45.2",
+    "elephantmq": "^1.0.1",
+    "pg": "^8.13.1"
   },
   "devDependencies": {
     "@types/bun": "^1.3.13",
+    "@types/pg": "^8.11.10",
     "typescript": "^6.0.3"
   }
 }

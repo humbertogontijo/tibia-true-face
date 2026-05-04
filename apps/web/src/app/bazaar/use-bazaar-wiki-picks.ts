@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useDomainRarityMetricMap } from '@/components/domain-rarity-population-provider'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
 import { effectiveBazaarItemPopulationPctForTint } from '@/lib/bazaarRarityStyle'
-import { bazaarTradeItemKey, outfitFilterCombinedRarityPct } from '@tibiagram/shared'
+import { bazaarTradeItemKey, outfitFilterCombinedRarityPct } from '@tibia-true-face/shared'
 import { buildOutfitPickItems } from './bazaar-view-model'
 
 export function useBazaarWikiPicks(tierLabel: (tier: number) => string) {

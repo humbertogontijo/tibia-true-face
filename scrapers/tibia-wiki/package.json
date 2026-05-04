@@ -1,5 +1,5 @@
 {
-  "name": "@tibiagram/tibia-wiki",
+  "name": "@tibia-true-face/tibia-wiki",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "./generated/v1/quests": "./generated/v1/quests.ts"
   },
   "dependencies": {
-    "@tibiagram/shared": "workspace:*"
+    "@tibia-true-face/shared": "workspace:*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

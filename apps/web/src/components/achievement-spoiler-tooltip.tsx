@@ -12,13 +12,33 @@ type AchievementSpoilerTooltipProps = {
   triggerClassName?: string
 }
 
+function WikiBoldFragments({ text }: { text: string }) {
+  const parts = text.split("'''")
+  if (parts.length === 1) return <>{text}</>
+  return (
+    <>
+      {parts.map((part, j) =>
+        j % 2 === 1 ? (
+          <strong key={j} className="font-semibold text-foreground">
+            {part}
+          </strong>
+        ) : (
+          <Fragment key={j}>{part}</Fragment>
+        ),
+      )}
+    </>
+  )
+}
+
 function WikiSpoilerContent({ spoiler }: { spoiler: string }) {
   const segments = parseWikiSpoilerSegments(spoiler)
   return (
-    <span className="inline leading-snug">
+    <span className="inline whitespace-pre-line leading-snug">
       {segments.map((seg, i) =>
         seg.type === 'text' ? (
-          <Fragment key={i}>{seg.text}</Fragment>
+          <Fragment key={i}>
+            <WikiBoldFragments text={seg.text} />
+          </Fragment>
         ) : (
           <a
             key={i}

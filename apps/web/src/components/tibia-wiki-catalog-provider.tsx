@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext } from 'react'
-import type { PublicWikiCatalog } from '@tibiagram/tibia-wiki'
+import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 
 const TibiaWikiCatalogContext = createContext<PublicWikiCatalog | null>(null)
 

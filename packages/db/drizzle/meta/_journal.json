@@ -26,8 +26,29 @@
     {
       "idx": 3,
       "version": "7",
-      "when": 1780000000000,
-      "tag": "0003_character_data_extra_from_scraped_extra",
+      "when": 1781000000000,
+      "tag": "0003_point_stats",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1782000000000,
+      "tag": "0004_highscore_tibiadata_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1783000000000,
+      "tag": "0005_highscore_value_bigint",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1784000000000,
+      "tag": "0006_drop_highscore",
       "breakpoints": true
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "name": "@tibiagram/shared",
+  "name": "@tibia-true-face/shared",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -9,6 +9,7 @@
     "./catalog/creatureSlug": "./src/catalog/creatureSlug.ts",
     "./catalog/wikiCatalogTypes": "./src/catalog/wikiCatalogTypes.ts",
     "./catalog/achievementCatalogLookup": "./src/catalog/achievementCatalogLookup.ts",
+    "./catalog/questCatalogLookup": "./src/catalog/questCatalogLookup.ts",
     "./snowflake": "./src/snowflake.ts",
     "./snowflakeCodec": "./src/snowflakeCodec.ts",
     "./tibia": "./src/tibia.ts"

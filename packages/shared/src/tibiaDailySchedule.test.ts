@@ -21,12 +21,11 @@ describe('firstServerSaveUtcMsOnOrAfter', () => {
 })
 
 describe('isBazaarAuctionHistorical', () => {
-  it('is false until strictly after first server save on or after end', () => {
+  it('is false at or before auction end, true strictly after end (wall clock)', () => {
     const end = Date.UTC(2026, 3, 24, 9, 0, 0, 0)
-    const firstSs = Date.UTC(2026, 3, 25, 8, 0, 0, 0)
-    expect(isBazaarAuctionHistorical(end, firstSs - 1)).toBe(false)
-    expect(isBazaarAuctionHistorical(end, firstSs)).toBe(false)
-    expect(isBazaarAuctionHistorical(end, firstSs + 1)).toBe(true)
+    expect(isBazaarAuctionHistorical(end, end - 1)).toBe(false)
+    expect(isBazaarAuctionHistorical(end, end)).toBe(false)
+    expect(isBazaarAuctionHistorical(end, end + 1)).toBe(true)
   })
 })
 

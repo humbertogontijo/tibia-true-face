@@ -3,13 +3,13 @@ import {
   parsedAuctionToAuctionScalarColumns,
   type AuctionListBlock,
   type ParsedBazaarAuction,
-} from '@tibiagram/tibia-official'
+} from '@tibia-true-face/tibia-official'
 import {
   CHARACTER_PROVENANCE,
   mergeCharacterProvenance,
   normalizeCharacterName,
   shouldApplyBazaarProfileFromAuctionEnd,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { replaceAuctionRelationsFromParsed } from './auctionSnapshot'
 import { auction, characters } from './schema'

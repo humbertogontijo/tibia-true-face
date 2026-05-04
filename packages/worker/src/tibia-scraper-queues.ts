@@ -1,4 +1,4 @@
-import type { TibiaDataDomainId, TibiaWikiDomainId } from '@tibiagram/shared'
+import type { TibiaDataDomainId, TibiaWikiDomainId } from '@tibia-true-face/shared'
 
 export const tibiaDataQueueName = 'tibia_data' as const
 export const tibiaWikiQueueName = 'tibia_wiki' as const
@@ -18,8 +18,7 @@ export const tibiaDataJobPriority = {
 } as const
 
 export const tibiaWikiJobPriority = {
-  /** Synthetic `rarity_catalog_rebuild` (see `rarityCatalogTaskIdentifiers` in `bazaar-queue.ts`). */
-  RARITY_CATALOG: 3,
+  /** Wiki catalog domain jobs (`tibia_wiki_*`). */
   DOMAIN: 4,
 } as const
 

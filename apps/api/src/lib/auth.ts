@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { account, session, user, verification } from '@tibiagram/db/schema'
+import { account, session, user, verification } from '@tibia-true-face/db/schema'
 import { db } from './db'
 
 const secret = process.env.BETTER_AUTH_SECRET

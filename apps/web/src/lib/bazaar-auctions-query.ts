@@ -11,7 +11,7 @@ import {
   type BazaarVocationSlug,
   BAZAAR_VOCATION_SLUGS,
   isBazaarSkillFilterKey,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 
 export type { BazaarAuctionSortValue, BazaarVocationSlug }
 

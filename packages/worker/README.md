@@ -1,25 +1,37 @@
-# @tibiagram/worker
+# @tibia-true-face/worker
 
-Graphile Worker task identifiers, queue names, and scheduling helpers for the API process.
+[elephantmq](https://www.npmjs.com/package/elephantmq) job names, queue names, scheduling helpers, and **runtime** (workers + job implementations).
 
-## Pools: bazaar, tibia-data, tibia-wiki
+## Layout (filesystem)
 
-- **Bazaar** (`bazaar` queue) — `bazaar_queue.ts`, `bazaar-enqueue.ts`: Tibia.com character trade poll/past/parse.
-- **Tibia Data** (`tibia_data` queue) — `tibia-scraper-queues.ts`: one `task_identifier` per **package domain** (e.g. `tibia_data_world`, `tibia_data_killstatistics`). The `@tibiagram/tibia-data` package owns **fetch + parse + types**; jobs orchestrate and write to `packages/db` (see `run-tibia-data-domain.ts`).
-- **Tibia Wiki** (`tibia_wiki` queue) — same file: one task per wiki domain (`tibia_wiki_achievement`, …) plus the **synthetic** `rarity_catalog_rebuild` job (not a scraper package domain; DB rarity rebuild).
-- Rarity’s queue is **`tibia_wiki`** (same as wiki domain jobs). Override concurrency with `API_GRAPHILE_TIBIA_WIKI_CONCURRENCY` (see `apps/api` `pool-concurrency.ts`).
+- **`src/emq/`** — shared config (`bazaarWorkerConfig`), `WorkerJobContext`, elephantmq connection helpers, enqueue wrapper, pool concurrency env reads, cron registration.
+- **`src/tibia-official/`** — Tibia.com character trade worker and helpers; **`src/tibia-official/jobs/`** — `bazaar_poll` / `bazaar_past_poll` / `bazaar_parse` (uses `@tibia-true-face/tibia-official`).
+- **`src/aggregation/`** — DB work: **`jobs/`** — `rarity_catalog_rebuild`, `point_stats_rebuild`.
+- **`src/tibia-data/`** — Tibia Data API worker; **`src/tibia-data/jobs/`** — per-domain handlers (queue `tibia_data`).
+- **`src/tibia-wiki/`** — wiki catalog worker; **`src/tibia-wiki/jobs/`** — per-domain handlers.
+- **Root** — `bazaar-queue.ts`, `aggregation-queue.ts`, `tibia-official-enqueue.ts`, `tibia-scraper-queues.ts`; **`bootstrap.ts`** — starts all workers (`@tibia-true-face/worker/bootstrap`).
+
+## Entry points (v1)
+
+- **Only** — the API loads workers with `import { bootstrapWorkers } from '@tibia-true-face/worker/bootstrap'` (see `apps/api`). There is no separate worker process for the first release; do not run a second process that calls `bootstrapWorkers` or you will duplicate queue consumers.
+
+## Queues
+
+| Queue | Pool | Contents |
+|-------|------|----------|
+| `bazaar` | tibia-official | Character trade poll / past / parse |
+| `aggregation` | aggregation | Rarity catalog rebuild, point stats rebuild, … |
+| `tibia_data` | tibia-data | Domain jobs (`tibia_data_*`) |
+| `tibia_wiki` | tibia-wiki | One job name per wiki scraper domain |
+
+**Postgres:** one shared `pg.Pool` for every `Queue` / `Worker`; size `WORKER_PG_POOL_MAX` (default 100, see `src/emq/shared-pg-pool.ts`). **Schema:** `ELEPHANTMQ_SCHEMA` (default `public`). **Concurrency:** tibia-official is `1`; override `API_WORKER_AGGREGATION_CONCURRENCY`, `API_WORKER_TIBIA_DATA_CONCURRENCY`, `API_WORKER_TIBIA_WIKI_CONCURRENCY` in `src/emq/pool-concurrency.ts`.
 
 ## Task kinds
 
-- **Scheduled** — after each run, jobs enqueue the next with `addJob(…, { runAt, jobKey, jobKeyMode: 'replace' })` using a **cron** schedule from `@tibiagram/shared` + `@tibiagram/tibia-data` / `tibia-wiki` `*DomainSchedules` (or `nextBossChancesFetchUtcMs` for `killstatistics`).
-- **One-time** — stable `jobKey` in `graphile-bootstrap` or a manual enqueue for backfills.
+- **Scheduled** — `JobScheduler` + cron rows from `emq/scraper-cron-items.ts` (UTC patterns). Migrate bootstrap also enqueues immediate jobs with deduplication keys matching those schedulers.
+- **Ad hoc** — API (`tibia-official-enqueue` / `enqueueBazaarAuctionIngest`) or domain handlers calling `addJob` (see `emq/enqueue-job.ts`).
 
-## Adding a task
+## Operations
 
-1. If it is a **scraper package domain**: add the domain and schedule in the scraper package, add a `tibia_*` task name via `tibiaDataTaskId` / `tibiaWikiTaskId`, register the handler in `tibia-data-pool.ts` or `tibia-wiki-pool.ts`, implement under `job-handlers/tibia-data/` or `tibia-wiki/`.
-2. If it is **synthetic** (e.g. a DB-only job): add a stable identifier in this package, register in the appropriate pool, implement the handler in `job-handlers/`.
-3. Map persistence into `packages/db` (one table per domain where applicable; see `schema.ts` and Drizzle migrations).
-
-## Tibia data / wiki packages
-
-Scraper packages should own **fetch / parse / types**; the API workers own **orchestration and persistence**. Generated JSON under `scrapers/*/generated` may still exist for the web app until reads move fully to DB-backed routes.
+- **Schema** — `elephantmq/migrate` runs from `scripts/emq-bootstrap.ts`, chained after Drizzle in `bun run --cwd packages/db migrate`.
+- **Local bootstrap only** — `bun run --cwd packages/worker emq-bootstrap`.

@@ -23,7 +23,7 @@ export async function waitForBazaarTibiaHttpCooldown(
 }
 
 /**
- * Call from the worker when a job fails with an HTTP layer error from @tibiagram/tibia-official
+ * Call from the worker when a job fails with an HTTP layer error from @tibia-true-face/tibia-official
  * (`bad status 403` / `bad status 429`).
  */
 export function onBazaarTibiaHttpBlockedError(err: unknown): void {

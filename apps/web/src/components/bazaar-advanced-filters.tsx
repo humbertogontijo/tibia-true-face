@@ -24,8 +24,8 @@ import { cn } from '@/lib/utils'
 import {
   BAZAAR_SKILL_FILTER_KEYS,
   bazaarVocationFilterOptions,
-} from '@tibiagram/shared'
-import type { PublicWikiCatalog } from '@tibiagram/tibia-wiki'
+} from '@tibia-true-face/shared'
+import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 
 const metricsGrid = cn(
   'grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0 sm:gap-4',

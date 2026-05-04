@@ -1,25 +1,64 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignore": [
-    "modules/open-tibia-library/**",
     "apps/web/scripts/compare-messages.mjs",
     "packages/db/scripts/refresh-compendium-population.ts",
-    "packages/db/src/ingestInvariants.ts"
+    "packages/db/src/ingestInvariants.ts",
+    "references/**",
+    "modules/open-tibia-library/**"
   ],
   "ignoreDependencies": ["turbo"],
   "workspaces": {
     "apps/web": {
-      "ignore": ["src/components/ui/textarea.tsx"],
+      "eslint": false,
+      "ignore": [
+        "eslint.config.mjs",
+        "src/components/ui/**",
+        "src/hooks/use-mobile.ts"
+      ],
       "ignoreDependencies": [
+        "@eslint/eslintrc",
+        "@origin-space/image-cropper",
+        "@radix-ui/react-accordion",
+        "@radix-ui/react-alert-dialog",
+        "@radix-ui/react-aspect-ratio",
+        "@radix-ui/react-avatar",
+        "@radix-ui/react-context-menu",
+        "@radix-ui/react-dialog",
+        "@radix-ui/react-dropdown-menu",
+        "@radix-ui/react-hover-card",
+        "@radix-ui/react-menubar",
+        "@radix-ui/react-navigation-menu",
+        "@radix-ui/react-popover",
+        "@radix-ui/react-progress",
+        "@radix-ui/react-radio-group",
+        "@radix-ui/react-scroll-area",
+        "@radix-ui/react-separator",
+        "@radix-ui/react-slider",
+        "@radix-ui/react-switch",
+        "@radix-ui/react-tabs",
+        "@radix-ui/react-toggle",
+        "@radix-ui/react-toggle-group",
+        "@radix-ui/react-tooltip",
+        "@tibia-true-face/shared",
+        "@tibia-true-face/tibia-assets",
+        "@tibia-true-face/tibia-data",
+        "@tibia-true-face/tibia-wiki",
+        "cmdk",
+        "embla-carousel-react",
         "eslint",
         "eslint-config-next",
         "@next/eslint-plugin-next",
         "eslint-plugin-react-hooks",
         "eslint-plugin-react-refresh",
-        "@tibiagram/shared",
-        "@tibiagram/tibia-assets",
-        "@tibiagram/tibia-data",
-        "@tibiagram/tibia-wiki"
+        "input-otp",
+        "react-day-picker",
+        "react-resizable-panels",
+        "recharts",
+        "shadcn",
+        "sonner",
+        "tailwindcss-animate",
+        "vaul"
       ]
     }
   }

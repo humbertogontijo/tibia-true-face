@@ -8,8 +8,8 @@
  */
 import { rmSync } from 'node:fs'
 
-import { downloadTibiaClientDatSpr } from '@tibiagram/tibia-assets'
-import { generateOutfitPngStills } from '@tibiagram/tibia-assets/generate-outfit-png-stills'
+import { downloadTibiaClientDatSpr } from '@tibia-true-face/tibia-assets'
+import { generateOutfitPngStills } from '@tibia-true-face/tibia-assets/generate-outfit-png-stills'
 import { tibiaClientCacheDir, tibiaOutfitsGeneratedDir } from '../src/lib/tibiaGeneratedPaths'
 
 const CLIENT_VERSION = 1501

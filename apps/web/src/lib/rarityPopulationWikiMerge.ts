@@ -1,6 +1,6 @@
-import type { PublicWikiCatalog } from '@tibiagram/tibia-wiki'
-import type { RarityCatalogMetric } from '@tibiagram/shared'
-import { bazaarTradeItemKey, wikiOutfitSexRaritySlugs } from '@tibiagram/shared'
+import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
+import type { RarityCatalogMetric } from '@tibia-true-face/shared'
+import { bazaarTradeItemKey, wikiOutfitSexRaritySlugs } from '@tibia-true-face/shared'
 import type { DomainRarityPopulationSnapshot } from '@/lib/domain-rarity-population-types'
 
 function tradeOutfits(catalog: PublicWikiCatalog) {

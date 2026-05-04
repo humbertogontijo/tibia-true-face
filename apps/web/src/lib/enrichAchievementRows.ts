@@ -1,5 +1,5 @@
-import { resolveAchievementCatalogEntry } from '@tibiagram/shared/catalog/achievementCatalogLookup'
-import type { PublicWikiCatalog } from '@tibiagram/tibia-wiki'
+import { resolveAchievementCatalogEntry } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
+import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import type {
   AchievementSlugSourceRow,
   CharacterAchievementRow,
@@ -22,6 +22,7 @@ export function enrichAchievementRowsFromCatalog(
       grade: m?.grade ?? null,
       secret: m?.secret ?? false,
       points: m?.points ?? null,
+      category: m?.category ?? 'misc',
     }
   })
 }

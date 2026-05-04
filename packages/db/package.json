@@ -1,5 +1,5 @@
 {
-  "name": "@tibiagram/db",
+  "name": "@tibia-true-face/db",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,19 +12,16 @@
     "backfill-compendium": "bun ./scripts/backfill-compendium.ts",
     "refresh-rarity-catalog": "bun ./scripts/refresh-rarity-catalog.ts",
     "generate": "drizzle-kit generate",
-    "migrate": "bun --env-file=../../.env ./scripts/repair-drizzle-squash-timestamp.ts && drizzle-kit migrate && bun --env-file=../../.env ./scripts/graphile-bootstrap.ts",
+    "migrate": "bun --env-file=../../.env ./scripts/repair-drizzle-squash-timestamp.ts && drizzle-kit migrate && bun --env-file=../../.env ../worker/scripts/emq-bootstrap.ts",
     "push": "drizzle-kit push",
     "studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tibiagram/tibia-data": "workspace:*",
-    "@tibiagram/tibia-official": "workspace:*",
-    "@tibiagram/shared": "workspace:*",
-    "@tibiagram/tibia-wiki": "workspace:*",
-    "@tibiagram/worker": "workspace:*",
+    "@tibia-true-face/tibia-official": "workspace:*",
+    "@tibia-true-face/shared": "workspace:*",
+    "@tibia-true-face/tibia-wiki": "workspace:*",
     "drizzle-orm": "^0.45.2",
-    "graphile-worker": "^0.16.6",
     "postgres": "^3.4.9"
   },
   "devDependencies": {

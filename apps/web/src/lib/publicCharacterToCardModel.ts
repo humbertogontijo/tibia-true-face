@@ -19,5 +19,6 @@ export function publicCharacterToCardModel(c: PublicCharacter): CharacterCardMod
     animusMasteries: c.animusMasteries,
     transfer: c.transfer,
     outfit: c.outfit,
+    pointStatSnapshot: c.pointStatSnapshot,
   }
 }

@@ -3,7 +3,7 @@
 import {
   parseTibiaAchievementPaste,
   type ParsedAchievementPaste,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 
 /**
  * Same parser as the Tibia True Face API (Cheerio + heuristics), runs only on the Next server.

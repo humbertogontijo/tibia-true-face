@@ -1,6 +1,9 @@
-/** Response from GET /characters/:id/compare/:otherId */
+import type { AchievementCategory } from '@tibia-true-face/shared'
+
+/** Response from GET /characters/:id/compare (solo) or /characters/:id/compare/:otherId (duo) */
 
 export type CompareCompendiumResponse = {
+  mode: 'duo' | 'solo'
   totalCharacters: number
   achievements: {
     totalA: number
@@ -15,6 +18,7 @@ export type CompareCompendiumResponse = {
       onB: boolean
       displayName: string
       spoiler: string | null
+      category: AchievementCategory
     }[]
   }
   bestiary: {
@@ -45,6 +49,21 @@ export type CompareCompendiumResponse = {
       displayNameB: string | null
       a: { step: number; kills: number } | null
       b: { step: number; kills: number } | null
+    }[]
+  }
+  quests: {
+    totalA: number
+    totalB: number
+    onlyA: string[]
+    onlyB: string[]
+    both: string[]
+    rows: {
+      slug: string
+      populationPct: number
+      onA: boolean
+      onB: boolean
+      displayName: string
+      legend: string | null
     }[]
   }
 }

@@ -1,6 +1,6 @@
 import { getPublicApiUrl } from './public-api-url'
 
-/** Default browser/fetch wait for normal API calls (slow routes pass `timeoutMs` from `@tibiagram/shared` `LONG_HTTP_REQUEST_TIMEOUT_MS`). */
+/** Default browser/fetch wait for normal API calls (slow routes pass `timeoutMs` from `@tibia-true-face/shared` `LONG_HTTP_REQUEST_TIMEOUT_MS`). */
 const DEFAULT_FETCH_TIMEOUT_MS = 30_000
 
 export async function api<T>(

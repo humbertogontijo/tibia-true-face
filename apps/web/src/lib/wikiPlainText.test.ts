@@ -43,4 +43,30 @@ describe('parseWikiSpoilerSegments', () => {
   it('returns plain text when no wiki links', () => {
     expect(parseWikiSpoilerSegments('Plain only.')).toEqual([{ type: 'text', text: 'Plain only.' }])
   })
+
+  it('parses {{Spoiler Section|Article|Label}} into wiki links', () => {
+    expect(
+      parseWikiSpoilerSegments(
+        'Do {{Spoiler Section|The Ice Islands Quest|Nibelor 3: Artful Sabotage}} AND {{Spoiler Section|Meriana Quest|Tortoise Egg from Nargor Mission}}.',
+      ),
+    ).toEqual([
+      { type: 'text', text: 'Do ' },
+      { type: 'link', page: 'The Ice Islands Quest', label: 'Nibelor 3: Artful Sabotage' },
+      { type: 'text', text: ' AND ' },
+      { type: 'link', page: 'Meriana Quest', label: 'Tortoise Egg from Nargor Mission' },
+      { type: 'text', text: '.' },
+    ])
+  })
+
+  it('normalizes <br /> to newlines in text segments', () => {
+    expect(parseWikiSpoilerSegments('Line one.<br />Line two.')).toEqual([
+      { type: 'text', text: 'Line one.\nLine two.' },
+    ])
+  })
+
+  it('strips other {{templates}} to a readable label (last pipe segment)', () => {
+    expect(parseWikiSpoilerSegments('See {{Some Other|Foo|Bar}} here.')).toEqual([
+      { type: 'text', text: 'See Bar here.' },
+    ])
+  })
 })

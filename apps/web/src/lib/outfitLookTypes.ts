@@ -1,4 +1,4 @@
-import rawTibiaWikiOutfits from '@tibiagram/tibia-wiki/generated/v1/outfits'
+import rawTibiaWikiOutfits from '@tibia-true-face/tibia-wiki/generated/v1/outfits'
 
 /**
  * Look type ids and labels for previews. Prefer local `/v1/outfits/{id}/{z}_{y}_{x}.png` with
@@ -32,7 +32,7 @@ function outfitRowsFromTibiaWikiOutfitsJson(raw: unknown): OutfitRow[] {
   return rows
 }
 
-/** From `@tibiagram/tibia-wiki/generated/v1/outfits`; sorted by name like the wiki catalog. */
+/** From `@tibia-true-face/tibia-wiki/generated/v1/outfits`; sorted by name like the wiki catalog. */
 export const OUTFIT_ROWS: OutfitRow[] = outfitRowsFromTibiaWikiOutfitsJson(rawTibiaWikiOutfits)
 
 /** lookType id → slug label (for display) */

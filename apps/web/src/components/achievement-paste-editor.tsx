@@ -56,8 +56,9 @@ export function AchievementPasteEditor({
     const el = ref.current
     if (!el) return
     const html = el.innerHTML
-    setShowPlaceholder(isEffectivelyEmpty(html))
-    onChange(html)
+    const next = isEffectivelyEmpty(html) ? '' : html
+    setShowPlaceholder(next === '')
+    onChange(next)
   }, [onChange])
 
   const boxH = rows * 1.25

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { publicPointStatSnapshotSchema } from './pointStatsSnapshot'
 import type {
   BestiaryProgress,
   BestiaryStep,
@@ -94,6 +95,8 @@ export const publicCharacterSchema = z
     sex: z.string().nullable(),
     skills: z.record(z.string(), z.number()).nullable(),
     achievementPoints: z.number().nullable(),
+    /** From latest Tibia Data API snapshot (`character_data.achievement_points`), if any. */
+    tibiaDataAchievementPoints: z.number().nullable().optional(),
     bossPoints: z.number().nullable(),
     huntingTaskPoints: z.number().nullable(),
     outfit: characterOutfitSchema.nullable(),
@@ -125,7 +128,15 @@ export const publicCharacterSchema = z
     inputAchievements: z.array(z.string()).nullable().optional(),
     inputBestiary: bestiaryProgressSchema.nullable().optional(),
     inputBosstiary: bosstiaryProgressSchema.nullable().optional(),
+    compendiumAuctionSlugs: z
+      .object({
+        achievements: z.array(z.string()),
+        bestiary: z.array(z.string()),
+        bosstiary: z.array(z.string()),
+      })
+      .optional(),
     rarityPopulationPcts: characterRarityPopulationPctsSchema.optional(),
+    pointStatSnapshot: publicPointStatSnapshotSchema.optional(),
     provenance: z.number(),
     sourceUpdatedAt: z.string().nullable(),
     createdAt: z.string(),

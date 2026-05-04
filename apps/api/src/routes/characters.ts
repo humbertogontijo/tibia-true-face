@@ -5,9 +5,12 @@ import {
   getEffectiveAchievementSlugs,
   getEffectiveBestiaryProgress,
   getEffectiveBosstiaryProgress,
+  getLinkedAuctionCompendiumSlugSets,
+  getPointStatSnapshotForCharacter,
   getRarityCatalogPctsForMetric,
   loadCharacterInputCompendium,
-} from '@tibiagram/db'
+} from '@tibia-true-face/db'
+import { toPublicPointStatSnapshot } from '@tibia-true-face/shared'
 import {
   auction,
   characterData,
@@ -15,14 +18,16 @@ import {
   compendiumAchievements,
   compendiumOwner,
   userCharacters,
-} from '@tibiagram/db/schema'
-import { lookTypeIdSexFromWikiOutfits } from '@tibiagram/shared'
-import { getPublicWikiCatalog } from '@tibiagram/tibia-wiki'
+} from '@tibia-true-face/db/schema'
+import { lookTypeIdSexFromWikiOutfits } from '@tibia-true-face/shared'
+import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import {
   applyAchievementPaste,
   applyCharacterInput,
   compareCharacters,
+  compareCharacterWithCatalog,
   createUserCharacterLink,
+  refreshCharacterFromTibiaData,
   verifyUserCharacter,
 } from '../lib/characters'
 import { db } from '../lib/db'
@@ -35,7 +40,7 @@ import {
   type BestiaryProgress,
   type BosstiaryProgress,
   type CharacterOutfit,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 import {
   auctionListingFieldsForPublicResponse,
   loadAuctionListingCatalogExtras,
@@ -179,6 +184,26 @@ charactersRoutes.post('/characters/:id/verify', async (c) => {
         'The verification code was not found in this character’s Tibia.com comment yet (or typo).'
     }
     return c.json(body, status)
+  }
+  return c.json({ ok: true })
+})
+
+charactersRoutes.post('/characters/:id/tibia-data/refresh', async (c) => {
+  const user = await requireUser(c)
+  if (!user) return c.json({ error: 'unauthorized' }, 401)
+
+  const id = c.req.param('id')
+  const result = await refreshCharacterFromTibiaData(db, user.id, id)
+  if (!result.ok) {
+    const status =
+      result.error === 'not_verified'
+        ? 403
+        : result.error === 'invalid_id'
+          ? 400
+          : result.error === 'character_missing'
+            ? 404
+            : 502
+    return c.json({ error: result.error }, status)
   }
   return c.json({ ok: true })
 })
@@ -376,6 +401,16 @@ charactersRoutes.get('/characters/search', async (c) => {
   return c.json({ characters: out.slice(0, limit) })
 })
 
+charactersRoutes.get('/characters/:id/compare', async (c) => {
+  const id = c.req.param('id')
+  try {
+    const result = await compareCharacterWithCatalog(db, id)
+    return c.json(result)
+  } catch {
+    return c.json({ error: 'invalid_id' }, 400)
+  }
+})
+
 charactersRoutes.get('/characters/:id/compare/:otherId', async (c) => {
   const a = c.req.param('id')
   const b = c.req.param('otherId')
@@ -454,10 +489,11 @@ charactersRoutes.get('/characters/:id', async (c) => {
   }
   const [ch] = await db.select().from(characters).where(eq(characters.id, cid)).limit(1)
   if (!ch) return c.json({ error: 'not_found' }, 404)
-  const [bestiary, bosstiary, inputComp] = await Promise.all([
+  const [bestiary, bosstiary, inputComp, compendiumAuctionSlugs] = await Promise.all([
     getEffectiveBestiaryProgress(db, cid),
     getEffectiveBosstiaryProgress(db, cid),
     loadCharacterInputCompendium(db, cid),
+    getLinkedAuctionCompendiumSlugSets(db, cid),
   ])
 
   let listing: typeof auction.$inferSelect | null = null
@@ -597,6 +633,12 @@ charactersRoutes.get('/characters/:id', async (c) => {
     if (Object.keys(rarityPopulationPcts).length === 0) rarityPopulationPcts = undefined
   }
 
+  const pointStatSnapshotRaw = await getPointStatSnapshotForCharacter(db, cid)
+  const pointStatSnapshot =
+    pointStatSnapshotRaw != null
+      ? toPublicPointStatSnapshot(pointStatSnapshotRaw)
+      : undefined
+
   return c.json({
     ...ch,
     ...auctionListingFieldsForPublicResponse(listing),
@@ -612,13 +654,16 @@ charactersRoutes.get('/characters/:id', async (c) => {
     vocation: merged.vocation,
     sex: merged.sex,
     achievementPoints: merged.achievementPoints,
+    tibiaDataAchievementPoints: tibiaRow?.achievementPoints ?? null,
     profileAuctionEnd,
     inputAchievements: inputComp.inputAchievements,
     inputBestiary: inputComp.inputBestiary,
     inputBosstiary: inputComp.inputBosstiary,
+    compendiumAuctionSlugs,
     bestiary,
     bosstiary,
     outfit: ch.outfit ?? listing?.outfit ?? null,
     ...(rarityPopulationPcts != null ? { rarityPopulationPcts } : {}),
+    ...(pointStatSnapshot != null ? { pointStatSnapshot } : {}),
   })
 })

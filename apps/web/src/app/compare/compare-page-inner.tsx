@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useRouter } from '@/i18n/navigation'
-import { LONG_HTTP_REQUEST_TIMEOUT_MS } from '@tibiagram/shared'
+import { LONG_HTTP_REQUEST_TIMEOUT_MS, type AchievementCategory } from '@tibia-true-face/shared'
 import { api } from '@/lib/api'
 import type { CompareCompendiumResponse } from '@/lib/compareTypes'
 import type { PublicCharacter } from '@/lib/characterProfileTypes'
@@ -55,6 +55,8 @@ function useCatalogLabels() {
   return { bestiaryName, bosstiaryName }
 }
 
+const COMPARE_START_HERE_KEY = 'tibiaTrueFace:compareStartHereDismissed:v1'
+
 export function ComparePageInner() {
   const t = useTranslations('comparePage')
   const tc = useTranslations('charSearch')
@@ -81,6 +83,12 @@ export function ComparePageInner() {
     column: HuntSortKey
     direction: SortDir
   }>({ column: 'name', direction: 'asc' })
+  const [questSort, setQuestSort] = useState<{
+    column: AchievementSortKey
+    direction: SortDir
+  }>({ column: 'name', direction: 'asc' })
+  const [startHereVisible, setStartHereVisible] = useState(false)
+  const [shareCopied, setShareCopied] = useState(false)
 
   /** Previous table order for stable tie-breaks when the primary sort key ties (sequential sorts compose like multi-sort). */
   const achievementSlugKeyRef = useRef<string>('')
@@ -89,38 +97,75 @@ export function ComparePageInner() {
   const bestiaryOrderRef = useRef<Map<string, number>>(new Map())
   const bosstiarySlugKeyRef = useRef<string>('')
   const bosstiaryOrderRef = useRef<Map<string, number>>(new Map())
+  const questSlugKeyRef = useRef<string>('')
+  const questOrderRef = useRef<Map<string, number>>(new Map())
+
+  const achievementCategoryLabel = useCallback(
+    (c: AchievementCategory) => t(`achCat.${c}` as never),
+    [t],
+  )
 
   useEffect(() => {
     const qa = searchParams.get('a')
     const qb = searchParams.get('b')
-    if (qa) setAId(qa)
-    if (qb) setBId(qb)
+    setAId(qa?.trim() ? qa : null)
+    setBId(qb?.trim() ? qb : null)
   }, [searchParams])
 
-  const run = useCallback(async () => {
-    if (!aId || !bId) return
-    setError(null)
-    const [cmp, ca, cb] = await Promise.all([
-      api<CompareCompendiumResponse>(
-        `/characters/${encodeURIComponent(aId)}/compare/${encodeURIComponent(bId)}`,
-        { timeoutMs: LONG_HTTP_REQUEST_TIMEOUT_MS },
-      ),
-      api<PublicCharacter>(`/characters/${encodeURIComponent(aId)}`),
-      api<PublicCharacter>(`/characters/${encodeURIComponent(bId)}`),
-    ])
-    if (cmp.error) {
-      setError(cmp.error)
-      setResult(null)
-      setNameA(null)
-      setNameB(null)
-      return
+  useEffect(() => {
+    let show = true
+    try {
+      show = localStorage.getItem(COMPARE_START_HERE_KEY) !== '1'
+    } catch {
+      /* private mode */
     }
-    setResult(cmp.data ?? null)
-    setNameA(ca.data?.name ?? null)
-    setNameB(cb.data?.name ?? null)
-    router.replace(`/compare?a=${encodeURIComponent(aId)}&b=${encodeURIComponent(bId)}`, {
-      scroll: false,
-    })
+    setStartHereVisible(show)
+  }, [])
+
+  const run = useCallback(async () => {
+    if (!aId) return
+    setError(null)
+    if (bId) {
+      const [cmp, ca, cb] = await Promise.all([
+        api<CompareCompendiumResponse>(
+          `/characters/${encodeURIComponent(aId)}/compare/${encodeURIComponent(bId)}`,
+          { timeoutMs: LONG_HTTP_REQUEST_TIMEOUT_MS },
+        ),
+        api<PublicCharacter>(`/characters/${encodeURIComponent(aId)}`),
+        api<PublicCharacter>(`/characters/${encodeURIComponent(bId)}`),
+      ])
+      if (cmp.error) {
+        setError(cmp.error)
+        setResult(null)
+        setNameA(null)
+        setNameB(null)
+        return
+      }
+      setResult(cmp.data ?? null)
+      setNameA(ca.data?.name ?? null)
+      setNameB(cb.data?.name ?? null)
+      router.replace(`/compare?a=${encodeURIComponent(aId)}&b=${encodeURIComponent(bId)}`, {
+        scroll: false,
+      })
+    } else {
+      const [cmp, ca] = await Promise.all([
+        api<CompareCompendiumResponse>(`/characters/${encodeURIComponent(aId)}/compare`, {
+          timeoutMs: LONG_HTTP_REQUEST_TIMEOUT_MS,
+        }),
+        api<PublicCharacter>(`/characters/${encodeURIComponent(aId)}`),
+      ])
+      if (cmp.error) {
+        setError(cmp.error)
+        setResult(null)
+        setNameA(null)
+        setNameB(null)
+        return
+      }
+      setResult(cmp.data ?? null)
+      setNameA(ca.data?.name ?? null)
+      setNameB(null)
+      router.replace(`/compare?a=${encodeURIComponent(aId)}`, { scroll: false })
+    }
   }, [aId, bId, router])
 
   useEffect(() => {
@@ -129,9 +174,17 @@ export function ComparePageInner() {
 
   useEffect(() => {
     if (!result) return
-    setAchievementSort({ column: 'name', direction: 'asc' })
-    setBestiarySort({ column: 'name', direction: 'asc' })
-    setBosstiarySort({ column: 'name', direction: 'asc' })
+    if (result.mode === 'solo') {
+      setAchievementSort({ column: 'populationPct', direction: 'desc' })
+      setBestiarySort({ column: 'populationPct', direction: 'desc' })
+      setBosstiarySort({ column: 'populationPct', direction: 'desc' })
+      setQuestSort({ column: 'populationPct', direction: 'desc' })
+    } else {
+      setAchievementSort({ column: 'name', direction: 'asc' })
+      setBestiarySort({ column: 'name', direction: 'asc' })
+      setBosstiarySort({ column: 'name', direction: 'asc' })
+      setQuestSort({ column: 'name', direction: 'asc' })
+    }
   }, [result])
 
   const q = filter.trim().toLowerCase()
@@ -141,9 +194,14 @@ export function ComparePageInner() {
     return result.achievements.rows.filter((r) => {
       if (!q) return true
       const label = r.displayName.toLowerCase()
-      return r.slug.toLowerCase().includes(q) || label.includes(q)
+      const catLabel = achievementCategoryLabel(r.category).toLowerCase()
+      return (
+        r.slug.toLowerCase().includes(q) ||
+        label.includes(q) ||
+        catLabel.includes(q)
+      )
     })
-  }, [result, q])
+  }, [result, q, achievementCategoryLabel])
 
   const filteredBestiaryRows = useMemo(() => {
     if (!result) return []
@@ -187,6 +245,15 @@ export function ComparePageInner() {
     })
   }, [result, q, bosstiaryName])
 
+  const filteredQuestRows = useMemo(() => {
+    if (!result) return []
+    return result.quests.rows.filter((r) => {
+      if (!q) return true
+      const label = r.displayName.toLowerCase()
+      return r.slug.toLowerCase().includes(q) || label.includes(q)
+    })
+  }, [result, q])
+
   const sortedAchievementRows = useMemo(() => {
     const rows = [...filteredAchievementRows]
     const slugKey = rows.map((r) => r.slug).join('\0')
@@ -201,6 +268,52 @@ export function ComparePageInner() {
       return sortByLocale(sa, sb)
     }
     const { column, direction } = achievementSort
+    const mul = direction === 'asc' ? 1 : -1
+    rows.sort((ra, rb) => {
+      let cmp = 0
+      switch (column) {
+        case 'name':
+          cmp = sortByLocale(ra.displayName, rb.displayName)
+          break
+        case 'category':
+          cmp = sortByLocale(
+            achievementCategoryLabel(ra.category),
+            achievementCategoryLabel(rb.category),
+          )
+          break
+        case 'onA':
+          cmp = +ra.onA - +rb.onA
+          break
+        case 'onB':
+          cmp = +ra.onB - +rb.onB
+          break
+        case 'populationPct':
+          cmp = ra.populationPct - rb.populationPct
+          break
+        default:
+          break
+      }
+      if (cmp !== 0) return cmp * mul
+      return tieSlug(ra.slug, rb.slug)
+    })
+    achievementOrderRef.current = new Map(rows.map((r, i) => [r.slug, i]))
+    return rows
+  }, [filteredAchievementRows, achievementSort, achievementCategoryLabel])
+
+  const sortedQuestRows = useMemo(() => {
+    const rows = [...filteredQuestRows]
+    const slugKey = rows.map((r) => r.slug).join('\0')
+    if (questSlugKeyRef.current !== slugKey) {
+      questSlugKeyRef.current = slugKey
+      questOrderRef.current = new Map(rows.map((r, i) => [r.slug, i]))
+    }
+    const tieSlug = (sa: string, sb: string) => {
+      const ia = questOrderRef.current.get(sa)
+      const ib = questOrderRef.current.get(sb)
+      if (ia !== undefined && ib !== undefined && ia !== ib) return ia - ib
+      return sortByLocale(sa, sb)
+    }
+    const { column, direction } = questSort
     const mul = direction === 'asc' ? 1 : -1
     rows.sort((ra, rb) => {
       let cmp = 0
@@ -223,9 +336,9 @@ export function ComparePageInner() {
       if (cmp !== 0) return cmp * mul
       return tieSlug(ra.slug, rb.slug)
     })
-    achievementOrderRef.current = new Map(rows.map((r, i) => [r.slug, i]))
+    questOrderRef.current = new Map(rows.map((r, i) => [r.slug, i]))
     return rows
-  }, [filteredAchievementRows, achievementSort])
+  }, [filteredQuestRows, questSort])
 
   const sortedBestiaryRows = useMemo(() => {
     const rows = [...filteredBestiaryRows]
@@ -321,6 +434,14 @@ export function ComparePageInner() {
     )
   }, [])
 
+  const toggleQuestSort = useCallback((key: AchievementSortKey) => {
+    setQuestSort((p) =>
+      p.column !== key
+        ? { column: key, direction: 'asc' }
+        : { column: key, direction: p.direction === 'asc' ? 'desc' : 'asc' },
+    )
+  }, [])
+
   const toggleBestiarySort = useCallback((key: HuntSortKey) => {
     setBestiarySort((p) =>
       p.column !== key
@@ -337,16 +458,54 @@ export function ComparePageInner() {
     )
   }, [])
 
+  const copyCompareLink = useCallback(() => {
+    if (typeof window === 'undefined') return
+    void navigator.clipboard.writeText(window.location.href).then(() => {
+      setShareCopied(true)
+      window.setTimeout(() => setShareCopied(false), 2000)
+    })
+  }, [])
+
   const labelA = nameA ?? t('labelA')
   const labelB = nameB ?? t('labelB')
+  const soloMode = result?.mode === 'solo'
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-8 md:space-y-10">
-      <PageHeader
-        eyebrow={t('eyebrow')}
-        title={t('title')}
-        description={t('description')}
-      />
+      <PageHeader eyebrow={t('eyebrow')} title={t('title')} description={t('description')}>
+        {aId ? (
+          <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={copyCompareLink}>
+            {shareCopied ? t('copyShareLinkDone') : t('copyShareLink')}
+          </Button>
+        ) : null}
+      </PageHeader>
+
+      {startHereVisible ? (
+        <Card className="border-2 border-dashed border-border bg-muted/15">
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1 text-sm">
+              <p className="font-semibold">{t('startHereTitle')}</p>
+              <p className="text-muted-foreground">{t('startHereBody')}</p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="shrink-0"
+              onClick={() => {
+                try {
+                  localStorage.setItem(COMPARE_START_HERE_KEY, '1')
+                } catch {
+                  /* ignore */
+                }
+                setStartHereVisible(false)
+              }}
+            >
+              {t('startHereDismiss')}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card className="relative z-30 overflow-visible">
         <CardHeader>
@@ -362,7 +521,7 @@ export function ComparePageInner() {
               placeholder={tc('placeholder')}
             />
             <CharacterSearchInput
-              label={t('labelB')}
+              label={t('labelBOptional')}
               valueId={bId}
               onValueIdChange={setBId}
               placeholder={tc('placeholder')}
@@ -371,11 +530,11 @@ export function ComparePageInner() {
           <Button
             type="button"
             onClick={() => void run()}
-            disabled={!aId || !bId}
+            disabled={!aId}
             size="lg"
             className="shrink-0 w-full lg:w-auto"
           >
-            {t('compare')}
+            {bId ? t('compare') : t('compareCatalog')}
           </Button>
         </CardContent>
       </Card>
@@ -389,12 +548,18 @@ export function ComparePageInner() {
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    {t('versus')}
+                    {soloMode ? t('catalogTitle') : t('versus')}
                   </p>
                   <p className="mt-1 text-lg font-bold tracking-tight text-foreground md:text-xl">
-                    <span className="text-primary">{labelA}</span>
-                    <span className="mx-2 text-muted-foreground">{t('vs')}</span>
-                    <span className="text-primary">{labelB}</span>
+                    {soloMode ? (
+                      <span className="text-primary">{labelA}</span>
+                    ) : (
+                      <>
+                        <span className="text-primary">{labelA}</span>
+                        <span className="mx-2 text-muted-foreground">{t('vs')}</span>
+                        <span className="text-primary">{labelB}</span>
+                      </>
+                    )}
                   </p>
                   <p className="mt-2 max-w-prose text-sm text-muted-foreground">{t('populationFooter')}</p>
                 </div>
@@ -416,6 +581,7 @@ export function ComparePageInner() {
                   ['achievements', t('tabAchievements')],
                   ['bestiary', t('tabBestiary')],
                   ['bosstiary', t('tabBosstiary')],
+                  ['quests', t('tabQuests')],
                 ] as const
               ).map(([key, lab]) => (
                 <Button
@@ -445,11 +611,16 @@ export function ComparePageInner() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">{t('tabAchievements')}</CardTitle>
                 <CardDescription>
-                  {t('tabSummary', {
-                    a: result.achievements.totalA.toLocaleString(),
-                    b: result.achievements.totalB.toLocaleString(),
-                    both: result.achievements.both.length.toLocaleString(),
-                  })}
+                  {soloMode
+                    ? t('tabSummarySolo', {
+                        owned: result.achievements.totalA.toLocaleString(),
+                        total: result.achievements.rows.length.toLocaleString(),
+                      })
+                    : t('tabSummary', {
+                        a: result.achievements.totalA.toLocaleString(),
+                        b: result.achievements.totalB.toLocaleString(),
+                        both: result.achievements.both.length.toLocaleString(),
+                      })}
                 </CardDescription>
               </CardHeader>
               <div className="w-full overflow-x-auto">
@@ -465,6 +636,14 @@ export function ComparePageInner() {
                         className="min-w-[12rem]"
                       />
                       <CompareSortableHead
+                        column="category"
+                        sortKey={achievementSort.column}
+                        direction={achievementSort.direction}
+                        onSort={toggleAchievementSort}
+                        label={t('colCategory')}
+                        className="min-w-[9rem]"
+                      />
+                      <CompareSortableHead
                         column="onA"
                         sortKey={achievementSort.column}
                         direction={achievementSort.direction}
@@ -473,15 +652,17 @@ export function ComparePageInner() {
                         className="w-24"
                         align="center"
                       />
-                      <CompareSortableHead
-                        column="onB"
-                        sortKey={achievementSort.column}
-                        direction={achievementSort.direction}
-                        onSort={toggleAchievementSort}
-                        label={labelB}
-                        className="w-24"
-                        align="center"
-                      />
+                      {!soloMode ? (
+                        <CompareSortableHead
+                          column="onB"
+                          sortKey={achievementSort.column}
+                          direction={achievementSort.direction}
+                          onSort={toggleAchievementSort}
+                          label={labelB}
+                          className="w-24"
+                          align="center"
+                        />
+                      ) : null}
                       <CompareSortableHead
                         column="populationPct"
                         sortKey={achievementSort.column}
@@ -504,12 +685,17 @@ export function ComparePageInner() {
                             <span className="font-medium text-foreground">{r.displayName}</span>
                           </AchievementSpoilerTooltip>
                         </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {achievementCategoryLabel(r.category)}
+                        </TableCell>
                         <TableCell className="text-center text-lg">
                           {r.onA ? t('markYes') : t('markNo')}
                         </TableCell>
-                        <TableCell className="text-center text-lg">
-                          {r.onB ? t('markYes') : t('markNo')}
-                        </TableCell>
+                        {!soloMode ? (
+                          <TableCell className="text-center text-lg">
+                            {r.onB ? t('markYes') : t('markNo')}
+                          </TableCell>
+                        ) : null}
                         <TableCell className="text-end tabular-nums text-muted-foreground">
                           {formatPopulationPercent(r.populationPct)}
                         </TableCell>
@@ -526,11 +712,16 @@ export function ComparePageInner() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">{t('tabBestiary')}</CardTitle>
                 <CardDescription>
-                  {t('tabSummary', {
-                    a: result.bestiary.totalA.toLocaleString(),
-                    b: result.bestiary.totalB.toLocaleString(),
-                    both: result.bestiary.both.length.toLocaleString(),
-                  })}
+                  {soloMode
+                    ? t('tabSummarySolo', {
+                        owned: result.bestiary.totalA.toLocaleString(),
+                        total: result.bestiary.rows.length.toLocaleString(),
+                      })
+                    : t('tabSummary', {
+                        a: result.bestiary.totalA.toLocaleString(),
+                        b: result.bestiary.totalB.toLocaleString(),
+                        both: result.bestiary.both.length.toLocaleString(),
+                      })}
                 </CardDescription>
               </CardHeader>
               <div className="w-full overflow-x-auto">
@@ -553,14 +744,16 @@ export function ComparePageInner() {
                         label={labelA}
                         className="min-w-[8rem]"
                       />
-                      <CompareSortableHead
-                        column="sideB"
-                        sortKey={bestiarySort.column}
-                        direction={bestiarySort.direction}
-                        onSort={toggleBestiarySort}
-                        label={labelB}
-                        className="min-w-[8rem]"
-                      />
+                      {!soloMode ? (
+                        <CompareSortableHead
+                          column="sideB"
+                          sortKey={bestiarySort.column}
+                          direction={bestiarySort.direction}
+                          onSort={toggleBestiarySort}
+                          label={labelB}
+                          className="min-w-[8rem]"
+                        />
+                      ) : null}
                       <CompareSortableHead
                         column="populationPct"
                         sortKey={bestiarySort.column}
@@ -598,19 +791,21 @@ export function ComparePageInner() {
                             <span className="text-muted-foreground">{t('markDash')}</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-sm">
-                          {r.b ? (
-                            <span>
-                              {t('stepKills', {
-                                step: r.b.step,
-                                kills: r.b.kills.toLocaleString(),
-                              })}
-                              {r.b.masteryUnlocked ? ` · ${t('mastery')}` : ''}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">{t('markDash')}</span>
-                          )}
-                        </TableCell>
+                        {!soloMode ? (
+                          <TableCell className="text-sm">
+                            {r.b ? (
+                              <span>
+                                {t('stepKills', {
+                                  step: r.b.step,
+                                  kills: r.b.kills.toLocaleString(),
+                                })}
+                                {r.b.masteryUnlocked ? ` · ${t('mastery')}` : ''}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">{t('markDash')}</span>
+                            )}
+                          </TableCell>
+                        ) : null}
                         <TableCell className="text-end tabular-nums text-muted-foreground">
                           {formatPopulationPercent(r.populationPct)}
                         </TableCell>
@@ -627,11 +822,16 @@ export function ComparePageInner() {
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">{t('tabBosstiary')}</CardTitle>
                 <CardDescription>
-                  {t('tabSummary', {
-                    a: result.bosstiary.totalA.toLocaleString(),
-                    b: result.bosstiary.totalB.toLocaleString(),
-                    both: result.bosstiary.both.length.toLocaleString(),
-                  })}
+                  {soloMode
+                    ? t('tabSummarySolo', {
+                        owned: result.bosstiary.totalA.toLocaleString(),
+                        total: result.bosstiary.rows.length.toLocaleString(),
+                      })
+                    : t('tabSummary', {
+                        a: result.bosstiary.totalA.toLocaleString(),
+                        b: result.bosstiary.totalB.toLocaleString(),
+                        both: result.bosstiary.both.length.toLocaleString(),
+                      })}
                 </CardDescription>
               </CardHeader>
               <div className="w-full overflow-x-auto">
@@ -654,14 +854,16 @@ export function ComparePageInner() {
                         label={labelA}
                         className="min-w-[8rem]"
                       />
-                      <CompareSortableHead
-                        column="sideB"
-                        sortKey={bosstiarySort.column}
-                        direction={bosstiarySort.direction}
-                        onSort={toggleBosstiarySort}
-                        label={labelB}
-                        className="min-w-[8rem]"
-                      />
+                      {!soloMode ? (
+                        <CompareSortableHead
+                          column="sideB"
+                          sortKey={bosstiarySort.column}
+                          direction={bosstiarySort.direction}
+                          onSort={toggleBosstiarySort}
+                          label={labelB}
+                          className="min-w-[8rem]"
+                        />
+                      ) : null}
                       <CompareSortableHead
                         column="populationPct"
                         sortKey={bosstiarySort.column}
@@ -693,13 +895,105 @@ export function ComparePageInner() {
                             <span className="text-muted-foreground">{t('markDash')}</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-sm">
-                          {r.b ? (
-                            t('stepKills', { step: r.b.step, kills: r.b.kills.toLocaleString() })
-                          ) : (
-                            <span className="text-muted-foreground">{t('markDash')}</span>
-                          )}
+                        {!soloMode ? (
+                          <TableCell className="text-sm">
+                            {r.b ? (
+                              t('stepKills', { step: r.b.step, kills: r.b.kills.toLocaleString() })
+                            ) : (
+                              <span className="text-muted-foreground">{t('markDash')}</span>
+                            )}
+                          </TableCell>
+                        ) : null}
+                        <TableCell className="text-end tabular-nums text-muted-foreground">
+                          {formatPopulationPercent(r.populationPct)}
                         </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          ) : null}
+
+          {tab === 'quests' ? (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">{t('tabQuests')}</CardTitle>
+                <CardDescription>
+                  {soloMode
+                    ? t('tabSummarySolo', {
+                        owned: result.quests.totalA.toLocaleString(),
+                        total: result.quests.rows.length.toLocaleString(),
+                      })
+                    : t('tabSummary', {
+                        a: result.quests.totalA.toLocaleString(),
+                        b: result.quests.totalB.toLocaleString(),
+                        both: result.quests.both.length.toLocaleString(),
+                      })}
+                </CardDescription>
+              </CardHeader>
+              <div className="w-full overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <CompareSortableHead
+                        column="name"
+                        sortKey={questSort.column}
+                        direction={questSort.direction}
+                        onSort={toggleQuestSort}
+                        label={t('colName')}
+                        className="min-w-[12rem]"
+                      />
+                      <CompareSortableHead
+                        column="onA"
+                        sortKey={questSort.column}
+                        direction={questSort.direction}
+                        onSort={toggleQuestSort}
+                        label={labelA}
+                        className="w-24"
+                        align="center"
+                      />
+                      {!soloMode ? (
+                        <CompareSortableHead
+                          column="onB"
+                          sortKey={questSort.column}
+                          direction={questSort.direction}
+                          onSort={toggleQuestSort}
+                          label={labelB}
+                          className="w-24"
+                          align="center"
+                        />
+                      ) : null}
+                      <CompareSortableHead
+                        column="populationPct"
+                        sortKey={questSort.column}
+                        direction={questSort.direction}
+                        onSort={toggleQuestSort}
+                        label={t('colGlobalPct')}
+                        className="w-28"
+                        align="end"
+                      />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedQuestRows.map((r) => (
+                      <TableRow key={r.slug}>
+                        <TableCell>
+                          <AchievementSpoilerTooltip
+                            spoiler={r.legend}
+                            triggerClassName="font-medium text-foreground border-muted-foreground/40"
+                          >
+                            <span className="font-medium text-foreground">{r.displayName}</span>
+                          </AchievementSpoilerTooltip>
+                        </TableCell>
+                        <TableCell className="text-center text-lg">
+                          {r.onA ? t('markYes') : t('markNo')}
+                        </TableCell>
+                        {!soloMode ? (
+                          <TableCell className="text-center text-lg">
+                            {r.onB ? t('markYes') : t('markNo')}
+                          </TableCell>
+                        ) : null}
                         <TableCell className="text-end tabular-nums text-muted-foreground">
                           {formatPopulationPercent(r.populationPct)}
                         </TableCell>

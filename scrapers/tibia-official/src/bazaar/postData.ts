@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio'
-import { parseBazaarMountTradeGifUrl, parseBazaarOutfitTradeGifUrl } from '@tibiagram/shared'
+import { parseBazaarMountTradeGifUrl, parseBazaarOutfitTradeGifUrl } from '@tibia-true-face/shared'
 
 const itemQuantityRegex = /^[0-9]+(,[0-9]+)*x /
 

@@ -213,6 +213,8 @@ type PointStatDisplayProps = {
   value: string | number | null | undefined
   className?: string
   valueWrap?: boolean
+  /** When set (e.g. from global point-stat snapshot), overrides the default per-kind color. */
+  toneOverride?: AuctionStatTone
 }
 
 function CharacterPointStatDisplay({
@@ -220,9 +222,11 @@ function CharacterPointStatDisplay({
   value,
   className,
   valueWrap,
+  toneOverride,
 }: PointStatDisplayProps) {
   const t = useTranslations('profile')
   const meta = POINT_META[kind]
+  const tone = toneOverride ?? meta.tone
   const tooltipLabel = t(TITLE_KEY[kind])
   const v =
     typeof value === 'number'
@@ -234,7 +238,7 @@ function CharacterPointStatDisplay({
     <CharacterCompactStatTile
       iconSrc={meta.iconSrc}
       tooltipLabel={tooltipLabel}
-      tone={meta.tone}
+      tone={tone}
       value={v}
       className={className}
       valueWrap={valueWrap}

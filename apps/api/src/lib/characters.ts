@@ -3,16 +3,26 @@ import {
   getEffectiveAchievementSlugs,
   getEffectiveBestiaryProgress,
   getEffectiveBosstiaryProgress,
+  getEffectiveQuestKeys,
   getRarityCatalogPctsForMetric,
+  getRarityPopulationSnapshot,
   loadCharacterInputCompendium,
   replaceCharacterInputCompendium,
   type Db,
-} from '@tibiagram/db'
-import { characterData, characters, userCharacters } from '@tibiagram/db/schema'
-import { resolveAchievementCatalogEntry } from '@tibiagram/shared/catalog/achievementCatalogLookup'
+} from '@tibia-true-face/db'
+import { characterData, characters, userCharacters } from '@tibia-true-face/db/schema'
+import { resolveAchievementCatalogEntry } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
+import {
+  auctionQuestKeysMatchWikiEntry,
+  buildWikiQuestEntryByAuctionKeyMap,
+  canonicalAuctionQuestSlugSet,
+  questPopulationPctForWikiEntry,
+  resolveQuestCatalogEntryForAuctionKey,
+} from '@tibia-true-face/shared/catalog/questCatalogLookup'
 import {
   CHARACTER_PROVENANCE,
   mergeCharacterProvenance,
+  type AchievementCategory,
   type BestiaryProgress,
   type BosstiaryProgress,
   mergeBestiaryProgress,
@@ -23,13 +33,13 @@ import {
   newVerificationToken,
   normalizeSnowflakeInput,
   parseTibiaAchievementPaste,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 import {
   type TibiaDataCharacterSnapshotFields,
   fetchTibiaDataCharacter,
-} from '@tibiagram/tibia-data'
+} from '@tibia-true-face/tibia-data'
 
-import { getPublicWikiCatalog } from '@tibiagram/tibia-wiki'
+import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 
 function snapshotToCharacterTibiaDataRow(
   characterId: string,
@@ -238,6 +248,67 @@ export async function verifyUserCharacter(
   return { ok: true as const }
 }
 
+/** Re-fetch Tibia Data API `/character/:name` and attach a fresh `character_data` snapshot. */
+export async function refreshCharacterFromTibiaData(
+  db: Db,
+  userId: string,
+  characterId: string,
+) {
+  let cid: string
+  try {
+    cid = normalizeSnowflakeInput(characterId)
+  } catch {
+    return { ok: false as const, error: 'invalid_id' }
+  }
+
+  const [link] = await db
+    .select()
+    .from(userCharacters)
+    .where(
+      and(
+        eq(userCharacters.userId, userId),
+        eq(userCharacters.characterId, cid),
+      ),
+    )
+    .limit(1)
+
+  if (!link?.verifiedAt) {
+    return { ok: false as const, error: 'not_verified' }
+  }
+
+  const [ch] = await db
+    .select()
+    .from(characters)
+    .where(eq(characters.id, cid))
+    .limit(1)
+  if (!ch) return { ok: false as const, error: 'character_missing' }
+
+  const full = await fetchTibiaDataCharacter(ch.name)
+  const now = new Date()
+  if (!full) {
+    return { ok: false as const, error: 'tibia_data_not_found' }
+  }
+
+  const [ctd] = await db
+    .insert(characterData)
+    .values(snapshotToCharacterTibiaDataRow(ch.id, full.snapshot, now))
+    .returning()
+
+  const prov = mergeCharacterProvenance(ch.provenance, CHARACTER_PROVENANCE.tibiaData)
+
+  await db
+    .update(characters)
+    .set({
+      characterDataId: ctd!.id,
+      provenance: prov,
+      sourceUpdatedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(characters.id, cid))
+
+  return { ok: true as const }
+}
+
 export async function applyAchievementPaste(
   db: Db,
   userId: string,
@@ -418,6 +489,7 @@ function bosstiarySlugMapFromProgress(p: BosstiaryProgress | null): Map<
 }
 
 export type CompareCompendiumResult = {
+  mode: 'duo' | 'solo'
   totalCharacters: number
   achievements: {
     totalA: number
@@ -432,6 +504,7 @@ export type CompareCompendiumResult = {
       onB: boolean
       displayName: string
       spoiler: string | null
+      category: AchievementCategory
     }[]
   }
   bestiary: {
@@ -464,6 +537,21 @@ export type CompareCompendiumResult = {
       b: { step: number; kills: number } | null
     }[]
   }
+  quests: {
+    totalA: number
+    totalB: number
+    onlyA: string[]
+    onlyB: string[]
+    both: string[]
+    rows: {
+      slug: string
+      populationPct: number
+      onA: boolean
+      onB: boolean
+      displayName: string
+      legend: string | null
+    }[]
+  }
 }
 
 export async function compareCharacters(
@@ -490,6 +578,8 @@ export async function compareCharacters(
     [totRow],
     setAchA,
     setAchB,
+    setQuestA,
+    setQuestB,
     progBestA,
     progBestB,
     progBossA,
@@ -498,6 +588,8 @@ export async function compareCharacters(
     db.select({ n: count() }).from(characters),
     getEffectiveAchievementSlugs(db, a),
     getEffectiveAchievementSlugs(db, b),
+    getEffectiveQuestKeys(db, a),
+    getEffectiveQuestKeys(db, b),
     getEffectiveBestiaryProgress(db, a),
     getEffectiveBestiaryProgress(db, b),
     getEffectiveBosstiaryProgress(db, a),
@@ -529,13 +621,30 @@ export async function compareCharacters(
   const bothBoss = [...setBossA].filter((s) => setBossB.has(s)).sort((x, y) => x.localeCompare(y))
   const bossSlugs = [...new Set([...setBossA, ...setBossB])]
 
-  const [achPop, bestPop, bossPop] = await Promise.all([
+  const questSlugs = [...new Set([...setQuestA, ...setQuestB])]
+
+  const [achPop, bestPop, bossPop, questPop] = await Promise.all([
     getRarityCatalogPctsForMetric(db, 'achievement', achSlugs, totalCharacters),
     getRarityCatalogPctsForMetric(db, 'bestiary', bestSlugs, totalCharacters),
     getRarityCatalogPctsForMetric(db, 'bosstiary', bossSlugs, totalCharacters),
+    getRarityCatalogPctsForMetric(db, 'quest', questSlugs, totalCharacters),
   ])
 
   const wiki = getPublicWikiCatalog()
+  const questAuctionMap = buildWikiQuestEntryByAuctionKeyMap(wiki)
+
+  const canonQuestA = canonicalAuctionQuestSlugSet(setQuestA, questAuctionMap)
+  const canonQuestB = canonicalAuctionQuestSlugSet(setQuestB, questAuctionMap)
+  const onlyQuestA = [...canonQuestA]
+    .filter((s) => !canonQuestB.has(s))
+    .sort((x, y) => x.localeCompare(y))
+  const onlyQuestB = [...canonQuestB]
+    .filter((s) => !canonQuestA.has(s))
+    .sort((x, y) => x.localeCompare(y))
+  const bothQuest = [...canonQuestA]
+    .filter((s) => canonQuestB.has(s))
+    .sort((x, y) => x.localeCompare(y))
+
   const achRows = [...new Set([...setAchA, ...setAchB])]
     .sort((x, y) => x.localeCompare(y))
     .map((slug) => {
@@ -547,6 +656,7 @@ export async function compareCharacters(
         onB: setAchB.has(slug),
         displayName: entry?.name ?? slug,
         spoiler: entry?.spoiler ?? null,
+        category: entry?.category ?? 'misc',
       }
     })
 
@@ -592,7 +702,46 @@ export async function compareCharacters(
       }
     })
 
+  type QuestAgg = {
+    canon: string
+    entry: ReturnType<typeof resolveQuestCatalogEntryForAuctionKey>
+    rawKeys: Set<string>
+    onA: boolean
+    onB: boolean
+  }
+  const questAggs = new Map<string, QuestAgg>()
+  for (const k of questSlugs) {
+    const entry = resolveQuestCatalogEntryForAuctionKey(wiki, k, questAuctionMap)
+    const canon = entry?.slug ?? k
+    let agg = questAggs.get(canon)
+    if (!agg) {
+      agg = { canon, entry, rawKeys: new Set(), onA: false, onB: false }
+      questAggs.set(canon, agg)
+    }
+    agg.rawKeys.add(k)
+    if (setQuestA.has(k)) agg.onA = true
+    if (setQuestB.has(k)) agg.onB = true
+  }
+
+  const questRows = [...questAggs.values()]
+    .sort((a, b) => a.canon.localeCompare(b.canon))
+    .map((agg) => {
+      let pct = 0
+      for (const rk of agg.rawKeys) {
+        pct = Math.max(pct, questPop.get(rk) ?? 0)
+      }
+      return {
+        slug: agg.canon,
+        populationPct: pct,
+        onA: agg.onA,
+        onB: agg.onB,
+        displayName: agg.entry?.name ?? agg.canon,
+        legend: agg.entry?.legend ?? null,
+      }
+    })
+
   return {
+    mode: 'duo',
     totalCharacters,
     achievements: {
       totalA: setAchA.size,
@@ -617,6 +766,166 @@ export async function compareCharacters(
       onlyB: onlyBossB,
       both: bothBoss,
       rows: bossRows,
+    },
+    quests: {
+      totalA: setQuestA.size,
+      totalB: setQuestB.size,
+      onlyA: onlyQuestA,
+      onlyB: onlyQuestB,
+      both: bothQuest,
+      rows: questRows,
+    },
+  }
+}
+
+/**
+ * Full TibiaWiki catalog rows with this character's progress and global population % (rarity snapshot).
+ */
+export async function compareCharacterWithCatalog(db: Db, aId: string): Promise<CompareCompendiumResult> {
+  let a: string
+  try {
+    a = normalizeSnowflakeInput(aId)
+  } catch {
+    throw new Error('invalid_id')
+  }
+
+  const [exists] = await db
+    .select({ id: characters.id })
+    .from(characters)
+    .where(eq(characters.id, a))
+    .limit(1)
+  if (!exists) throw new Error('invalid_id')
+
+  const [[totRow], snapshot, setAchA, setQuestA, progBestA, progBossA] = await Promise.all([
+    db.select({ n: count() }).from(characters),
+    getRarityPopulationSnapshot(db),
+    getEffectiveAchievementSlugs(db, a),
+    getEffectiveQuestKeys(db, a),
+    getEffectiveBestiaryProgress(db, a),
+    getEffectiveBosstiaryProgress(db, a),
+  ])
+  const totalCharacters = Number(totRow?.n ?? 0)
+
+  const achPct = snapshot.byMetric.achievement
+  const questPct = snapshot.byMetric.quest
+  const bestPct = snapshot.byMetric.bestiary
+  const bossPct = snapshot.byMetric.bosstiary
+
+  const wiki = getPublicWikiCatalog()
+  const questAuctionKeysLower = new Set([...setQuestA].map((k) => k.toLowerCase()))
+
+  const mapBestA = bestiarySlugMapFromProgress(progBestA)
+  const mapBossA = bosstiarySlugMapFromProgress(progBossA)
+  const setBestA = new Set(mapBestA.keys())
+  const setBossA = new Set(mapBossA.keys())
+
+  const achSeen = new Set<string>()
+  const achRows: CompareCompendiumResult['achievements']['rows'] = []
+  for (const entry of wiki.achievements) {
+    const slug = entry.slug
+    if (achSeen.has(slug)) continue
+    achSeen.add(slug)
+    achRows.push({
+      slug,
+      populationPct: achPct[slug] ?? 0,
+      onA: setAchA.has(slug),
+      onB: false,
+      displayName: entry.name ?? slug,
+      spoiler: entry.spoiler ?? null,
+      category: entry.category,
+    })
+  }
+  achRows.sort((x, y) => x.slug.localeCompare(y.slug))
+
+  const questSeen = new Set<string>()
+  const questRows: CompareCompendiumResult['quests']['rows'] = []
+  for (const entry of wiki.quests) {
+    const slug = entry.slug
+    if (questSeen.has(slug)) continue
+    questSeen.add(slug)
+    questRows.push({
+      slug,
+      populationPct: questPopulationPctForWikiEntry(questPct, entry),
+      onA: auctionQuestKeysMatchWikiEntry(questAuctionKeysLower, entry),
+      onB: false,
+      displayName: entry.name ?? slug,
+      legend: entry.legend ?? null,
+    })
+  }
+  questRows.sort((x, y) => x.slug.localeCompare(y.slug))
+
+  const bestSeen = new Set<string>()
+  const bestRows: CompareCompendiumResult['bestiary']['rows'] = []
+  for (const entry of wiki.bestiary) {
+    const slug = entry.slug
+    if (bestSeen.has(slug)) continue
+    bestSeen.add(slug)
+    const ra = mapBestA.get(slug)
+    bestRows.push({
+      slug,
+      populationPct: bestPct[slug] ?? 0,
+      displayNameA: ra?.displayName ?? null,
+      displayNameB: null,
+      a: ra
+        ? { step: ra.step, kills: ra.kills, masteryUnlocked: ra.masteryUnlocked }
+        : null,
+      b: null,
+    })
+  }
+  bestRows.sort((x, y) => x.slug.localeCompare(y.slug))
+
+  const bossSeen = new Set<string>()
+  const bossRows: CompareCompendiumResult['bosstiary']['rows'] = []
+  for (const entry of wiki.bosstiary) {
+    const slug = entry.slug
+    if (bossSeen.has(slug)) continue
+    bossSeen.add(slug)
+    const ra = mapBossA.get(slug)
+    bossRows.push({
+      slug,
+      populationPct: bossPct[slug] ?? 0,
+      displayNameA: ra?.displayName ?? null,
+      displayNameB: null,
+      a: ra ? { step: ra.step, kills: ra.kills } : null,
+      b: null,
+    })
+  }
+  bossRows.sort((x, y) => x.slug.localeCompare(y.slug))
+
+  return {
+    mode: 'solo',
+    totalCharacters,
+    achievements: {
+      totalA: setAchA.size,
+      totalB: 0,
+      onlyA: [],
+      onlyB: [],
+      both: [],
+      rows: achRows,
+    },
+    bestiary: {
+      totalA: setBestA.size,
+      totalB: 0,
+      onlyA: [],
+      onlyB: [],
+      both: [],
+      rows: bestRows,
+    },
+    bosstiary: {
+      totalA: setBossA.size,
+      totalB: 0,
+      onlyA: [],
+      onlyB: [],
+      both: [],
+      rows: bossRows,
+    },
+    quests: {
+      totalA: setQuestA.size,
+      totalB: 0,
+      onlyA: [],
+      onlyB: [],
+      both: [],
+      rows: questRows,
     },
   }
 }

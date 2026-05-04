@@ -1,11 +1,11 @@
 import { and, eq } from 'drizzle-orm'
-import type { ParsedBazaarAuction } from '@tibiagram/tibia-official'
+import type { ParsedBazaarAuction } from '@tibia-true-face/tibia-official'
 import {
   mergeBestiaryProgress,
   mergeBosstiaryProgress,
   normalizeBestiaryEntrySlug,
   normalizeBosstiaryEntrySlug,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
   auctionFeaturedItems,

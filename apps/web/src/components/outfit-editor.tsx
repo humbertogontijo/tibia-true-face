@@ -43,6 +43,9 @@ import {
 
 const TIBIA_WIKI_OUTFITER = 'https://tibia.fandom.com/wiki/Outfiter'
 
+/** Radix Select reserves `""` for clearing; mount ids are numeric only. */
+const MOUNT_SELECT_NONE = '__mount_none__'
+
 const SLOT_TAB_KEYS: { key: keyof TibiaOutfitColors; labelKey: string; short: string }[] = [
   { key: 'head', labelKey: 'slotHead', short: 'H' },
   { key: 'primary', labelKey: 'slotPrimary', short: 'B' },
@@ -125,6 +128,11 @@ export function OutfitEditor({
       .map((m) => ({ id: m.mount_id!, label: m.name }))
       .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }))
   }, [catalog])
+  const mountSelectValue = useMemo(() => {
+    const id = mountId?.trim()
+    return id ? id : MOUNT_SELECT_NONE
+  }, [mountId])
+
   const mountLabel = useMemo(() => {
     const id = mountId?.trim()
     if (!id) return null
@@ -316,17 +324,16 @@ export function OutfitEditor({
             <div className="space-y-1.5">
               <Label htmlFor="oe-mount">{t('mountLabel')}</Label>
               <Select
-                value={mountId ?? ''}
+                value={mountSelectValue}
                 onValueChange={(v) => {
-                  const s = v ?? ''
-                  setMountId(s === '' ? null : s)
+                  setMountId(v === MOUNT_SELECT_NONE ? null : (v ?? null))
                 }}
               >
                 <SelectTrigger id="oe-mount">
                   <SelectValue placeholder={t('mountNone')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">{t('mountNone')}</SelectItem>
+                  <SelectItem value={MOUNT_SELECT_NONE}>{t('mountNone')}</SelectItem>
                   {mountChoices.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
                       {m.label}

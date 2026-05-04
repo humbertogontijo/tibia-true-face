@@ -1,10 +1,11 @@
 import type { CharacterCardModel } from '@/components/character-card-types'
 import type { BazaarAuctionListCharacter } from '@/lib/characterProfileTypes'
 import type { BazaarListFilters } from '@/lib/bazaar-auctions-query'
-import type { OutfitCatalogEntry } from '@tibiagram/shared'
+import type { OutfitCatalogEntry } from '@tibia-true-face/shared'
 
 export type BazaarAuctionRow = {
   auctionId: number
+  /** Tibia Coins (Char Bazaar), not gold. */
   bidValue: number | null
   hasBeenBidded: boolean | null
   auctionEnd: string | null
@@ -70,6 +71,7 @@ export function auctionToCardModel(row: BazaarAuctionRow): CharacterCardModel {
     animusMasteries: row.character.animusMasteries,
     transfer: row.character.transfer,
     outfit: row.character.outfit,
+    pointStatSnapshot: row.character.pointStatSnapshot,
   }
 }
 

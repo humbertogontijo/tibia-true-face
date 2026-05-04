@@ -1,4 +1,4 @@
-import { createDb } from '@tibiagram/db'
+import { createDb } from '@tibia-true-face/db'
 
 const url = process.env.DATABASE_URL
 if (!url) {

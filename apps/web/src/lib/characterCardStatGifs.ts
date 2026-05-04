@@ -13,3 +13,9 @@ export const CHARACTER_CARD_STAT_GIFS = {
   battleye_green: '/static/battleye_green.gif',
   battleye_yellow: '/static/battleye_yellow.gif',
 } as const
+
+/** Bazaar auction meta row icons (`apps/web/public/static/*.gif`). */
+export const BAZAAR_AUCTION_META_GIFS = {
+  auctionEnd: '/static/character_trade.gif',
+  bid: '/static/tibia_coin.gif',
+} as const

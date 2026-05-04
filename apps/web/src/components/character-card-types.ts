@@ -1,4 +1,4 @@
-import type { CharacterOutfit } from '@tibiagram/shared'
+import type { CharacterOutfit, PublicPointStatSnapshot } from '@tibia-true-face/shared'
 import type { ReactNode } from 'react'
 
 /** Shared shape for account list and public profile header card */
@@ -20,6 +20,8 @@ export type CharacterCardModel = {
   /** Bazaar listing: show transfer badge next to world */
   transfer?: boolean | null
   outfit: CharacterOutfit | null
+  /** Global point-stat snapshot (worker); tints stat tiles when present. */
+  pointStatSnapshot?: PublicPointStatSnapshot
   /** Account-linked characters only; omitted on public profile */
   verifiedAt?: string | null
 }

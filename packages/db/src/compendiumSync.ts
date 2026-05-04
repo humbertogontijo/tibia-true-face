@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm'
-import type { BestiaryEntry, BestiaryProgress, BosstiaryProgress } from '@tibiagram/shared'
+import type { BestiaryEntry, BestiaryProgress, BosstiaryProgress } from '@tibia-true-face/shared'
 import {
   normalizeBestiaryEntrySlug,
   normalizeBosstiaryEntrySlug,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
   compendiumAchievements,

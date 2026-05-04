@@ -3,22 +3,23 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
-import { Menu, X } from 'lucide-react'
+import { LogOut, Menu, UserCircle, X } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
 import { Link, usePathname } from '@/i18n/navigation'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { AppPreferencesMenu } from '@/components/app-preferences-menu'
 import { ThemeToggleButton } from '@/components/theme-toggle-button'
 import { cn } from '@/lib/utils'
 
-const navPaths = [
-  { href: '/account' as const, labelKey: 'account' as const },
-  { href: '/characters' as const, labelKey: 'characters' as const },
+const mainNavPaths = [
   { href: '/bazaar' as const, labelKey: 'bazaar' as const },
-  { href: '/bosses' as const, labelKey: 'bosses' as const },
+  { href: '/characters' as const, labelKey: 'characters' as const },
   { href: '/compare' as const, labelKey: 'compare' as const },
-]
+  { href: '/statistics' as const, labelKey: 'statistics' as const },
+  { href: '/bosses' as const, labelKey: 'bosses' as const },
+] as const
+
+const accountHref = '/account' as const
 
 export function Nav() {
   const t = useTranslations('nav')
@@ -27,6 +28,11 @@ export function Nav() {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
+
+  const accountActive =
+    pathname === accountHref || pathname.startsWith(`${accountHref}/`)
+  const signInActive = pathname === '/login' || pathname === accountHref
+  const registerActive = pathname === '/register'
 
   useEffect(() => {
     setMobileOpen(false)
@@ -87,27 +93,28 @@ export function Nav() {
                   'dark:border-border/60 dark:bg-muted/25 dark:shadow-[inset_0_2px_10px_rgb(0,0,0,0.35)]',
                 )}
               >
-                {navPaths.map(({ href, labelKey }) => {
+                {mainNavPaths.map(({ href, labelKey }) => {
                   const active =
                     pathname === href || pathname.startsWith(`${href}/`)
                   return (
-                    <Button
-                      key={href}
-                      asChild
-                      variant={active ? 'default' : 'ghost'}
-                      size="sm"
-                      className={cn(
-                        'h-9 min-h-0 shrink-0 rounded-sm px-3 text-sm font-bold uppercase tracking-wide',
-                        !active && 'shadow-none',
-                      )}
-                    >
-                      <Link
-                        href={href}
-                        aria-current={active ? 'page' : undefined}
+                    <span key={href} className="inline-flex shrink-0 items-center gap-1">
+                      <Button
+                        asChild
+                        variant={active ? 'default' : 'ghost'}
+                        size="sm"
+                        className={cn(
+                          'h-9 min-h-0 shrink-0 rounded-sm px-3 text-sm font-bold uppercase tracking-wide',
+                          !active && 'shadow-none',
+                        )}
                       >
-                        {t(labelKey)}
-                      </Link>
-                    </Button>
+                        <Link
+                          href={href}
+                          aria-current={active ? 'page' : undefined}
+                        >
+                          {t(labelKey)}
+                        </Link>
+                      </Button>
+                    </span>
                   )
                 })}
               </div>
@@ -123,44 +130,84 @@ export function Nav() {
             type="button"
             variant="outline"
             size="icon"
-            className="shrink-0 lg:hidden"
+            className="size-11 shrink-0 lg:hidden"
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav"
             aria-label={mobileOpen ? t('closeMenu') : t('openMenu')}
             onClick={() => setMobileOpen((o) => !o)}
           >
-            {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
           {!mounted || isPending ? (
             <span className="text-sm tabular-nums text-muted-foreground">…</span>
-          ) : session?.user ? (
-            <>
-              <span className="hidden max-w-[14rem] truncate text-sm text-muted-foreground lg:inline">
-                {session.user.email}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                className="hidden sm:inline-flex"
-                onClick={() => authClient.signOut()}
-              >
-                {tc('signOut')}
-              </Button>
-            </>
           ) : (
-            <>
-              <Button
-                asChild
-                variant="ghost"
-                size="sm"
-                className="hidden sm:inline-flex"
-              >
-                <Link href="/login">{tc('signIn')}</Link>
-              </Button>
-              <Button asChild size="sm" className="hidden sm:inline-flex">
-                <Link href="/register">{tc('register')}</Link>
-              </Button>
-            </>
+            <div
+              className={cn(
+                'items-center gap-1 rounded-sm border-2 border-border/80 bg-muted/40 p-1 shadow-[inset_0_2px_6px_rgb(0,0,0,0.06)]',
+                'dark:border-border/60 dark:bg-muted/25 dark:shadow-[inset_0_2px_10px_rgb(0,0,0,0.35)]',
+                session?.user ? 'inline-flex' : 'hidden lg:inline-flex',
+              )}
+            >
+              {session?.user ? (
+                <>
+                  <Button
+                    asChild
+                    variant={accountActive ? 'default' : 'ghost'}
+                    size="icon"
+                    className={cn('h-9 w-9 shrink-0 rounded-sm', !accountActive && 'shadow-none')}
+                    title={session.user.email}
+                  >
+                    <Link
+                      href={accountHref}
+                      aria-current={accountActive ? 'page' : undefined}
+                      aria-label={`${t('account')}: ${session.user.email}`}
+                    >
+                      <UserCircle className="h-5 w-5" aria-hidden />
+                    </Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9 shrink-0"
+                    title={tc('signOut')}
+                    aria-label={tc('signOut')}
+                    onClick={() => authClient.signOut()}
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden />
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    asChild
+                    variant={signInActive ? 'default' : 'ghost'}
+                    size="sm"
+                    className={cn(
+                      'h-9 min-h-0 shrink-0 rounded-sm px-3 text-sm font-bold uppercase tracking-wide',
+                      !signInActive && 'shadow-none',
+                    )}
+                  >
+                    <Link href="/login" aria-current={signInActive ? 'page' : undefined}>
+                      {tc('signIn')}
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant={registerActive ? 'default' : 'ghost'}
+                    size="sm"
+                    className={cn(
+                      'h-9 min-h-0 shrink-0 rounded-sm px-3 text-sm font-bold uppercase tracking-wide',
+                      !registerActive && 'shadow-none',
+                    )}
+                  >
+                    <Link href="/register" aria-current={registerActive ? 'page' : undefined}>
+                      {tc('register')}
+                    </Link>
+                  </Button>
+                </>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -188,16 +235,7 @@ export function Nav() {
           />
 
           <nav className="relative flex flex-col gap-2" aria-label={t('mobileNav')}>
-            {session?.user ? (
-              <div className="mb-1">
-                <Card className="py-0">
-                  <CardContent className="truncate px-3 py-2 text-sm">
-                    {session.user.email}
-                  </CardContent>
-                </Card>
-              </div>
-            ) : null}
-            {navPaths.map(({ href, labelKey }) => {
+            {mainNavPaths.map(({ href, labelKey }) => {
               const active =
                 pathname === href || pathname.startsWith(`${href}/`)
               return (
@@ -216,24 +254,65 @@ export function Nav() {
                 </Button>
               )
             })}
-            {!session?.user ? (
-              <div className="mt-2 flex flex-col gap-2 border-t-2 border-dashed border-border pt-3">
-                <Button asChild variant="outline" className="w-full">
-                  <Link href="/login">{tc('signIn')}</Link>
-                </Button>
-                <Button asChild className="w-full">
-                  <Link href="/register">{tc('register')}</Link>
-                </Button>
-              </div>
-            ) : (
-              <Button
-                variant="outline"
-                className="mt-1 w-full"
-                onClick={() => authClient.signOut()}
-              >
-                {tc('signOut')}
-              </Button>
-            )}
+            <div
+              className={cn(
+                'mt-3 flex flex-col gap-2 rounded-sm border-2 border-border/80 bg-muted/20 p-3 shadow-pixel sm:p-4',
+                'dark:border-border/60 dark:bg-muted/15',
+              )}
+            >
+              {session?.user ? (
+                <>
+                  <p
+                    className="truncate px-0.5 text-center text-xs leading-snug text-muted-foreground"
+                    title={session.user.email}
+                  >
+                    {session.user.email}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      asChild
+                      variant={accountActive ? 'default' : 'secondary'}
+                      className="w-full justify-center rounded-sm font-bold uppercase tracking-wide"
+                    >
+                      <Link
+                        href={accountHref}
+                        aria-current={accountActive ? 'page' : undefined}
+                      >
+                        {t('account')}
+                      </Link>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="w-full font-bold uppercase tracking-wide"
+                      onClick={() => authClient.signOut()}
+                    >
+                      {tc('signOut')}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Button
+                    asChild
+                    variant={signInActive ? 'default' : 'secondary'}
+                    className="w-full justify-center rounded-sm font-bold uppercase tracking-wide"
+                  >
+                    <Link href="/login" aria-current={signInActive ? 'page' : undefined}>
+                      {tc('signIn')}
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant={registerActive ? 'default' : 'secondary'}
+                    className="w-full justify-center rounded-sm font-bold uppercase tracking-wide"
+                  >
+                    <Link href="/register" aria-current={registerActive ? 'page' : undefined}>
+                      {tc('register')}
+                    </Link>
+                  </Button>
+                </>
+              )}
+            </div>
           </nav>
         </div>
       ) : null}

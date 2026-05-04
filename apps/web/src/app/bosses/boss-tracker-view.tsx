@@ -9,7 +9,7 @@ import {
   type BossStats,
   filterRecentlyAppearedBosses,
   listBosses,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 import { useRouter } from '@/i18n/navigation'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -25,7 +25,7 @@ import {
 import { cn } from '@/lib/utils'
 import { Pin, RefreshCw } from 'lucide-react'
 
-const PIN_KEY = 'tibiagram:bosses:pinned'
+const PIN_KEY = 'tibiaTrueFace:bosses:pinned'
 
 const BOSS_GIF = (name: string) =>
   `/sprites/bosses/${encodeURIComponent(name)}.gif`

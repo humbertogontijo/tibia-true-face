@@ -1,7 +1,17 @@
-import { redirect } from 'next/navigation'
-import { getTranslations } from 'next-intl/server'
+import type { Metadata } from 'next'
+import { getLocale, getTranslations } from 'next-intl/server'
 import { getBossChancesWorlds } from '@/lib/server/boss-chances-cached'
 import { BossesEmpty } from './bosses-empty'
+import { BossesHub } from './bosses-hub-client'
+
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale()
+  const t = await getTranslations({ locale, namespace: 'bossTracker' })
+  return {
+    title: t('hubMetaTitle'),
+    description: t('hubMetaDescription'),
+  }
+}
 
 export default async function BossesIndexPage() {
   const worlds = await getBossChancesWorlds().catch(() => [] as string[])
@@ -9,7 +19,5 @@ export default async function BossesIndexPage() {
     const t = await getTranslations('bossTracker')
     return <BossesEmpty title={t('noDataTitle')} message={t('noDataBody')} />
   }
-  const pick =
-    worlds.find((w) => w === 'Antica') ?? worlds[0]!
-  redirect(`/bosses/${encodeURIComponent(pick)}`)
+  return <BossesHub worlds={worlds} />
 }

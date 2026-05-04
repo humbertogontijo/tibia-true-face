@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { RarityCatalogMetric } from '@tibiagram/shared'
+import type { RarityCatalogMetric } from '@tibia-true-face/shared'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
 import type { DomainRarityPopulationSnapshot } from '@/lib/domain-rarity-population-types'
 import { mergeRarityPopulationWithWikiZeros } from '@/lib/rarityPopulationWikiMerge'

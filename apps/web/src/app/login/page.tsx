@@ -38,7 +38,7 @@ export default function LoginPage() {
     const target =
       next && next.startsWith('/') && !next.startsWith('//')
         ? next
-        : '/account#add-character'
+        : '/account'
     router.push(target)
     router.refresh()
   }

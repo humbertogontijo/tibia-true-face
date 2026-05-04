@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { useRouter } from '@/i18n/navigation'
+import { Link, useRouter } from '@/i18n/navigation'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import {
@@ -44,6 +44,22 @@ export default function CharactersIndexPage() {
       >
         {t('openProfile')}
       </Button>
+      <div className="space-y-2 border-t-2 border-border/80 pt-6">
+        <p className="font-sans text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          {t('moreTools')}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/bazaar">{t('linkBazaar')}</Link>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/statistics">{t('linkStatistics')}</Link>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/compare">{t('linkCompare')}</Link>
+          </Button>
+        </div>
+      </div>
     </div>
   )
 }

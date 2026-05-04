@@ -1,4 +1,6 @@
-/** TibiaWiki-derived catalog row shapes (split modules in `@tibiagram/tibia-wiki/generated/v1`). */
+import type { AchievementCategory } from './achievementCategory'
+
+/** TibiaWiki-derived catalog row shapes (split modules in `@tibia-true-face/tibia-wiki/generated/v1`). */
 
 export type AchievementCatalogEntry = {
   slug: string
@@ -10,6 +12,8 @@ export type AchievementCatalogEntry = {
   description: string | null
   /** How to obtain; may contain wiki link markup `[[Page]]` / `[[Page|Label]]`. */
   spoiler: string | null
+  /** Inferred from wiki text; heuristic only. */
+  category: AchievementCategory
 }
 
 export type BestiaryCatalogEntry = {

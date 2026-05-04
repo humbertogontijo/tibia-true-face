@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { enqueueBazaarAuctionIngest } from '@tibiagram/worker'
+import { enqueueBazaarAuctionIngest } from '@tibia-true-face/worker'
 
 export const internalRoutes = new Hono()
 

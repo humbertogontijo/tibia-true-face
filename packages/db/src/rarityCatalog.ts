@@ -4,8 +4,8 @@ import {
   auctionOutfitDbTypesForTierFilter,
   buildOutfitTierHolderMapFromAuctionRawCounts,
   splitRawOutfitHolderCountsBySex,
-} from '@tibiagram/shared'
-import { getPublicWikiCatalog } from '@tibiagram/tibia-wiki'
+} from '@tibia-true-face/shared'
+import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { unionAll } from 'drizzle-orm/pg-core'
@@ -26,7 +26,7 @@ import * as schema from './schema'
 
 export type Db = PostgresJsDatabase<typeof schema>
 
-export type { RarityCatalogMetric, RarityCatalogPctMetric } from '@tibiagram/shared'
+export type { RarityCatalogMetric, RarityCatalogPctMetric } from '@tibia-true-face/shared'
 
 /** `WHERE col IN (...)` for slug filters that hit indexed columns. */
 function sqlWhereSlugIn(column: ReturnType<typeof sql>, slugs: string[]) {

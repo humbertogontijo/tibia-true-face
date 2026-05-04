@@ -4,11 +4,11 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_USER: tibiagram
-      POSTGRES_PASSWORD: tibiagram
-      POSTGRES_DB: tibiagram
+      POSTGRES_USER: tibia_tf
+      POSTGRES_PASSWORD: tibia_tf
+      POSTGRES_DB: tibia_tf
     volumes:
-      - tibiagram_pg:/var/lib/postgresql/data
+      - tibia_tf_pg:/var/lib/postgresql/data
 
 volumes:
-  tibiagram_pg:
+  tibia_tf_pg:

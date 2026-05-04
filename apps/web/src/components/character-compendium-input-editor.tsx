@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import {
   BESTIARY_STEP_ORDER,
@@ -9,9 +9,15 @@ import {
   normalizeBosstiaryEntrySlug,
   type BestiaryProgress,
   type BosstiaryProgress,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 import { BazaarCatalogMultiSelect } from '@/components/bazaar-catalog-multi-select'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -22,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { compareOrdinal } from '@/lib/ordinalStringCompare'
 import { cn } from '@/lib/utils'
 
 export type CatalogPickItem = { slug: string; name: string }
@@ -34,13 +41,49 @@ function bosstiarySlugs(p: BosstiaryProgress): string[] {
   return [...new Set(p.entries.map((e) => normalizeBosstiaryEntrySlug(e)))].sort()
 }
 
+function CompendiumProgressCollapsible(props: {
+  count: number
+  hint: ReactNode
+  children: ReactNode
+}) {
+  const { count, hint, children } = props
+  const tc = useTranslations('compendiumInput')
+  const [open, setOpen] = useState(false)
+  return (
+    <Collapsible open={open} onOpenChange={setOpen} className="space-y-2">
+      <CollapsibleTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 w-full justify-between gap-2 sm:w-auto sm:justify-center"
+        >
+          <span className="truncate">
+            {open
+              ? tc('collapseProgressDetails')
+              : tc('expandProgressDetails', { count })}
+          </span>
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="max-h-[min(70vh,32rem)] space-y-3 overflow-y-auto overscroll-contain rounded-md border border-border/60 bg-muted/20 p-3 pr-2">
+          {hint}
+          {children}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
 export function BestiaryInputEditor(props: {
   value: BestiaryProgress
   onChange: (next: BestiaryProgress) => void
   items: readonly CatalogPickItem[]
   disabled?: boolean
+  /** Bazaar listing slugs — cannot remove from selection or edit progress here. */
+  lockedSlugs?: ReadonlySet<string>
 }) {
-  const { value, onChange, items, disabled } = props
+  const { value, onChange, items, disabled, lockedSlugs = new Set<string>() } = props
   const tc = useTranslations('compendiumInput')
   const tp = useTranslations('profile')
   const nameBySlug = useMemo(() => new Map(items.map((i) => [i.slug, i.name])), [items])
@@ -48,10 +91,16 @@ export function BestiaryInputEditor(props: {
   const slugs = useMemo(() => bestiarySlugs(value), [value])
 
   const setSlugs = (nextSlugs: string[]) => {
-    const set = new Set(nextSlugs)
+    const next = new Set(nextSlugs)
+    for (const e of value.entries) {
+      const s = normalizeBestiaryEntrySlug(e)
+      if (lockedSlugs.has(s)) next.add(s)
+    }
+    const set = next
     const kept = value.entries.filter((e) => set.has(normalizeBestiaryEntrySlug(e)))
     const have = new Set(kept.map((e) => normalizeBestiaryEntrySlug(e)))
-    const added = nextSlugs
+    const added = [...set]
+      .sort((a, b) => a.localeCompare(b))
       .filter((s) => !have.has(s))
       .map((slug) => ({
         slug,
@@ -73,8 +122,13 @@ export function BestiaryInputEditor(props: {
 
   const sortedEntries = useMemo(
     () =>
-      [...value.entries].sort((a, b) =>
-        normalizeBestiaryEntrySlug(a).localeCompare(normalizeBestiaryEntrySlug(b)),
+      [...value.entries].sort(
+        (a, b) =>
+          compareOrdinal(a.name, b.name) ||
+          compareOrdinal(
+            normalizeBestiaryEntrySlug(a),
+            normalizeBestiaryEntrySlug(b),
+          ),
       ),
     [value.entries],
   )
@@ -88,20 +142,29 @@ export function BestiaryInputEditor(props: {
         onChange={setSlugs}
         items={items}
         searchPlaceholder={tc('searchCreatures')}
+        lockedSlugs={lockedSlugs}
       />
       {sortedEntries.length > 0 ? (
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">
-            {tc('bestiaryRowHint')}
-          </p>
+        <CompendiumProgressCollapsible
+          count={sortedEntries.length}
+          hint={
+            <p className="text-xs text-muted-foreground">{tc('bestiaryRowHint')}</p>
+          }
+        >
           <ul className="space-y-3">
             {sortedEntries.map((e) => {
               const slug = normalizeBestiaryEntrySlug(e)
+              const rowLocked = lockedSlugs.has(slug)
               return (
                 <li key={slug}>
                   <Card>
                     <CardContent className="px-3 py-2">
-                      <div className="font-medium text-foreground">{e.name}</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="font-medium text-foreground">{e.name}</div>
+                        {rowLocked ? (
+                          <span className="text-xs text-muted-foreground">{tc('lockedBazaarBadge')}</span>
+                        ) : null}
+                      </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <div>
                           <Label htmlFor={`${slug}-bestiary-step`}>
@@ -110,6 +173,7 @@ export function BestiaryInputEditor(props: {
                           <div className="mt-0.5">
                             <Select
                               value={String(e.step)}
+                              disabled={rowLocked}
                               onValueChange={(v) =>
                                 updateEntry(slug, {
                                   step: Number(v ?? 0) as (typeof e)['step'],
@@ -138,6 +202,7 @@ export function BestiaryInputEditor(props: {
                             type="number"
                             min={0}
                             className="mt-0.5 h-9"
+                            disabled={rowLocked}
                             value={e.kills}
                             onChange={(ev) =>
                               updateEntry(slug, { kills: Math.max(0, Number(ev.target.value) || 0) })
@@ -148,6 +213,7 @@ export function BestiaryInputEditor(props: {
                           <div className="flex items-center gap-2">
                             <Checkbox
                               id={`${slug}-bestiary-mastery`}
+                              disabled={rowLocked}
                               checked={e.masteryUnlocked}
                               onCheckedChange={(c) =>
                                 updateEntry(slug, { masteryUnlocked: c === true })
@@ -165,7 +231,7 @@ export function BestiaryInputEditor(props: {
               )
             })}
           </ul>
-        </div>
+        </CompendiumProgressCollapsible>
       ) : null}
     </div>
   )
@@ -176,8 +242,9 @@ export function BosstiaryInputEditor(props: {
   onChange: (next: BosstiaryProgress) => void
   items: readonly CatalogPickItem[]
   disabled?: boolean
+  lockedSlugs?: ReadonlySet<string>
 }) {
-  const { value, onChange, items, disabled } = props
+  const { value, onChange, items, disabled, lockedSlugs = new Set<string>() } = props
   const tc = useTranslations('compendiumInput')
   const tp = useTranslations('profile')
   const nameBySlug = useMemo(() => new Map(items.map((i) => [i.slug, i.name])), [items])
@@ -185,10 +252,16 @@ export function BosstiaryInputEditor(props: {
   const slugs = useMemo(() => bosstiarySlugs(value), [value])
 
   const setSlugs = (nextSlugs: string[]) => {
-    const set = new Set(nextSlugs)
+    const next = new Set(nextSlugs)
+    for (const e of value.entries) {
+      const s = normalizeBosstiaryEntrySlug(e)
+      if (lockedSlugs.has(s)) next.add(s)
+    }
+    const set = next
     const kept = value.entries.filter((e) => set.has(normalizeBosstiaryEntrySlug(e)))
     const have = new Set(kept.map((e) => normalizeBosstiaryEntrySlug(e)))
-    const added = nextSlugs
+    const added = [...set]
+      .sort((a, b) => a.localeCompare(b))
       .filter((s) => !have.has(s))
       .map((slug) => ({
         slug,
@@ -209,8 +282,13 @@ export function BosstiaryInputEditor(props: {
 
   const sortedEntries = useMemo(
     () =>
-      [...value.entries].sort((a, b) =>
-        normalizeBosstiaryEntrySlug(a).localeCompare(normalizeBosstiaryEntrySlug(b)),
+      [...value.entries].sort(
+        (a, b) =>
+          compareOrdinal(a.name, b.name) ||
+          compareOrdinal(
+            normalizeBosstiaryEntrySlug(a),
+            normalizeBosstiaryEntrySlug(b),
+          ),
       ),
     [value.entries],
   )
@@ -224,20 +302,29 @@ export function BosstiaryInputEditor(props: {
         onChange={setSlugs}
         items={items}
         searchPlaceholder={tc('searchBosses')}
+        lockedSlugs={lockedSlugs}
       />
       {sortedEntries.length > 0 ? (
-        <div className="space-y-3">
-          <p className="text-xs text-muted-foreground">
-            {tc('bosstiaryRowHint')}
-          </p>
+        <CompendiumProgressCollapsible
+          count={sortedEntries.length}
+          hint={
+            <p className="text-xs text-muted-foreground">{tc('bosstiaryRowHint')}</p>
+          }
+        >
           <ul className="space-y-3">
             {sortedEntries.map((e) => {
               const slug = normalizeBosstiaryEntrySlug(e)
+              const rowLocked = lockedSlugs.has(slug)
               return (
                 <li key={slug}>
                   <Card>
                     <CardContent className="px-3 py-2">
-                      <div className="font-medium text-foreground">{e.name}</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="font-medium text-foreground">{e.name}</div>
+                        {rowLocked ? (
+                          <span className="text-xs text-muted-foreground">{tc('lockedBazaarBadge')}</span>
+                        ) : null}
+                      </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <div>
                           <Label htmlFor={`${slug}-bosstiary-step`}>
@@ -246,6 +333,7 @@ export function BosstiaryInputEditor(props: {
                           <div className="mt-0.5">
                             <Select
                               value={String(e.step)}
+                              disabled={rowLocked}
                               onValueChange={(v) =>
                                 updateEntry(slug, {
                                   step: Number(v ?? 0) as (typeof e)['step'],
@@ -274,6 +362,7 @@ export function BosstiaryInputEditor(props: {
                             type="number"
                             min={0}
                             className="mt-0.5 h-9"
+                            disabled={rowLocked}
                             value={e.kills}
                             onChange={(ev) =>
                               updateEntry(slug, { kills: Math.max(0, Number(ev.target.value) || 0) })
@@ -287,7 +376,7 @@ export function BosstiaryInputEditor(props: {
               )
             })}
           </ul>
-        </div>
+        </CompendiumProgressCollapsible>
       ) : null}
     </div>
   )

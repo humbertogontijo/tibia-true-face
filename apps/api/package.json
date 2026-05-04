@@ -10,15 +10,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tibiagram/tibia-official": "workspace:*",
-    "@tibiagram/db": "workspace:*",
-    "@tibiagram/shared": "workspace:*",
-    "@tibiagram/tibia-data": "workspace:*",
-    "@tibiagram/tibia-wiki": "workspace:*",
-    "@tibiagram/worker": "workspace:*",
+    "@tibia-true-face/db": "workspace:*",
+    "@tibia-true-face/shared": "workspace:*",
+    "@tibia-true-face/tibia-data": "workspace:*",
+    "@tibia-true-face/tibia-wiki": "workspace:*",
+    "@tibia-true-face/worker": "workspace:*",
     "better-auth": "^1.6.9",
     "drizzle-orm": "^0.45.2",
-    "graphile-worker": "^0.16.6",
     "hono": "^4.12.15",
     "postgres": "^3.4.9",
     "zod": "^4.3.6"

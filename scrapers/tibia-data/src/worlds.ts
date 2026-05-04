@@ -1,4 +1,4 @@
-import { fetchTibiaDataJson } from './client'
+import { fetchTibiaDataJson, type FetchTibiaDataJsonOptions } from './client'
 
 /** Single world row from `/v4/worlds` (`regular_worlds` / `tournament_worlds`). */
 export type TibiaDataWorldListEntry = {
@@ -38,8 +38,10 @@ export type TibiaDataWorldsResponse = {
   information: TibiaDataInformation
 }
 
-export async function fetchWorldsFromTibiaData(): Promise<TibiaDataWorldsResponse> {
-  return fetchTibiaDataJson<TibiaDataWorldsResponse>('/worlds')
+export async function fetchWorldsFromTibiaData(
+  options?: FetchTibiaDataJsonOptions,
+): Promise<TibiaDataWorldsResponse> {
+  return fetchTibiaDataJson<TibiaDataWorldsResponse>('/worlds', options)
 }
 
 /** Unique world names from generated `worlds.ts` / `GET /v4/worlds`, sorted A–Z. */

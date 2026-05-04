@@ -38,6 +38,7 @@ import {
   resolveCharacterOutfitPreview,
 } from '@/lib/outfitLookTypes'
 import { publicCharacterPath } from '@/lib/routes'
+import { toneForPointStatFromSnapshot } from '@/lib/pointStatRarity'
 import { cn } from '@/lib/utils'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
@@ -81,6 +82,13 @@ export function CharacterCardCompactLayout({
     bossPoints: character.bossPoints,
     animusMasteries: character.animusMasteries,
   }
+  const snap = character.pointStatSnapshot
+  const tAchievement = toneForPointStatFromSnapshot(snap, 'achievement')
+  const tHunt = toneForPointStatFromSnapshot(snap, 'hunting_task')
+  const tCharm = toneForPointStatFromSnapshot(snap, 'charm_total')
+  const tAnim = toneForPointStatFromSnapshot(snap, 'animus')
+  const tGems = toneForPointStatFromSnapshot(snap, 'gems')
+  const tBoss = toneForPointStatFromSnapshot(snap, 'boss')
 
   const gemsLabel = formatCharacterGemsLrgLabel(
     character.gemLesser,
@@ -190,22 +198,42 @@ export function CharacterCardCompactLayout({
       </CompactGridArea>
 
       <CompactGridArea area="achievementPoints" className="flex min-h-0 flex-col">
-        <CharacterAchievementPointsDisplay value={pointProps.achievementPoints} />
+        <CharacterAchievementPointsDisplay
+          value={pointProps.achievementPoints}
+          {...(tAchievement != null ? { toneOverride: tAchievement } : {})}
+        />
       </CompactGridArea>
       <CompactGridArea area="huntingTaskPoints" className="flex min-h-0 flex-col">
-        <CharacterHuntingTaskPointsDisplay value={pointProps.huntingTaskPoints} />
+        <CharacterHuntingTaskPointsDisplay
+          value={pointProps.huntingTaskPoints}
+          {...(tHunt != null ? { toneOverride: tHunt } : {})}
+        />
       </CompactGridArea>
       <CompactGridArea area="charmPointsTotal" className="flex min-h-0 flex-col">
-        <CharacterCharmPointsTotalDisplay value={pointProps.charmPointsTotal} />
+        <CharacterCharmPointsTotalDisplay
+          value={pointProps.charmPointsTotal}
+          {...(tCharm != null ? { toneOverride: tCharm } : {})}
+        />
       </CompactGridArea>
       <CompactGridArea area="animusMasteries" className="flex min-h-0 flex-col">
-        <CharacterAnimusMasteriesDisplay value={pointProps.animusMasteries} />
+        <CharacterAnimusMasteriesDisplay
+          value={pointProps.animusMasteries}
+          {...(tAnim != null ? { toneOverride: tAnim } : {})}
+        />
       </CompactGridArea>
       <CompactGridArea area="gems" className="flex min-h-0 flex-col">
-        <CharacterGemsDisplay value={gemsLabel} valueWrap={wrapLongLabels} />
+        <CharacterGemsDisplay
+          value={gemsLabel}
+          valueWrap={wrapLongLabels}
+          {...(tGems != null ? { toneOverride: tGems } : {})}
+        />
       </CompactGridArea>
       <CompactGridArea area="bossPoints" className="flex min-h-0 flex-col">
-        <CharacterBossPointsDisplay value={pointProps.bossPoints} className="min-h-0 flex-1" />
+        <CharacterBossPointsDisplay
+          value={pointProps.bossPoints}
+          className="min-h-0 flex-1"
+          {...(tBoss != null ? { toneOverride: tBoss } : {})}
+        />
       </CompactGridArea>
     </div>
   )

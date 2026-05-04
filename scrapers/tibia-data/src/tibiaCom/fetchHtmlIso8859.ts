@@ -9,6 +9,8 @@ const HTML_ACCEPT =
 
 export type FetchHtmlIso8859Options = {
   referer?: string
+  /** @default 25s — see `REQUEST_TIMEOUT_MS` in this module */
+  timeoutMs?: number
 }
 
 function tibiaGetHeaders(userAgent: string, referer: string): HeadersInit {
@@ -27,7 +29,7 @@ export async function fetchHtmlIso8859(
   const ua = new UserAgent().toString()
   const referer = options?.referer ?? TIBIA_SITE_ROOT
   const response = await fetch(url, {
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(options?.timeoutMs ?? REQUEST_TIMEOUT_MS),
     headers: tibiaGetHeaders(ua, referer),
   })
   if (!response.ok) {

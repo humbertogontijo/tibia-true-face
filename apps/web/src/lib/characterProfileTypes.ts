@@ -6,9 +6,12 @@ import type {
   CharacterOutfit,
   CharacterRarityPopulationPcts,
   PublicCharacter,
-} from '@tibiagram/shared'
+  PublicPointStatSnapshot,
+  AchievementCategory,
+} from '@tibia-true-face/shared'
 
 export type {
+  AchievementCategory,
   BazaarOutfitEntry,
   BazaarStoreItemRow,
   BestiaryProgress,
@@ -70,6 +73,8 @@ export type BazaarAuctionListCharacter = {
   sourceUpdatedAt: string | null
   createdAt: string
   updatedAt: string
+  /** From point statistics worker (GET /bazaar/auctions) when a `characters` row exists. */
+  pointStatSnapshot?: PublicPointStatSnapshot
 }
 
 export type CharacterAchievementRow = {
@@ -81,6 +86,8 @@ export type CharacterAchievementRow = {
   grade: number | null
   secret: boolean
   points: number | null
+  /** Heuristic bucket from TibiaWiki text (same rules as catalog `inferAchievementCategory`). */
+  category: AchievementCategory
   source: 'auction' | 'paste'
 }
 

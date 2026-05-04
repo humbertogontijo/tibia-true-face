@@ -2,7 +2,7 @@ import { customType } from 'drizzle-orm/pg-core'
 import {
   snowflakeBase64UrlToBigInt,
   snowflakeBigIntToBase64Url,
-} from '@tibiagram/shared/snowflakeCodec'
+} from '@tibia-true-face/shared/snowflakeCodec'
 
 /**
  * Maps Postgres `bigint` (snowflake_id()) ↔ base64url string in application code.

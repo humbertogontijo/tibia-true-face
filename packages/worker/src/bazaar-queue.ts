@@ -1,21 +1,14 @@
-/** Single logical queue: all Tibia-facing bazaar jobs run serially (Graphile `queue_name`). */
+/** Single logical queue: Tibia.com character trade jobs (elephantmq queue `bazaar`). */
 export const bazaarQueueName = 'bazaar' as const
 
-/** Rarity rebuild runs on the tibia-wiki pool (synthetic job), not a scraper domain. */
-export const rarityCatalogQueueName = 'tibia_wiki' as const
-
-/** Graphile Worker `task_identifier` values (registered in the API worker). */
+/** elephantmq job `name` values for the tibia-official (character trade) worker. */
 export const bazaarTaskIdentifiers = {
   POLL: 'bazaar_poll',
   PAST_POLL: 'bazaar_past_poll',
   PARSE: 'bazaar_parse',
 } as const
 
-export const rarityCatalogTaskIdentifiers = {
-  REBUILD: 'rarity_catalog_rebuild',
-} as const
-
-/** Graphile: smaller priority runs first (see `get_job` order by priority asc). */
+/** Smaller priority value runs first (elephantmq: 0 = highest priority). */
 export const bazaarJobPriority = {
   /** On-demand parse (e.g. user-triggered refresh) — jumps ahead of scheduled parse jobs. */
   PARSE_HIGH: 0,

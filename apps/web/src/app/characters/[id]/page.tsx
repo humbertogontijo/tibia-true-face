@@ -145,6 +145,7 @@ export default function PublicCharacterPage() {
     charmPointsTotal: character.charmPointsTotal,
     animusMasteries: character.animusMasteries,
     outfit: character.outfit,
+    pointStatSnapshot: character.pointStatSnapshot,
   }
 
   return (

@@ -3,7 +3,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { Check, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { bazaarTradeItemKey } from '@tibiagram/shared'
+import { bazaarTradeItemKey } from '@tibia-true-face/shared'
 import type {
   BazaarAuctionListCharacter,
   PublicCharacter,

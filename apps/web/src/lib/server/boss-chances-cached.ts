@@ -1,5 +1,5 @@
 import 'server-only'
-import type { BossChances } from '@tibiagram/shared'
+import type { BossChances } from '@tibia-true-face/shared'
 import { getServerApiOrigin } from './api-origin'
 
 const TTL_MS = 20_000

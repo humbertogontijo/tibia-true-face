@@ -2,8 +2,8 @@
  * Bazaar auction HTML parser (Tibia Char Bazaar markup; Unlicense reference implementation).
  */
 import * as cheerio from 'cheerio'
-import { bestiarySlugForAuctionName, bosstiarySlugForAuctionName } from '@tibiagram/shared/catalog-lookup'
-import { outfitFromBazaarGifStem } from '@tibiagram/shared'
+import { bestiarySlugForAuctionName, bosstiarySlugForAuctionName } from '@tibia-true-face/shared/catalog-lookup'
+import { outfitFromBazaarGifStem } from '@tibia-true-face/shared'
 import type { CheerioAPI } from 'cheerio'
 import type { AnyNode, Element } from 'domhandler'
 
@@ -94,8 +94,8 @@ import {
   achievementSlugForStorage,
   achievementTextToSlug,
   normalizeStorageSlug,
-} from '@tibiagram/shared'
-import type { BestiaryProgress, BestiaryStep, BosstiaryProgress, BosstiaryStep } from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
+import type { BestiaryProgress, BestiaryStep, BosstiaryProgress, BosstiaryStep } from '@tibia-true-face/shared'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -103,7 +103,7 @@ export {
   achievementSlugForStorage,
   achievementTextToSlug,
   normalizeStorageSlug,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 
 export class AuctionHtmlParser {
   maintenanceCheck($: CheerioAPI): boolean {
@@ -147,6 +147,7 @@ export class AuctionHtmlParser {
     return 0
   }
 
+  /** Winning / current / minimum bid in Tibia Coins (Char Bazaar), not gold. */
   bidValue($: CheerioAPI): number {
     return stringToNumber($('.ShortAuctionDataValue b').text())
   }

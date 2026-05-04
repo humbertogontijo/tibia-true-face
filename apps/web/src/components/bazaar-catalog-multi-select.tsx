@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { useDomainRarityMetricMap } from '@/components/domain-rarity-population-provider'
 import { bazaarRarityTextClass } from '@/lib/bazaarRarityStyle'
 import { cn } from '@/lib/utils'
-import type { RarityCatalogMetric } from '@tibiagram/shared'
+import type { RarityCatalogMetric } from '@tibia-true-face/shared'
 
 export type BazaarCatalogPickItem = { slug: string; name: string }
 
@@ -29,6 +29,8 @@ export function BazaarCatalogMultiSelect(props: {
   rarityMetric?: RarityCatalogMetric
   /** Precomputed population % by slug (e.g. combined outfit male+female tint). Overrides `rarityMetric`. */
   rarityPopulationMap?: Record<string, number>
+  /** Slugs from bazaar snapshot — cannot be deselected in character edit. */
+  lockedSlugs?: ReadonlySet<string>
 }) {
   const {
     id,
@@ -42,6 +44,7 @@ export function BazaarCatalogMultiSelect(props: {
     defaultExpanded = false,
     rarityMetric,
     rarityPopulationMap,
+    lockedSlugs = new Set<string>(),
   } = props
   const metricMap = useDomainRarityMetricMap(
     rarityPopulationMap != null ? undefined : rarityMetric,
@@ -65,12 +68,17 @@ export function BazaarCatalogMultiSelect(props: {
 
   const toggle = (slug: string) => {
     const next = new Set(selectedSet)
-    if (next.has(slug)) next.delete(slug)
-    else next.add(slug)
+    if (next.has(slug)) {
+      if (lockedSlugs.has(slug)) return
+      next.delete(slug)
+    } else next.add(slug)
     onChange([...next].sort())
   }
 
-  const clear = () => onChange([])
+  const clear = () => {
+    if (!lockedSlugs.size) onChange([])
+    else onChange([...value].filter((s) => lockedSlugs.has(s)).sort((a, b) => a.localeCompare(b)))
+  }
 
   return (
     <div className={cn('space-y-1.5', className)}>
@@ -119,21 +127,27 @@ export function BazaarCatalogMultiSelect(props: {
               filtered.map((row) => {
                 const checked = selectedSet.has(row.slug)
                 const rowId = `${id}-${row.slug}`
+                const locked = lockedSlugs.has(row.slug)
                 return (
                   <div
                     key={row.slug}
-                    className="flex cursor-pointer items-start gap-2 rounded-sm px-1 py-0.5 hover:bg-muted/60"
+                    className={cn(
+                      'flex items-start gap-2 rounded-sm px-1 py-0.5',
+                      locked ? 'opacity-90' : 'cursor-pointer hover:bg-muted/60',
+                    )}
                   >
                     <Checkbox
                       id={rowId}
                       className="mt-1 shrink-0"
                       checked={checked}
+                      disabled={locked && checked}
                       onCheckedChange={() => toggle(row.slug)}
                     />
                     <Label
                       htmlFor={rowId}
                       className={cn(
-                        'min-w-0 cursor-pointer leading-snug font-medium text-foreground',
+                        'min-w-0 leading-snug font-medium text-foreground',
+                        locked && checked ? 'cursor-default' : 'cursor-pointer',
                         rarityMap != null &&
                           bazaarRarityTextClass(rarityMap[row.slug] ?? 0),
                       )}

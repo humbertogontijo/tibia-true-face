@@ -1,4 +1,4 @@
-import { decodeHtmlEntities } from '@tibiagram/shared'
+import { decodeHtmlEntities, inferAchievementCategory } from '@tibia-true-face/shared'
 import { BAZAAR_ITEM_MIN_UPGRADE_CLASS } from './bazaarItemWikiThreshold'
 import { achievementSlugForStorage } from './slug'
 import type {
@@ -31,6 +31,15 @@ function parseAchievement(raw: Record<string, unknown>): AchievementCatalogEntry
   const pointsRaw = raw.points
   const secretRaw = raw.secret
   const slug = achievementSlugForStorage(name)
+  const description = strOrNull(raw.description)
+  const spoiler = strOrNull(raw.spoiler)
+  const relatedpages = strOrNull(raw.relatedpages)
+  const category = inferAchievementCategory({
+    name,
+    description,
+    spoiler,
+    relatedpages,
+  })
   return {
     slug,
     name,
@@ -43,8 +52,9 @@ function parseAchievement(raw: Record<string, unknown>): AchievementCatalogEntry
         ? Number(pointsRaw)
         : null,
     secret: secretRaw === 'yes' || secretRaw === true,
-    description: strOrNull(raw.description),
-    spoiler: strOrNull(raw.spoiler),
+    description,
+    spoiler,
+    category,
   }
 }
 

@@ -1,18 +1,21 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { BestiaryProgress, BosstiaryProgress, CharacterOutfit } from '@tibiagram/shared'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { BestiaryProgress, BosstiaryProgress, CharacterOutfit } from '@tibia-true-face/shared'
 import {
   normalizeBestiaryEntrySlug,
   normalizeBosstiaryEntrySlug,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
+import { RefreshCw } from 'lucide-react'
+import { resolveAchievementCatalogEntry } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
 import { authClient } from '@/lib/auth-client'
 import { api } from '@/lib/api'
 import { AchievementPasteEditor } from '@/components/achievement-paste-editor'
 import { BazaarCatalogMultiSelect } from '@/components/bazaar-catalog-multi-select'
+import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
 import { OutfitEditor } from '@/components/outfit-editor'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
@@ -42,6 +45,7 @@ import {
   type CatalogPickItem,
 } from '@/components/character-compendium-input-editor'
 import type { PublicCharacter } from '@/lib/characterProfileTypes'
+import { compareOrdinal } from '@/lib/ordinalStringCompare'
 import { accountCharacterEditPath, publicCharacterPath } from '@/lib/routes'
 import { previewAchievementPaste } from './achievement-paste-actions'
 
@@ -82,6 +86,7 @@ type EditGate = 'loading' | 'need_auth' | 'forbidden' | 'ready'
 export default function CharacterEditPage() {
   const t = useTranslations('characterEdit')
   const tc = useTranslations('common')
+  const tComp = useTranslations('compendiumInput')
   const params = useParams()
   const router = useRouter()
   const idSegment = params.id as string
@@ -102,6 +107,11 @@ export default function CharacterEditPage() {
   const [savedBestiary, setSavedBestiary] = useState<BestiaryProgress>({ entries: [] })
   const [inputBosstiary, setInputBosstiary] = useState<BosstiaryProgress>({ entries: [] })
   const [savedBosstiary, setSavedBosstiary] = useState<BosstiaryProgress>({ entries: [] })
+  const [compendiumAuctionLockLists, setCompendiumAuctionLockLists] = useState<{
+    achievements: string[]
+    bestiary: string[]
+    bosstiary: string[]
+  }>({ achievements: [], bestiary: [], bosstiary: [] })
   const [compendiumLoaded, setCompendiumLoaded] = useState(false)
   const achievementParseGen = useRef(0)
   const [outfitIndex, setOutfitIndex] = useState(0)
@@ -113,11 +123,97 @@ export default function CharacterEditPage() {
   const [outfitCodePaste, setOutfitCodePaste] = useState('')
   const [mountId, setMountId] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
+  const [tibiaDataAchievementPoints, setTibiaDataAchievementPoints] = useState<number | null>(
+    null,
+  )
+  const [tibiaDataRefreshing, setTibiaDataRefreshing] = useState(false)
+
+  const wikiCatalog = useTibiaWikiCatalog()
+  const lockedAchievementSlugs = useMemo(
+    () => new Set(compendiumAuctionLockLists.achievements),
+    [compendiumAuctionLockLists.achievements],
+  )
+  const lockedBestiarySlugs = useMemo(
+    () => new Set(compendiumAuctionLockLists.bestiary),
+    [compendiumAuctionLockLists.bestiary],
+  )
+  const lockedBosstiarySlugs = useMemo(
+    () => new Set(compendiumAuctionLockLists.bosstiary),
+    [compendiumAuctionLockLists.bosstiary],
+  )
+
+  const auctionAchievementLockKey = useMemo(
+    () =>
+      [...compendiumAuctionLockLists.achievements].sort((a, b) => a.localeCompare(b)).join('\0'),
+    [compendiumAuctionLockLists.achievements],
+  )
+
+  const selectedAchievementsWikiPoints = useMemo(() => {
+    if (!wikiCatalog) return 0
+    let sum = 0
+    for (const slug of selectedAchievementSlugs) {
+      const entry = resolveAchievementCatalogEntry(wikiCatalog, slug)
+      sum += entry?.points ?? 0
+    }
+    return sum
+  }, [wikiCatalog, selectedAchievementSlugs])
+
+  const achievementCatalogItems = useMemo((): CatalogPickItem[] => {
+    const raw: CatalogPickItem[] =
+      achievementPickItems.length > 0
+        ? achievementPickItems
+        : [...(wikiCatalog?.achievements ?? [])].map((a) => ({
+            slug: a.slug,
+            name: a.name,
+          }))
+    return [...raw].sort((a, b) => compareOrdinal(a.name, b.name))
+  }, [achievementPickItems, wikiCatalog])
+
+  const bestiaryCatalogItems = useMemo((): CatalogPickItem[] => {
+    const raw: CatalogPickItem[] =
+      bestiaryPickItems.length > 0
+        ? bestiaryPickItems
+        : [...(wikiCatalog?.bestiary ?? [])].map((b) => ({
+            slug: b.slug,
+            name: b.name,
+          }))
+    return [...raw].sort((a, b) => compareOrdinal(a.name, b.name))
+  }, [bestiaryPickItems, wikiCatalog])
+
+  const bosstiaryCatalogItems = useMemo((): CatalogPickItem[] => {
+    const raw: CatalogPickItem[] =
+      bosstiaryPickItems.length > 0
+        ? bosstiaryPickItems
+        : [...(wikiCatalog?.bosstiary ?? [])].map((b) => ({
+            slug: b.slug,
+            name: b.name,
+          }))
+    return [...raw].sort((a, b) => compareOrdinal(a.name, b.name))
+  }, [bosstiaryPickItems, wikiCatalog])
 
   const idPath = useMemo(
     () => (character ? encodeURIComponent(character.id) : ''),
     [character],
   )
+
+  const applyCharacterToState = useCallback((ch: Character) => {
+    setCharacter(ch)
+    const o = ch.outfit
+    const lookStr = o?.id ?? ''
+    const inferred = inferOutfitSelection(lookStr)
+    if (inferred) {
+      setOutfitIndex(inferred.outfitIndex)
+      setGender(inferred.gender)
+    } else {
+      setOutfitIndex(0)
+      setGender('male')
+    }
+    const a = o?.addons
+    setAddons(a === 0 || a === 1 || a === 2 || a === 3 ? a : 3)
+    setOutfitColors(tibiaOutfitColorsFromApiArray(o?.colors))
+    const mid = o?.mountId?.trim()
+    setMountId(mid || null)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -161,30 +257,11 @@ export default function CharacterEditPage() {
       setCharacterLoad('missing')
     }
 
-    function applyCharacterToState(ch: Character) {
-      setCharacter(ch)
-      const o = ch.outfit
-      const lookStr = o?.id ?? ''
-      const inferred = inferOutfitSelection(lookStr)
-      if (inferred) {
-        setOutfitIndex(inferred.outfitIndex)
-        setGender(inferred.gender)
-      } else {
-        setOutfitIndex(0)
-        setGender('male')
-      }
-      const a = o?.addons
-      setAddons(a === 0 || a === 1 || a === 2 || a === 3 ? a : 3)
-      setOutfitColors(tibiaOutfitColorsFromApiArray(o?.colors))
-      const mid = o?.mountId?.trim()
-      setMountId(mid || null)
-    }
-
     void resolveCharacter()
     return () => {
       cancelled = true
     }
-  }, [idSegment, router])
+  }, [idSegment, router, applyCharacterToState])
 
   useEffect(() => {
     if (characterLoad !== 'ok' || !character) {
@@ -243,17 +320,30 @@ export default function CharacterEditPage() {
       )
       if (cancelled || !res.data) return
       const d = res.data
-      const slugs = [...(d.inputAchievements ?? [])]
+      const auction = d.compendiumAuctionSlugs ?? {
+        achievements: [],
+        bestiary: [],
+        bosstiary: [],
+      }
+      setCompendiumAuctionLockLists({
+        achievements: auction.achievements,
+        bestiary: auction.bestiary,
+        bosstiary: auction.bosstiary,
+      })
+      const achMerged = [
+        ...new Set([...auction.achievements, ...(d.inputAchievements ?? [])]),
+      ]
         .filter(Boolean)
         .sort((a, b) => a.localeCompare(b))
-      setSelectedAchievementSlugs(slugs)
-      setSavedAchievementSlugs(slugs)
-      const bi = d.inputBestiary ?? { entries: [] }
-      const bo = d.inputBosstiary ?? { entries: [] }
+      setSelectedAchievementSlugs(achMerged)
+      setSavedAchievementSlugs(achMerged)
+      const bi = d.bestiary ?? { entries: [] }
+      const bo = d.bosstiary ?? { entries: [] }
       setInputBestiary(structuredClone(bi))
       setSavedBestiary(structuredClone(bi))
       setInputBosstiary(structuredClone(bo))
       setSavedBosstiary(structuredClone(bo))
+      setTibiaDataAchievementPoints(d.tibiaDataAchievementPoints ?? null)
       setCompendiumLoaded(true)
     })()
     return () => {
@@ -325,10 +415,16 @@ export default function CharacterEditPage() {
       void previewAchievementPaste(raw)
         .then((data) => {
           if (myGen !== achievementParseGen.current || !data) return
-          const next = [...new Set(data.earnedSlugs)]
-            .filter(Boolean)
-            .sort((a, b) => a.localeCompare(b))
-          setSelectedAchievementSlugs(next)
+          // parseTibiaAchievementPaste always returns an object; junk HTML (e.g. a lone <br>)
+          // yields empty catalog + earned and must not wipe server-loaded or manually picked slugs.
+          if (data.earnedSlugs.length === 0 && data.catalog.length === 0) return
+          const fromPaste = [...new Set(data.earnedSlugs)].filter(Boolean)
+          setSelectedAchievementSlugs((prev) => {
+            const merged = new Set(fromPaste)
+            for (const s of prev) merged.add(s)
+            for (const s of compendiumAuctionLockLists.achievements) merged.add(s)
+            return [...merged].sort((a, b) => a.localeCompare(b))
+          })
         })
         .catch(() => {
           /* ignore */
@@ -338,7 +434,7 @@ export default function CharacterEditPage() {
       clearTimeout(timer)
       achievementParseGen.current += 1
     }
-  }, [paste])
+  }, [paste, auctionAchievementLockKey])
 
   const achievementInputDirty = !sameSortedSlugs(
     selectedAchievementSlugs,
@@ -425,26 +521,34 @@ export default function CharacterEditPage() {
   async function saveAchievementInput() {
     if (!idPath) return
     setMsg(null)
+    const inputAchievements = selectedAchievementSlugs.filter(
+      (s) => !lockedAchievementSlugs.has(s),
+    )
     const res = await api(`/characters/${idPath}/input`, {
       method: 'PATCH',
       body: JSON.stringify({
-        inputAchievements: selectedAchievementSlugs,
+        inputAchievements,
       }),
     })
     if (res.error) setMsg(res.error)
     else {
       const next = [...selectedAchievementSlugs].sort((a, b) => a.localeCompare(b))
       setSavedAchievementSlugs(next)
-      setMsg('Achievements saved.')
+      setMsg(t('achievementsSaved'))
     }
   }
 
   async function saveBestiaryInput() {
     if (!idPath) return
     setMsg(null)
+    const inputBestiaryPayload: BestiaryProgress = {
+      entries: inputBestiary.entries.filter(
+        (e) => !lockedBestiarySlugs.has(normalizeBestiaryEntrySlug(e)),
+      ),
+    }
     const res = await api(`/characters/${idPath}/input`, {
       method: 'PATCH',
-      body: JSON.stringify({ inputBestiary }),
+      body: JSON.stringify({ inputBestiary: inputBestiaryPayload }),
     })
     if (res.error) setMsg(res.error)
     else {
@@ -456,14 +560,53 @@ export default function CharacterEditPage() {
   async function saveBosstiaryInput() {
     if (!idPath) return
     setMsg(null)
+    const inputBosstiaryPayload: BosstiaryProgress = {
+      entries: inputBosstiary.entries.filter(
+        (e) => !lockedBosstiarySlugs.has(normalizeBosstiaryEntrySlug(e)),
+      ),
+    }
     const res = await api(`/characters/${idPath}/input`, {
       method: 'PATCH',
-      body: JSON.stringify({ inputBosstiary }),
+      body: JSON.stringify({ inputBosstiary: inputBosstiaryPayload }),
     })
     if (res.error) setMsg(res.error)
     else {
       setSavedBosstiary(structuredClone(inputBosstiary))
       setMsg(t('bosstiarySaved'))
+    }
+  }
+
+  async function refreshFromTibiaData() {
+    if (!idPath) return
+    setMsg(null)
+    setTibiaDataRefreshing(true)
+    try {
+      const res = await api(`/characters/${idPath}/tibia-data/refresh`, {
+        method: 'POST',
+      })
+      if (res.error) {
+        setMsg(
+          res.error === 'tibia_data_not_found'
+            ? t('refreshFromTibiaDataNotFound')
+            : res.error === 'not_verified'
+              ? t('refreshFromTibiaDataNotVerified')
+              : t('refreshFromTibiaDataFailed'),
+        )
+        return
+      }
+      setMsg(t('refreshFromTibiaDataSuccess'))
+      const [pubRes, chRes] = await Promise.all([
+        api<PublicCharacter>(`/characters/${encodeURIComponent(idPath)}`),
+        api<Character>(`/characters/${encodeURIComponent(idPath)}`),
+      ])
+      if (pubRes.data) {
+        setTibiaDataAchievementPoints(pubRes.data.tibiaDataAchievementPoints ?? null)
+      }
+      if (chRes.data) {
+        applyCharacterToState(chRes.data)
+      }
+    } finally {
+      setTibiaDataRefreshing(false)
     }
   }
 
@@ -586,9 +729,24 @@ export default function CharacterEditPage() {
           level: character.level ?? '—',
         })}
       >
-        <Button asChild variant="outline">
-          <Link href={publicCharacterPath(character.id)}>{t('publicPage')}</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {canEditCompendium ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={tibiaDataRefreshing}
+              onClick={() => void refreshFromTibiaData()}
+            >
+              <RefreshCw
+                className={`mr-2 h-4 w-4 ${tibiaDataRefreshing ? 'animate-spin' : ''}`}
+              />
+              {t('refreshFromTibiaData')}
+            </Button>
+          ) : null}
+          <Button asChild variant="outline">
+            <Link href={publicCharacterPath(character.id)}>{t('publicPage')}</Link>
+          </Button>
+        </div>
       </PageHeader>
 
       {token ? (
@@ -633,18 +791,34 @@ export default function CharacterEditPage() {
                   rows={14}
                   placeholder={t('pastePlaceholder')}
                 />
-                {achievementPickItems.length > 0 ? (
-                  <BazaarCatalogMultiSelect
-                    id="edit-achievement-pick"
-                    label={t('pickAchievements')}
-                    value={selectedAchievementSlugs}
-                    onChange={(next) =>
-                      setSelectedAchievementSlugs([...next].sort((a, b) => a.localeCompare(b)))
-                    }
-                    items={achievementPickItems}
-                    defaultExpanded
-                  />
-                ) : null}
+                <BazaarCatalogMultiSelect
+                  id="edit-achievement-pick"
+                  label={t('pickAchievements')}
+                  searchPlaceholder={tComp('searchAchievements')}
+                  value={selectedAchievementSlugs}
+                  onChange={(next) => {
+                    const merged = new Set(next)
+                    for (const s of compendiumAuctionLockLists.achievements) merged.add(s)
+                    setSelectedAchievementSlugs([...merged].sort((a, b) => a.localeCompare(b)))
+                  }}
+                  items={achievementCatalogItems}
+                  lockedSlugs={lockedAchievementSlugs}
+                />
+                <div className="rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                  <p className="font-medium text-foreground">{t('achievementPointsHeading')}</p>
+                  <p className="mt-1 font-mono tabular-nums text-foreground">
+                    {t('achievementPointsRatio', {
+                      wikiTotal: selectedAchievementsWikiPoints,
+                      tibiaTotal:
+                        tibiaDataAchievementPoints != null
+                          ? String(tibiaDataAchievementPoints)
+                          : t('achievementPointsTibiaMissing'),
+                    })}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t('achievementPointsRatioHelp')}
+                  </p>
+                </div>
                 <p className="text-xs text-muted-foreground">
                   {t('achievementsSelectedLine', {
                     selected: selectedAchievementSlugs.length,
@@ -672,7 +846,8 @@ export default function CharacterEditPage() {
                 <BestiaryInputEditor
                   value={inputBestiary}
                   onChange={setInputBestiary}
-                  items={bestiaryPickItems}
+                  items={bestiaryCatalogItems}
+                  lockedSlugs={lockedBestiarySlugs}
                 />
               </CardContent>
               {bestiaryInputDirty ? (
@@ -695,7 +870,8 @@ export default function CharacterEditPage() {
                 <BosstiaryInputEditor
                   value={inputBosstiary}
                   onChange={setInputBosstiary}
-                  items={bosstiaryPickItems}
+                  items={bosstiaryCatalogItems}
+                  lockedSlugs={lockedBosstiarySlugs}
                 />
               </CardContent>
               {bosstiaryInputDirty ? (

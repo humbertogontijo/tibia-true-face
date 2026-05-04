@@ -1,4 +1,4 @@
-import { creatureDisplayNameToSlug } from '@tibiagram/shared/catalog/creatureSlug'
+import { creatureDisplayNameToSlug } from '@tibia-true-face/shared/catalog/creatureSlug'
 import type { BestiaryCatalogEntry, BosstiaryCatalogEntry } from './types'
 
 function strField(raw: Record<string, unknown>, key: string): string | null {

@@ -37,6 +37,7 @@ import {
   bazaarRarityTextClass,
 } from '@/lib/bazaarRarityStyle'
 import { enrichAchievementRowsFromCatalog } from '@/lib/enrichAchievementRows'
+import { compareOrdinal } from '@/lib/ordinalStringCompare'
 import { cn } from '@/lib/utils'
 import { publicCharacterToCardModel } from '@/lib/publicCharacterToCardModel'
 import type {
@@ -52,7 +53,7 @@ import {
   type BestiaryProgress,
   type BosstiaryProgress,
   type RarityCatalogMetric,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 import {
   outfitImageUrl,
   resolveCharacterOutfitPreview,
@@ -77,13 +78,13 @@ function skillLabel(key: string): string {
 
 function sortedBestiaryEntries(p: BestiaryProgress) {
   return [...p.entries].sort(
-    (a, b) => a.step - b.step || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+    (a, b) => a.step - b.step || compareOrdinal(a.name, b.name),
   )
 }
 
 function sortedBosstiaryEntries(p: BosstiaryProgress) {
   return [...p.entries].sort(
-    (a, b) => a.step - b.step || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+    (a, b) => a.step - b.step || compareOrdinal(a.name, b.name),
   )
 }
 
@@ -204,10 +205,10 @@ export function CharacterView({
   const catalog = useTibiaWikiCatalog()
   const mergePopulationPct = useMergedPopulationPctGetter()
   const rarity = character.rarityPopulationPcts
-  const achievementRows = useMemo(
-    () => enrichAchievementRowsFromCatalog(achievements, catalog),
-    [achievements, catalog],
-  )
+  const achievementRows = useMemo(() => {
+    const enriched = enrichAchievementRowsFromCatalog(achievements, catalog)
+    return [...enriched].sort((a, b) => compareOrdinal(a.displayName, b.displayName))
+  }, [achievements, catalog])
   const mountLabel = useMemo(() => {
     const id = character.outfit?.mountId?.trim()
     if (!id) return null

@@ -15,6 +15,12 @@ export * from './catalog/creatureSlug'
 export type { PublicWikiCatalog } from './catalog/wikiCatalogTypes'
 export { bazaarTradeItemKey } from './catalog/wikiCatalogTypes'
 export {
+  ACHIEVEMENT_CATEGORIES,
+  inferAchievementCategory,
+  type AchievementCategory,
+  type AchievementCategoryInput,
+} from './catalog/achievementCategory'
+export {
   auctionOutfitDbTypesForTierFilter,
   buildOutfitTierHolderMapFromAuctionRawCounts,
   canonicalLookKeyFromOutfitRow,
@@ -38,3 +44,5 @@ export { extractAccountSetAchievementsFormHtml } from './extractAccountSetAchiev
 export * from './bossTracker'
 export * from './characterProvenance'
 export * from './api/publicCharacter'
+export * from './api/pointStatsSnapshot'
+export * from './pointStats'

@@ -1,7 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import type { PublicWikiCatalog } from '@tibiagram/tibia-wiki'
+import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import type { BazaarOutfitEntry, PublicCharacter } from '@/lib/characterProfileTypes'
 import { Card, CardContent } from '@/components/ui/card'
 import {

@@ -1,4 +1,4 @@
-import type { DomainScheduleCron } from '@tibiagram/shared'
+import type { DomainScheduleCron } from '@tibia-true-face/shared'
 
 /**
  * List/detail polling interval matches `BAZAAR_POLL_INTERVAL_MINUTES` in the API

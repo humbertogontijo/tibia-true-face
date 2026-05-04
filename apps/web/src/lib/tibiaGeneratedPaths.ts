@@ -7,7 +7,7 @@ export { TIBIA_PUBLIC_ASSETS_VERSION }
 
 /**
  * Candidate roots for `public/<version>/…` (outfit PNGs, etc.) when cwd is `apps/web` or monorepo root.
- * TibiaWiki split JSON is shipped from `@tibiagram/tibia-wiki/generated/v1`, not under `public/`.
+ * TibiaWiki split JSON is shipped from `@tibia-true-face/tibia-wiki/generated/v1`, not under `public/`.
  */
 export function tibiaPublicVersionRootCandidates(): readonly [string, string] {
   const cwd = process.cwd()

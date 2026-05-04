@@ -1,8 +1,13 @@
-export type CompareTab = 'achievements' | 'bestiary' | 'bosstiary'
+export type CompareTab = 'achievements' | 'bestiary' | 'bosstiary' | 'quests'
 
 export type SortDir = 'asc' | 'desc'
 
-export type AchievementSortKey = 'name' | 'onA' | 'onB' | 'populationPct'
+export type AchievementSortKey =
+  | 'name'
+  | 'category'
+  | 'onA'
+  | 'onB'
+  | 'populationPct'
 export type HuntSortKey = 'name' | 'sideA' | 'sideB' | 'populationPct'
 
 /** Prefer TibiaWiki name; else auction display name; never lead with raw slug when a name exists. */

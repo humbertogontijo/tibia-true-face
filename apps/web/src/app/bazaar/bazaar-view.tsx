@@ -80,6 +80,7 @@ export function BazaarView(props: {
   const [listRefreshing, setListRefreshing] = useState(false)
   const [page, setPage] = useState(props.initialPage)
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false)
+  const [bazaarIntroOpen, setBazaarIntroOpen] = useState(false)
   const isMdUp = useMediaQuery('(min-width: 768px)')
   const skipFiltersEffectRef = useRef(true)
   const isApplyingUrlRef = useRef(false)
@@ -181,6 +182,16 @@ export function BazaarView(props: {
     )
     // One-time hydration: persist current state (from SSR / URL) into the address bar.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initial render only
+  }, [])
+
+  useEffect(() => {
+    let show = true
+    try {
+      show = localStorage.getItem('tibiaTrueFace:bazaarIntroDismissed:v1') !== '1'
+    } catch {
+      /* private mode */
+    }
+    setBazaarIntroOpen(show)
   }, [])
 
   useEffect(() => {
@@ -343,6 +354,33 @@ export function BazaarView(props: {
           </p>
         </div>
       </header>
+
+      {bazaarIntroOpen ? (
+        <Card className="mx-auto w-full max-w-[min(100%,120rem)] border-2 border-dashed border-border bg-muted/20">
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between md:p-5">
+            <div className="space-y-1 text-sm">
+              <p className="font-semibold">{t('introTitle')}</p>
+              <p className="max-w-prose text-muted-foreground">{t('introBody')}</p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="shrink-0"
+              onClick={() => {
+                try {
+                  localStorage.setItem('tibiaTrueFace:bazaarIntroDismissed:v1', '1')
+                } catch {
+                  /* ignore */
+                }
+                setBazaarIntroOpen(false)
+              }}
+            >
+              {t('introDismiss')}
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="fan-surface space-y-3 p-2 sm:space-y-4 sm:p-4 md:p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">

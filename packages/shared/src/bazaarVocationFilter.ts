@@ -15,6 +15,19 @@ export function isBazaarVocationSlug(s: string): s is BazaarVocationSlug {
   return slugSet.has(s)
 }
 
+/**
+ * Map a Tibia vocation string (`characters.vocation` / merged profile) to a bazaar/statistics
+ * filter slug, or null if it does not match a known pairing.
+ */
+export function bazaarVocationSlugForDbValue(vocation: string): BazaarVocationSlug | null {
+  const v = vocation.trim()
+  for (const slug of BAZAAR_VOCATION_SLUGS) {
+    const vals = bazaarVocationDbValues(slug)
+    if ((vals as readonly string[]).includes(v)) return slug
+  }
+  return null
+}
+
 /** Exact `characters.vocation` values to include for each filter slug. */
 export function bazaarVocationDbValues(slug: BazaarVocationSlug): readonly string[] {
   switch (slug) {
@@ -32,9 +45,9 @@ export function bazaarVocationDbValues(slug: BazaarVocationSlug): readonly strin
 }
 
 export const bazaarVocationFilterOptions: { value: BazaarVocationSlug; label: string }[] = [
-  { value: 'druid', label: 'Druid (Druid and Elder Druid)' },
-  { value: 'knight', label: 'Knight (Knight and Elite Knight)' },
-  { value: 'paladin', label: 'Paladin (Paladin and Royal Paladin)' },
-  { value: 'sorcerer', label: 'Sorcerer (Sorcerer and Master Sorcerer)' },
-  { value: 'monk', label: 'Monk (Monk and Exalted Monk)' },
+  { value: 'druid', label: 'Druid' },
+  { value: 'knight', label: 'Knight' },
+  { value: 'paladin', label: 'Paladin' },
+  { value: 'sorcerer', label: 'Sorcerer' },
+  { value: 'monk', label: 'Monk' },
 ]

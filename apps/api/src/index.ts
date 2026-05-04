@@ -1,6 +1,6 @@
-import { LONG_HTTP_REQUEST_IDLE_TIMEOUT_SECONDS } from '@tibiagram/shared'
+import { LONG_HTTP_REQUEST_IDLE_TIMEOUT_SECONDS } from '@tibia-true-face/shared'
 import { app } from './app'
-import { startAllGraphileWorkers } from './workers/start-graphile'
+import { bootstrapWorkers } from '@tibia-true-face/worker/bootstrap'
 
 const port = Number(process.env.PORT ?? 3001)
 const databaseUrl = process.env.DATABASE_URL
@@ -8,10 +8,10 @@ if (!databaseUrl) {
   throw new Error('DATABASE_URL is required')
 }
 
-void startAllGraphileWorkers(databaseUrl).then((runners) => {
+void bootstrapWorkers(databaseUrl).then((runners) => {
   for (const runner of runners) {
     runner.promise.catch((err: unknown) => {
-      console.error('[api-worker] graphile-worker pool exited with error', err)
+      console.error('[tibia-true-face-worker] elephantmq worker exited with error', err)
       process.exit(1)
     })
   }

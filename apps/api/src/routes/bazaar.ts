@@ -6,12 +6,12 @@ import {
   count,
   desc,
   eq,
-  gt,
   gte,
   ilike,
   inArray,
   isNotNull,
   isNull,
+  lt,
   lte,
   or,
   sql,
@@ -26,7 +26,7 @@ import {
   auctionStoreOutfits,
   characters,
   compendiumOwner,
-} from '@tibiagram/db/schema'
+} from '@tibia-true-face/db/schema'
 import {
   auctionOutfitDbTypesForTierFilter,
   BAZAAR_AUCTION_SCOPE_VALUES,
@@ -38,11 +38,15 @@ import {
   parseBazaarKeyFilterList,
   parseBazaarSlugFilterList,
   type BazaarSkillFilterKey,
-} from '@tibiagram/shared'
-import { getRarityCatalogPctsForMetric, getRarityPopulationSnapshot } from '@tibiagram/db'
+} from '@tibia-true-face/shared'
+import {
+  getPointStatSnapshotsForCharacterIds,
+  getRarityCatalogPctsForMetric,
+  getRarityPopulationSnapshot,
+} from '@tibia-true-face/db'
+import { toPublicPointStatSnapshot } from '@tibia-true-face/shared'
 import { db } from '../lib/db'
 import { firstInvalidFiniteOptional } from '../lib/finite-query'
-import { firstServerSaveOnOrAfterAuctionEndSql } from '../lib/bazaar-auction-server-save-sql'
 import { sqlLikeFragment } from '../lib/sql-strings'
 import {
   bazaarSkillValueExpr,
@@ -199,14 +203,15 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
 
   const conditions: SQL[] = []
 
-  const firstSs = firstServerSaveOnOrAfterAuctionEndSql(auction.auctionEnd)
-
+  /** Wall clock: historical = end strictly before now; current = unknown end or end ≥ now. */
   if (scope === 'current') {
-    const live = and(isNotNull(auction.auctionEnd), lte(sql`now()`, firstSs))
-    if (live) conditions.push(live)
+    conditions.push(
+      or(isNull(auction.auctionEnd), gte(auction.auctionEnd, sql`now()`)) as SQL,
+    )
   } else if (scope === 'historical') {
-    const past = or(isNull(auction.auctionEnd), gt(sql`now()`, firstSs))
-    if (past) conditions.push(past)
+    conditions.push(
+      and(isNotNull(auction.auctionEnd), lt(auction.auctionEnd, sql`now()`)) as SQL,
+    )
   }
 
   if (worldRaw) {
@@ -455,17 +460,33 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
   const questKeyList = [...listingQuestKeySet]
   const [totRow] = await db.select({ n: count() }).from(characters)
   const totalCharacters = Number(totRow?.n ?? 0)
-  const [itemPopulationPctByKey, questPopulationPctByKey] =
-    totalCharacters > 0
-      ? await Promise.all([
-          itemKeyList.length > 0
-            ? getRarityCatalogPctsForMetric(db, 'item', itemKeyList, totalCharacters)
-            : Promise.resolve(undefined),
-          questKeyList.length > 0
-            ? getRarityCatalogPctsForMetric(db, 'quest', questKeyList, totalCharacters)
-            : Promise.resolve(undefined),
-        ])
-      : [undefined, undefined]
+  const [itemPopulationPctByKey, questPopulationPctByKey, pointStatsByCharId] = await Promise.all([
+    totalCharacters > 0 && itemKeyList.length > 0
+      ? getRarityCatalogPctsForMetric(db, 'item', itemKeyList, totalCharacters)
+      : Promise.resolve(undefined),
+    totalCharacters > 0 && questKeyList.length > 0
+      ? getRarityCatalogPctsForMetric(db, 'quest', questKeyList, totalCharacters)
+      : Promise.resolve(undefined),
+    (async () => {
+      const ids = [
+        ...new Set(
+          rows
+            .map((r) => (r.character != null ? String(r.character.id) : null))
+            .filter((x): x is string => x != null),
+        ),
+      ]
+      if (ids.length === 0) return new Map() as Awaited<
+        ReturnType<typeof getPointStatSnapshotsForCharacterIds>
+      >
+      return getPointStatSnapshotsForCharacterIds(db, ids)
+    })(),
+  ])
+
+  const getSnap = (characterId: string | null) => {
+    if (characterId == null) return undefined
+    const raw = pointStatsByCharId.get(characterId)
+    return raw == null ? undefined : toPublicPointStatSnapshot(raw)
+  }
 
   /** True when a single large page request still does not cover the full result set (not normal 20-row pagination). */
   const truncated =
@@ -492,6 +513,9 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
         },
         itemPopulationPctByKey,
         questPopulationPctByKey,
+        r.character != null
+          ? getSnap(String(r.character.id))
+          : undefined,
       ),
     })),
   })

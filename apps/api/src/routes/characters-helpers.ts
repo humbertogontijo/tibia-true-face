@@ -6,8 +6,8 @@ import {
   auctionStoreItems,
   auctionStoreMounts,
   auctionStoreOutfits,
-} from '@tibiagram/db/schema'
-import type { BazaarOutfitEntry, BazaarStoreItemRow } from '@tibiagram/shared'
+} from '@tibia-true-face/db/schema'
+import type { BazaarOutfitEntry, BazaarStoreItemRow } from '@tibia-true-face/shared'
 import { db } from '../lib/db'
 
 /**

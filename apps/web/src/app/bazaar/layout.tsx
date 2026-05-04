@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { TibiaWikiCatalogProvider } from '@/components/tibia-wiki-catalog-provider'
-import { getPublicWikiCatalog } from '@tibiagram/tibia-wiki'
+import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 
 export default function BazaarLayout({ children }: Readonly<{ children: ReactNode }>) {
   const catalog = getPublicWikiCatalog()

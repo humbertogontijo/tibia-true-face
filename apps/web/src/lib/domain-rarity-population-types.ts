@@ -1,4 +1,4 @@
-import type { RarityCatalogMetric } from '@tibiagram/shared'
+import type { RarityCatalogMetric } from '@tibia-true-face/shared'
 
 /** Response shape of `GET /bazaar/rarity-snapshot`. */
 export type DomainRarityPopulationSnapshot = {

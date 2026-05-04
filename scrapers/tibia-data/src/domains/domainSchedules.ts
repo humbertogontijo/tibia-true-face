@@ -1,4 +1,8 @@
-import type { DomainScheduleCron, TibiaDataDomainId } from '@tibiagram/shared'
+import {
+  TIBIA_BOSS_CHANCES_FETCH_CRON_UTC,
+  type DomainScheduleCron,
+  type TibiaDataDomainId,
+} from '@tibia-true-face/shared'
 
 const hourly: DomainScheduleCron = {
   kind: 'cron',
@@ -13,12 +17,12 @@ const daily: DomainScheduleCron = {
 }
 
 /**
- * Kill-stats / boss-chances: aligned with post–server-save Tibia.com update window (~01:15 UTC);
- * see {@link TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS} in `@tibiagram/shared` `tibiaDailySchedule`.
+ * Kill-stats / boss-chances: same instant as {@link TIBIA_BOSS_CHANCES_FETCH_CRON_UTC} /
+ * {@link nextBossChancesFetchUtcMs} in `@tibia-true-face/shared` `tibiaDailySchedule`.
  */
 const killStatisticsSchedule: DomainScheduleCron = {
   kind: 'cron',
-  expression: '15 1 * * *',
+  expression: TIBIA_BOSS_CHANCES_FETCH_CRON_UTC,
   timeZone: 'UTC',
 }
 
@@ -29,7 +33,6 @@ export const tibiaDataDomainSchedules: Record<TibiaDataDomainId, DomainScheduleC
   creature: daily,
   fansite: daily,
   guild: daily,
-  highscore: daily,
   house: daily,
   killstatistics: killStatisticsSchedule,
   news: hourly,

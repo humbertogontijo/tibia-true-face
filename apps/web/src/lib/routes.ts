@@ -1,5 +1,5 @@
 /**
- * Character snowflake ids are base64url strings in the app (see `@tibiagram/shared/snowflakeCodec`).
+ * Character snowflake ids are base64url strings in the app (see `@tibia-true-face/shared/snowflakeCodec`).
  * The API also accepts decimal strings for compatibility.
  */
 export function publicCharacterPath(characterId: string) {

@@ -3,7 +3,7 @@ import type {
   BosstiaryProgress,
   CharacterOutfit,
   ParsedAchievementCatalog,
-} from '@tibiagram/shared'
+} from '@tibia-true-face/shared'
 
 export type {
   BestiaryProgress,

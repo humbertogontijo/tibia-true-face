@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { asc, eq } from 'drizzle-orm'
-import { applyFeroxaToChances, type BossChances } from '@tibiagram/shared'
-import { bossChances } from '@tibiagram/db/schema'
+import { applyFeroxaToChances, type BossChances } from '@tibia-true-face/shared'
+import { bossChances } from '@tibia-true-face/db/schema'
 import { db } from '../lib/db'
 
 const routes = new Hono()
