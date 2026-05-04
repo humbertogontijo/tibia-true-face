@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignore": [
-    "apps/web/scripts/compare-messages.mjs",
+    "core/web/scripts/compare-messages.mjs",
     "packages/db/scripts/refresh-compendium-population.ts",
     "packages/db/src/ingestInvariants.ts",
     "references/**",
@@ -9,7 +9,7 @@
   ],
   "ignoreDependencies": ["turbo"],
   "workspaces": {
-    "apps/web": {
+    "core/web": {
       "eslint": false,
       "ignore": [
         "eslint.config.mjs",

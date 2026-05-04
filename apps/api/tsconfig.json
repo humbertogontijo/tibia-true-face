@@ -3,11 +3,7 @@
   "compilerOptions": {
     "noEmit": true,
     "rootDir": ".",
-    "moduleResolution": "bundler",
-    "types": ["bun"],
-    "paths": {
-      "@/*": ["./src/*"]
-    }
+    "moduleResolution": "bundler"
   },
   "include": ["src/**/*.ts"]
 }

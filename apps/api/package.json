@@ -6,20 +6,12 @@
   "scripts": {
     "dev": "bun --env-file=../../.env --watch src/index.ts",
     "start": "bun --env-file=../../.env src/index.ts",
-    "test": "bun test --preload ./src/test-preload.ts src",
-    "typecheck": "tsc --noEmit"
+    "test": "bun run --cwd ../../core/api test",
+    "typecheck": "bun run --cwd ../../core/api typecheck"
   },
   "dependencies": {
-    "@tibia-true-face/db": "workspace:*",
-    "@tibia-true-face/shared": "workspace:*",
-    "@tibia-true-face/tibia-data": "workspace:*",
-    "@tibia-true-face/tibia-wiki": "workspace:*",
-    "@tibia-true-face/worker": "workspace:*",
-    "better-auth": "^1.6.9",
-    "drizzle-orm": "^0.45.2",
-    "hono": "^4.12.15",
-    "postgres": "^3.4.9",
-    "zod": "^4.3.6"
+    "@tibia-true-face/api-core": "workspace:*",
+    "@tibia-true-face/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.3.13",

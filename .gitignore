@@ -7,8 +7,8 @@ dist
 *.log
 .DS_Store
 
-# Generated Tibia / TibiaWiki assets for the web app (`generate:assets`, `apps/web` `public/v1`)
-apps/web/public/v1/
+# Generated Tibia / TibiaWiki assets for the web app (`generate:assets`, `core/web` `public/v1`)
+core/web/public/v1/
 # TibiaWiki: track `generated/v1/*.ts`; ignore other generated paths under the package
 scrapers/tibia-wiki/generated/*
 !scrapers/tibia-wiki/generated/v1/

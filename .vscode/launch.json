@@ -16,10 +16,12 @@
       "name": "dev: web",
       "type": "bun",
       "request": "launch",
-      "program": "${workspaceFolder}/apps/web/node_modules/next/dist/bin/next",
+      "program": "${workspaceFolder}/apps/web/src/index.ts",
       "cwd": "${workspaceFolder}/apps/web",
-      "runtimeArgs": ["--bun"],
-      "args": ["dev", "--turbopack"],
+      "runtimeArgs": ["--env-file=${workspaceFolder}/.env"],
+      "env": {
+        "npm_lifecycle_event": "dev"
+      },
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen"
     }

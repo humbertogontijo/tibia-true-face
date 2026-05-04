@@ -1,0 +1,19 @@
+{
+  "name": "@tibia-true-face/app-worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --env-file=../../.env --watch src/index.ts",
+    "start": "bun --env-file=../../.env src/index.ts",
+    "typecheck": "bun run --cwd ../../core/worker typecheck",
+    "emq-bootstrap": "bun run --cwd ../../core/worker emq-bootstrap"
+  },
+  "dependencies": {
+    "@tibia-true-face/worker": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.13",
+    "typescript": "^6.0.3"
+  }
+}

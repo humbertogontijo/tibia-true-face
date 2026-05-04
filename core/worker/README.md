@@ -1,0 +1,33 @@
+# @tibia-true-face/worker
+
+ElephantMQ **workers** (consumers) and EMQ-related helpers for Tibia.com bazaar, aggregation, Tibia Data, and Tibia Wiki domains.
+
+## Layout
+
+- **Bootstrap** — `@tibia-true-face/worker/bootstrap` exports `bootstrapWorkers(databaseUrl)` — starts every worker pool against a shared `pg.Pool` (queues use `skipMigrations: true`; run `bun run --cwd packages/db migrate` to apply base + elephantmq migrations first).
+
+- **Root** — `aggregation-queue.ts`, `tibia-scraper-queues.ts`; producer helpers live in `@tibia-true-face/emq-enqueue` (shared bazaar queue + `enqueueBazaarAuctionIngest` for the HTTP API).
+
+- **`emq/`** — shared connection options, cron schedulers, enqueue helpers, per-pool concurrency.
+
+- **`tibia-official/`** — character trade poll + parse workers, poll scheduling.
+
+- **`aggregation/`** — rarity catalog + point stats maintenance workers.
+
+- **`tibia-data/`** — TibiaData client jobs (domains + dump sync).
+
+- **`tibia-wiki/`** — TibiaWiki JSON + sprite jobs.
+
+## One process, one bootstrap
+
+**Exactly one** running process should call `bootstrapWorkers` for a given environment: either **`apps/fullstack`** (Next + in-process API + workers) or **`apps/worker`** (workers only), or a custom entry you own. Never run **`fullstack` and `apps/worker` together** or you will duplicate queue consumers.
+
+The HTTP API in **`core/api`** does **not** load workers.
+
+## Scripts
+
+- **`core/worker` dev** — `bun run --cwd core/worker dev` (or **`bun run dev:worker`** from repo root via **`apps/worker`**) — watches `worker-entry.ts`.
+
+- **`emq-bootstrap`** — `bun run --cwd core/worker emq-bootstrap` — optional one-off seed path (also invoked after `packages/db` migrate when appropriate).
+
+- **Ad hoc** — API enqueue via `@tibia-true-face/emq-enqueue` / `enqueueBazaarAuctionIngest`, or domain handlers calling `addJob` (see `emq/enqueue-job.ts`).
