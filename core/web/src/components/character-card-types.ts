@@ -17,8 +17,11 @@ export type CharacterCardModel = {
   gemRegular?: number | null
   gemGreater?: number | null
   animusMasteries?: number | null
-  /** Bazaar listing: show transfer badge next to world */
+  /** World transfer open (Tibia Data `transfer_type === 'regular'`); not from Tibia.com listing scrape. */
   transfer?: boolean | null
+  /** Worlds list `battleye_date`; `"release"` means green BattleEye icon. */
+  battleyeDate?: string | null
+  transferType?: string | null
   outfit: CharacterOutfit | null
   /** Global point-stat snapshot (worker); tints stat tiles when present. */
   pointStatSnapshot?: PublicPointStatSnapshot

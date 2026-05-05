@@ -13,7 +13,6 @@ export function parsedAuctionToAuctionScalarColumns(parsed: ParsedBazaarAuction)
   bossPoints: number
   huntingTaskPoints: number
   outfit: ParsedBazaarAuction['outfit']
-  transfer: boolean
   charmExpansion: boolean
   charmPointsTotal: number
   hirelingCount: number
@@ -41,7 +40,6 @@ export function parsedAuctionToAuctionScalarColumns(parsed: ParsedBazaarAuction)
     bossPoints: parsed.bossPoints,
     huntingTaskPoints: parsed.huntingTaskPoints,
     outfit: parsed.outfit,
-    transfer: parsed.transfer,
     charmExpansion: parsed.charmExpansion,
     charmPointsTotal: parsed.charmPointsTotal,
     hirelingCount: parsed.hirelings.count,

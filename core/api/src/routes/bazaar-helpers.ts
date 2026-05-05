@@ -17,6 +17,7 @@ import {
 } from '@tibia-true-face/db/schema'
 import type { BazaarSkillFilterKey } from '@tibia-true-face/shared'
 import type { PublicPointStatSnapshot } from '@tibia-true-face/shared'
+import { lookupWorldMetaByAuctionWorld } from '@tibia-true-face/tibia-data'
 import { db } from '../lib/db'
 
 export function bazaarSkillValueExpr(key: BazaarSkillFilterKey): SQL {
@@ -108,6 +109,11 @@ export function serializeAuctionListCharacter(
     ? questLines.map((key) => questPopulationPctByKey.get(key) ?? null)
     : undefined
   const name = c?.name ?? listing.characterName
+  const worldMeta = lookupWorldMetaByAuctionWorld(listing.world)
+  const battleyeDate = worldMeta?.battleyeDate ?? null
+  const transferType = worldMeta?.transferType ?? null
+  const transfer =
+    transferType != null ? (transferType === 'regular' ? true : false) : null
   return {
     id: c != null ? String(c.id) : null,
     name,
@@ -121,7 +127,9 @@ export function serializeAuctionListCharacter(
     huntingTaskPoints: listing.huntingTaskPoints,
     outfit: listing.outfit,
     profileAuctionEnd: listing.auctionEnd?.toISOString() ?? null,
-    transfer: listing.transfer,
+    battleyeDate,
+    transferType,
+    transfer,
     charmExpansion: listing.charmExpansion,
     charmPointsTotal: listing.charmPointsTotal,
     hirelingCount: listing.hirelingCount,

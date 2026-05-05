@@ -433,16 +433,6 @@ export function BazaarView(props: {
             </div>
           </BazaarFilterSection>
 
-          <BazaarBidSortFilters
-            compact={!isMdUp}
-            filters={filters}
-            setFilters={setFilters}
-            parsedSort={parsedSort}
-            sortOrderChoices={sortOrderChoices}
-            onSortFieldChange={onSortFieldChange}
-            onSortOrderChange={onSortOrderChange}
-          />
-
           <details
             className="group overflow-hidden  border-2 border-border/70 bg-muted/10"
             open={advancedFiltersOpen ? true : undefined}
@@ -479,6 +469,16 @@ export function BazaarView(props: {
               </CardContent>
             </Card>
           </details>
+
+          <BazaarBidSortFilters
+            compact={!isMdUp}
+            filters={filters}
+            setFilters={setFilters}
+            parsedSort={parsedSort}
+            sortOrderChoices={sortOrderChoices}
+            onSortFieldChange={onSortFieldChange}
+            onSortOrderChange={onSortOrderChange}
+          />
         </div>
       </div>
 

@@ -99,7 +99,13 @@ export function CharacterListingServicesContent({ c }: { c: PublicCharacter }) {
     <dl className="grid gap-2 text-sm sm:grid-cols-2">
       <div>
         <dt className="text-xs">{t('worldTransfer')}</dt>
-        <dd>{c.transfer ? t('available') : t('notAvailable')}</dd>
+        <dd>
+          {c.transfer === true
+            ? t('available')
+            : c.transfer === false
+              ? t('notAvailable')
+              : '—'}
+        </dd>
       </div>
       <div>
         <dt className="text-xs">{t('charmPointsTotal')}</dt>
@@ -309,7 +315,12 @@ function CharacterBazaarCompact({ c }: { c: PublicCharacter }) {
         <p className="text-xs">{t('servicesStoreEyebrow')}</p>
         <p>
           {t('bazaarCompactLine', {
-            transfer: c.transfer ? t('transferShortYes') : t('transferShortNo'),
+            transfer:
+              c.transfer === true
+                ? t('transferShortYes')
+                : c.transfer === false
+                  ? t('transferShortNo')
+                  : '—',
             charms: c.charmPointsTotal ?? 0,
             hirelings: c.hirelingCount ?? 0,
             gems: gl + gr + gg,

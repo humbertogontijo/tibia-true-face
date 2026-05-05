@@ -18,6 +18,8 @@ export function publicCharacterToCardModel(c: PublicCharacter): CharacterCardMod
     gemGreater: c.gemGreater,
     animusMasteries: c.animusMasteries,
     transfer: c.transfer,
+    battleyeDate: c.battleyeDate,
+    transferType: c.transferType,
     outfit: c.outfit,
     pointStatSnapshot: c.pointStatSnapshot,
   }

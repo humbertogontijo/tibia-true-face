@@ -103,7 +103,11 @@ export const publicCharacterSchema = z
     bestiary: bestiaryProgressSchema.nullable(),
     bosstiary: bosstiaryProgressSchema.nullable(),
     profileAuctionEnd: z.string().nullable().optional(),
+    /** World transfer open (`transfer_type === 'regular'` on Tibia Data worlds list); not scraped from Tibia.com. */
     transfer: z.boolean().nullable().optional(),
+    /** Tibia Data worlds `battleye_date` (`"release"` = green BattleEye icon). */
+    battleyeDate: z.string().nullable().optional(),
+    transferType: z.string().nullable().optional(),
     charmExpansion: z.boolean().nullable().optional(),
     charmPointsTotal: z.number().nullable().optional(),
     hirelingCount: z.number().nullable().optional(),

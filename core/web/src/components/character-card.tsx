@@ -171,6 +171,7 @@ export function CharacterCardCompactLayout({
       >
         <CharacterWorldCompactTile
           world={character.world}
+          battleyeDate={character.battleyeDate}
           transfer={character.transfer}
           valueWrap={wrapLongLabels}
           className="h-full min-h-0 w-full min-w-0"

@@ -12,6 +12,11 @@ import {
   BAZAAR_VOCATION_SLUGS,
   isBazaarSkillFilterKey,
 } from '@tibia-true-face/shared'
+import {
+  BAZAAR_TRANSFER_TYPE_FILTERS,
+  normalizeTransferTypeFilterToken,
+  type BazaarTransferTypeFilter,
+} from '@tibia-true-face/tibia-data'
 
 export type { BazaarAuctionSortValue, BazaarVocationSlug }
 
@@ -59,6 +64,9 @@ const sortSet = new Set<string>(BAZAAR_AUCTION_SORT_VALUES)
 
 export type BazaarViewTab = 'current' | 'historical'
 
+/** Tibia Data `battleye_date`: `release` (green) vs dated worlds (yellow). */
+export type BazaarBattleyeFilter = 'any' | 'release' | 'dated'
+
 export type BazaarListFilters = {
   sort: string
   world: string
@@ -90,8 +98,12 @@ export type BazaarListFilters = {
   minSkill: string
   /** Max skill value for {@link skillKey}. */
   maxSkill: string
-  /** Require transfer available. */
-  transferOnly: boolean
+  battleyeFilter: BazaarBattleyeFilter
+  /**
+   * Tibia Data `transfer_type` values to include (OR). Empty = no filter.
+   * `regular` = world transfer available.
+   */
+  transferTypes: BazaarTransferTypeFilter[]
   /** Must have every listed achievement slug (AND). */
   achievementSlugs: string[]
   /** Must have every listed bestiary creature slug. */
@@ -215,7 +227,8 @@ export const defaultBazaarListFilters: BazaarListFilters = {
   skillKey: '',
   minSkill: '',
   maxSkill: '',
-  transferOnly: false,
+  battleyeFilter: 'any',
+  transferTypes: [],
   achievementSlugs: [],
   bestiarySlugs: [],
   bosstiarySlugs: [],
@@ -247,6 +260,33 @@ function getSearchParamPref(
 }
 
 const MAX_BAZAAR_PAGE = 1_000_000
+
+function parseBazaarBattleyeFilterFromSearchParams(
+  sp: Record<string, string | string[] | undefined>,
+): BazaarBattleyeFilter {
+  const primary = getSearchParamPref(sp, 'battleye_release', 'battleyeRelease')
+  const raw = (primary.trim() ? primary : getSearchParam(sp, 'battleye_protected')).trim().toLowerCase()
+  if (raw === '1' || raw === 'true') return 'release'
+  if (raw === '0' || raw === 'false') return 'dated'
+  return 'any'
+}
+
+function parseBazaarTransferTypesFromSearchParams(
+  sp: Record<string, string | string[] | undefined>,
+): BazaarTransferTypeFilter[] {
+  const raw = getSearchParamPref(sp, 'transfer_type', 'transferType')
+  const set = new Set<BazaarTransferTypeFilter>()
+  if (raw.trim()) {
+    for (const part of raw.split(',')) {
+      const n = normalizeTransferTypeFilterToken(part)
+      if (n) set.add(n)
+    }
+  }
+  if (getSearchParam(sp, 'transfer') === '1') {
+    set.add('regular')
+  }
+  return BAZAAR_TRANSFER_TYPE_FILTERS.filter((t) => set.has(t))
+}
 
 function parseBazaarPageFromSearchParams(
   sp: Record<string, string | string[] | undefined>,
@@ -315,7 +355,8 @@ export function bazaarStateFromSearchParams(
     ),
     minSkill: getSearchParamPref(sp, 'min_skill_value', 'minSkill'),
     maxSkill: getSearchParamPref(sp, 'max_skill_value', 'maxSkill'),
-    transferOnly: getSearchParam(sp, 'transfer') === '1',
+    battleyeFilter: parseBazaarBattleyeFilterFromSearchParams(sp),
+    transferTypes: parseBazaarTransferTypesFromSearchParams(sp),
     achievementSlugs: parseBazaarSlugListParam(
       getSearchParamPref(sp, 'achievement_slugs', 'achievements'),
     ),
@@ -399,7 +440,9 @@ export function toBazaarAuctionsApiQuery(
   if (f.skillKey.trim()) p.set('skill_key', f.skillKey.trim())
   appendNumeric(p, 'min_skill_value', f.minSkill)
   appendNumeric(p, 'max_skill_value', f.maxSkill)
-  if (f.transferOnly) p.set('transfer', '1')
+  if (f.battleyeFilter === 'release') p.set('battleye_release', '1')
+  if (f.battleyeFilter === 'dated') p.set('battleye_release', '0')
+  if (f.transferTypes.length > 0) p.set('transfer_type', f.transferTypes.join(','))
   appendSlugList(p, 'achievement_slugs', f.achievementSlugs)
   appendSlugList(p, 'bestiary_slugs', f.bestiarySlugs)
   appendSlugList(p, 'bosstiary_slugs', f.bosstiarySlugs)
@@ -439,7 +482,9 @@ export function filtersToPathQuery(
   if (f.skillKey.trim()) p.set('skill_key', f.skillKey.trim())
   appendNumeric(p, 'min_skill_value', f.minSkill)
   appendNumeric(p, 'max_skill_value', f.maxSkill)
-  if (f.transferOnly) p.set('transfer', '1')
+  if (f.battleyeFilter === 'release') p.set('battleye_release', '1')
+  if (f.battleyeFilter === 'dated') p.set('battleye_release', '0')
+  if (f.transferTypes.length > 0) p.set('transfer_type', f.transferTypes.join(','))
   appendSlugList(p, 'achievement_slugs', f.achievementSlugs)
   appendSlugList(p, 'bestiary_slugs', f.bestiarySlugs)
   appendSlugList(p, 'bosstiary_slugs', f.bosstiarySlugs)

@@ -47,7 +47,6 @@ export type ParsedBazaarAuction = {
   bossPoints: number
   huntingTaskPoints: number
   skills: CharacterSkillsObject
-  transfer: boolean
   achievements: string[]
   charmExpansion: boolean
   charmPointsTotal: number

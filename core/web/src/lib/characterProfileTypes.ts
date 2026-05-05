@@ -42,6 +42,9 @@ export type BazaarAuctionListCharacter = {
   outfit: CharacterOutfit | null
   profileAuctionEnd?: string | null
   transfer?: boolean | null
+  /** Tibia Data `battleye_date` for the character's world (`"release"` = green icon). */
+  battleyeDate?: string | null
+  transferType?: string | null
   charmExpansion?: boolean | null
   charmPointsTotal?: number | null
   hirelingCount?: number | null

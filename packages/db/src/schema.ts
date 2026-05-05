@@ -137,7 +137,6 @@ export const auction = pgTable(
     bossPoints: integer('boss_points'),
     huntingTaskPoints: integer('hunting_task_points'),
     outfit: jsonb('outfit').$type<CharacterOutfit | null>(),
-    transfer: boolean('transfer'),
     charmExpansion: boolean('charm_expansion'),
     charmPointsTotal: integer('charm_points_total'),
     hirelingCount: integer('hireling_count'),

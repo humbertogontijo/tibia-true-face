@@ -377,13 +377,6 @@ export class AuctionHtmlParser {
     return [...greaterGemList].sort()
   }
 
-  transfer($: CheerioAPI): boolean {
-    const transferText = $('.LabelV:contains("Regular World Transfer:")')
-      .siblings('div')
-      .text()
-    return transferText.includes('can be purchased and used immediately')
-  }
-
   bestiary($: CheerioAPI): BestiaryProgress {
     const entries: BestiaryProgress['entries'] = []
     $('#BestiaryProgress table.TableContent tr').each((_, tr) => {
@@ -580,7 +573,6 @@ export class AuctionHtmlParser {
       bossPoints: this.bossPoints($),
       huntingTaskPoints: this.huntingTaskPoints($),
       skills: this.skills($),
-      transfer: this.transfer($),
       achievements,
       charmExpansion: this.charmExpansion($),
       charmPointsTotal: this.allCharmPoints($),

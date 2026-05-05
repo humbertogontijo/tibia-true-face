@@ -19,5 +19,16 @@ export {
   collectWorldNamesFromWorldsResponse,
   fetchWorldsFromTibiaData,
 } from './worlds'
+export type {
+  BazaarTransferTypeFilter,
+  WorldMeta,
+} from './worldsIndex'
+export {
+  BAZAAR_TRANSFER_TYPE_FILTERS,
+  isBattleyeGreenByDate,
+  lookupWorldMetaByAuctionWorld,
+  normalizeTransferTypeFilterToken,
+  worldNamesMatchingPredicates,
+} from './worldsIndex'
 export * from './domains/killstatistics/index'
 export { tibiaDataDomainSchedules } from './domains/domainSchedules'

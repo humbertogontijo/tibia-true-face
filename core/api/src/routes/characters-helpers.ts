@@ -8,6 +8,7 @@ import {
   auctionStoreOutfits,
 } from '@tibia-true-face/db/schema'
 import type { BazaarOutfitEntry, BazaarStoreItemRow } from '@tibia-true-face/shared'
+import { lookupWorldMetaByAuctionWorld } from '@tibia-true-face/tibia-data'
 import { db } from '../lib/db'
 
 /**
@@ -18,11 +19,18 @@ export function auctionListingFieldsForPublicResponse(
   listing: typeof auction.$inferSelect | null,
 ): Record<string, unknown> {
   if (!listing) return {}
+  const worldMeta = lookupWorldMetaByAuctionWorld(listing.world)
+  const battleyeDate = worldMeta?.battleyeDate ?? null
+  const transferType = worldMeta?.transferType ?? null
+  const transfer =
+    transferType != null ? (transferType === 'regular' ? true : false) : null
   return {
     skills: listing.skills,
     bossPoints: listing.bossPoints,
     huntingTaskPoints: listing.huntingTaskPoints,
-    transfer: listing.transfer,
+    battleyeDate,
+    transferType,
+    transfer,
     charmExpansion: listing.charmExpansion,
     charmPointsTotal: listing.charmPointsTotal,
     hirelingCount: listing.hirelingCount,

@@ -16,10 +16,12 @@ import {
 } from '@/components/ui/select'
 import {
   bazaarSortFieldOptions,
+  type BazaarBattleyeFilter,
   type BazaarListFilters,
   type BazaarSortDir,
   type BazaarSortField,
 } from '@/lib/bazaar-auctions-query'
+import { BAZAAR_TRANSFER_TYPE_FILTERS } from '@tibia-true-face/tibia-data'
 import { cn } from '@/lib/utils'
 import {
   BAZAAR_SKILL_FILTER_KEYS,
@@ -370,17 +372,61 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
               />
             </div>
           </div>
-          <div className="flex items-center gap-2 pt-1">
-            <Checkbox
-              id="bazaar-transfer-only"
-              checked={filters.transferOnly}
-              onCheckedChange={(c) =>
-                setFilters((f) => ({ ...f, transferOnly: c === true }))
-              }
-            />
-            <Label htmlFor="bazaar-transfer-only" className="cursor-pointer text-sm">
-              {t('transferAvailable')}
-            </Label>
+          <div className="flex min-w-0 flex-col gap-3 pt-1">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor="bazaar-battleye">{t('battleyeWorld')}</Label>
+              <Select
+                value={filters.battleyeFilter}
+                onValueChange={(v) =>
+                  setFilters((f) => ({
+                    ...f,
+                    battleyeFilter: v as BazaarBattleyeFilter,
+                  }))
+                }
+              >
+                <SelectTrigger id="bazaar-battleye">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">{t('battleyeAny')}</SelectItem>
+                  <SelectItem value="release">{t('battleyeRelease')}</SelectItem>
+                  <SelectItem value="dated">{t('battleyeDated')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className="text-xs text-muted-foreground">{t('worldTransferType')}</span>
+              <div className="flex flex-col gap-2">
+                {BAZAAR_TRANSFER_TYPE_FILTERS.map((tt) => (
+                  <div key={tt} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`bazaar-tt-${tt}`}
+                      checked={filters.transferTypes.includes(tt)}
+                      onCheckedChange={(c) => {
+                        const on = c === true
+                        setFilters((f) => {
+                          const next = new Set(f.transferTypes)
+                          if (on) next.add(tt)
+                          else next.delete(tt)
+                          return {
+                            ...f,
+                            transferTypes: BAZAAR_TRANSFER_TYPE_FILTERS.filter((x) =>
+                              next.has(x),
+                            ),
+                          }
+                        })
+                      }}
+                    />
+                    <Label
+                      htmlFor={`bazaar-tt-${tt}`}
+                      className="cursor-pointer text-sm font-normal"
+                    >
+                      {t(`transferType_${tt}`)}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </AdvancedFilterSection>

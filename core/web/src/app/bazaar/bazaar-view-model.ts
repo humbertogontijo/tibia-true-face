@@ -70,6 +70,8 @@ export function auctionToCardModel(row: BazaarAuctionRow): CharacterCardModel {
     gemGreater: row.character.gemGreater,
     animusMasteries: row.character.animusMasteries,
     transfer: row.character.transfer,
+    battleyeDate: row.character.battleyeDate,
+    transferType: row.character.transferType,
     outfit: row.character.outfit,
     pointStatSnapshot: row.character.pointStatSnapshot,
   }

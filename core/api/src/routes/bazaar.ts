@@ -44,6 +44,10 @@ import {
   getRarityCatalogPctsForMetric,
   getRarityPopulationSnapshot,
 } from '@tibia-true-face/db'
+import {
+  normalizeTransferTypeFilterToken,
+  worldNamesMatchingPredicates,
+} from '@tibia-true-face/tibia-data'
 import { toPublicPointStatSnapshot } from '@tibia-true-face/shared'
 import { db } from '../lib/db'
 import { firstInvalidFiniteOptional } from '../lib/finite-query'
@@ -113,6 +117,11 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
   const minCharmPointsRaw = c.req.query('min_charm_points_total') ?? c.req.query('minCharmPoints')
   const maxCharmPointsRaw = c.req.query('max_charm_points_total') ?? c.req.query('maxCharmPoints')
   const transferRaw = c.req.query('transfer')
+  /** Prefer `battleye_release`; `battleye_protected` kept as legacy alias (same 1/0 semantics). */
+  const battleyeReleaseRaw =
+    c.req.query('battleye_release') ?? c.req.query('battleyeRelease')
+  const battleyeProtectedLegacyRaw = c.req.query('battleye_protected')
+  const transferTypeQueryRaw = c.req.query('transfer_type')
   const achievementSlugs = parseBazaarSlugFilterList(
     c.req.query('achievement_slugs') ?? c.req.query('achievements'),
   )
@@ -201,7 +210,56 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
   ])
   if (finiteErr) return c.json({ error: finiteErr }, 400)
 
+  let battleyeDateReleaseFilter: boolean | undefined
+  const battleyeReleaseParam =
+    battleyeReleaseRaw != null && battleyeReleaseRaw !== ''
+      ? battleyeReleaseRaw
+      : battleyeProtectedLegacyRaw
+  if (battleyeReleaseParam != null && battleyeReleaseParam !== '') {
+    const t = battleyeReleaseParam.trim().toLowerCase()
+    if (t === '1' || t === 'true') battleyeDateReleaseFilter = true
+    else if (t === '0' || t === 'false') battleyeDateReleaseFilter = false
+    else return c.json({ error: 'invalid_battleye_release' }, 400)
+  }
+
+  const transferTypeFilterSet = new Set<string>()
+  if (transferTypeQueryRaw != null && transferTypeQueryRaw.trim() !== '') {
+    for (const part of transferTypeQueryRaw.split(',')) {
+      const trimmed = part.trim()
+      if (!trimmed) continue
+      const n = normalizeTransferTypeFilterToken(trimmed)
+      if (!n) return c.json({ error: 'invalid_transfer_type' }, 400)
+      transferTypeFilterSet.add(n)
+    }
+  }
+  if (transferRaw === '1') {
+    transferTypeFilterSet.add('regular')
+  }
+
   const conditions: SQL[] = []
+
+  const useWorldMetaFilter =
+    battleyeDateReleaseFilter !== undefined || transferTypeFilterSet.size > 0
+  if (useWorldMetaFilter) {
+    const names = worldNamesMatchingPredicates({
+      ...(battleyeDateReleaseFilter !== undefined
+        ? { battleyeDateRelease: battleyeDateReleaseFilter }
+        : {}),
+      ...(transferTypeFilterSet.size > 0
+        ? { transferTypes: transferTypeFilterSet }
+        : {}),
+    })
+    if (names.length === 0) {
+      conditions.push(sql`false`)
+    } else {
+      conditions.push(
+        sql`lower(btrim(${auction.world}::text)) in (${sql.join(
+          names.map((n) => sql`${n.toLowerCase()}`),
+          sql`, `,
+        )})`,
+      )
+    }
+  }
 
   /** Wall clock: historical = end strictly before now; current = unknown end or end ≥ now. */
   if (scope === 'current') {
@@ -264,10 +322,6 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     if (minSkill != null) conditions.push(gte(expr, minSkill))
     if (maxSkill != null) conditions.push(lte(expr, maxSkill))
   }
-  if (transferRaw === '1') {
-    conditions.push(eq(auction.transfer, true))
-  }
-
   if (achievementSlugs.length > 0) {
     conditions.push(
       sql`EXISTS (

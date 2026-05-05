@@ -23,6 +23,7 @@ export type CharacterPointStatKind =
   | 'animus'
   | 'battleye_green'
   | 'battleye_yellow'
+  | 'world_neutral'
 
 const POINT_META: Record<
   CharacterPointStatKind,
@@ -36,6 +37,7 @@ const POINT_META: Record<
   animus: { tone: 'muted', iconSrc: CHARACTER_CARD_STAT_GIFS.animus },
   battleye_green: { tone: 'neutral', iconSrc: CHARACTER_CARD_STAT_GIFS.battleye_green },
   battleye_yellow: { tone: 'neutral', iconSrc: CHARACTER_CARD_STAT_GIFS.battleye_yellow },
+  world_neutral: { tone: 'neutral', iconSrc: CHARACTER_CARD_STAT_GIFS.level },
 }
 
 const TITLE_KEY = {
@@ -47,6 +49,7 @@ const TITLE_KEY = {
   animus: 'animusMasteries',
   battleye_green: 'world',
   battleye_yellow: 'world',
+  world_neutral: 'world',
 } as const satisfies Record<CharacterPointStatKind, string>
 
 export type CharacterCompactStatTileProps = {
@@ -275,9 +278,18 @@ export function CharacterGemsDisplay(props: Omit<PointStatDisplayProps, 'kind'>)
 }
 
 export function CharacterWorldDisplay(
-  props: Omit<PointStatDisplayProps, 'kind'> & { transfer: boolean | null | undefined },
+  props: Omit<PointStatDisplayProps, 'kind'> & {
+    battleyeDate: string | null | undefined
+  },
 ) {
-  return <CharacterPointStatDisplay kind={props.transfer ? "battleye_green" : "battleye_yellow"} {...props} />
+  const { battleyeDate, ...rest } = props
+  const kind =
+    battleyeDate === 'release'
+      ? 'battleye_green'
+      : battleyeDate != null && battleyeDate !== ''
+        ? 'battleye_yellow'
+        : 'world_neutral'
+  return <CharacterPointStatDisplay kind={kind} {...rest} />
 }
 
 export type CharacterPointStatsCompactGridProps = {
@@ -293,15 +305,17 @@ export type CharacterPointStatsCompactGridProps = {
   bossClassName?: string
 }
 
-/** World row in compact character card — BattleEye GIF as tile icon (green/yellow); value is world name only. */
+/** World row in compact character card — BattleEye GIF as tile icon; transfer badge styling from world transfer open. */
 export function CharacterWorldCompactTile({
   world,
+  battleyeDate,
   transfer,
   showTransferIndicator = true,
   valueWrap = false,
   className,
 }: {
   world: string | null
+  battleyeDate: string | null | undefined
   transfer: boolean | null | undefined
   showTransferIndicator?: boolean
   valueWrap?: boolean
@@ -309,13 +323,15 @@ export function CharacterWorldCompactTile({
 }) {
   const t = useTranslations('profile')
   const tr = transfer === true
-  const tKnown = transfer === true || transfer === false
-  const showBattleEyeIcon = showTransferIndicator && tKnown
+  const beKnown = battleyeDate != null && battleyeDate !== ''
+  const showBattleEyeIcon = showTransferIndicator && beKnown
   const iconSrc = showBattleEyeIcon
-    ? tr
+    ? battleyeDate === 'release'
       ? CHARACTER_CARD_STAT_GIFS.battleye_green
       : CHARACTER_CARD_STAT_GIFS.battleye_yellow
     : CHARACTER_CARD_STAT_GIFS.level
+
+  const transferKnown = transfer === true || transfer === false
 
   return (
     <CharacterCompactStatTile
@@ -334,7 +350,7 @@ export function CharacterWorldCompactTile({
           tr ? 'text-emerald-900 dark:text-emerald-100' : 'text-foreground',
         )}
         title={
-          showBattleEyeIcon
+          transferKnown
             ? tr
               ? t('transferTitleYes')
               : t('transferTitleNo')
