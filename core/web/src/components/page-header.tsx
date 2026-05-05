@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { Card } from '@/components/ui/card'
+import { FieldDescription } from '@/components/ui/field'
 import { cn } from '@/lib/utils'
 
 type PageHeaderProps = {
@@ -17,9 +19,9 @@ export function PageHeader({
   children,
 }: PageHeaderProps) {
   return (
-    <div
+    <Card
       className={cn(
-        'relative mb-6 flex flex-col gap-3 border-4 border-border bg-card p-3 shadow-pixel sm:mb-8 sm:gap-4 sm:p-4 md:mb-10 md:flex-row md:items-end md:justify-between md:p-5',
+        'relative mb-6 gap-3 p-3 sm:mb-8 sm:gap-4 sm:p-4 md:mb-10 md:flex-row md:items-end md:justify-between md:p-5',
         className,
       )}
     >
@@ -35,12 +37,12 @@ export function PageHeader({
           {title}
         </h1>
         {description ? (
-          <p className="max-w-4xl text-base leading-relaxed text-muted-foreground md:text-lg">
+          <FieldDescription className="max-w-4xl text-base leading-relaxed md:text-lg">
             {description}
-          </p>
+          </FieldDescription>
         ) : null}
       </div>
       {children ? <div className="relative shrink-0">{children}</div> : null}
-    </div>
+    </Card>
   )
 }

@@ -14,6 +14,13 @@ import {
 } from '@/components/ui/accordion'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -23,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Separator } from '@/components/ui/separator'
 import {
   bazaarSortFieldOptions,
   type BazaarBattleyeFilter,
@@ -55,9 +63,6 @@ const metricsGrid = cn(
 const statsGrid = cn(
   'grid grid-cols-1 gap-3 *:min-w-0 *:self-start sm:grid-cols-2 sm:gap-4 lg:grid-cols-3',
 )
-
-/** Stacks label + control with shared spacing everywhere in this UI. */
-const filterFieldStack = cn('flex min-w-0 flex-col gap-1.5')
 
 /** Match `<Input>` width in responsive grids (`SelectTrigger` defaults to `w-fit`). */
 const triggerFull = cn('w-full min-w-0')
@@ -128,16 +133,14 @@ function BazaarFilterAccordionTrigger(props: {
     >
       <div className="flex min-w-0 flex-1 items-start gap-3 pr-2 text-left">
         <FilterSectionHeroIcon src={props.sectionGif} />
-        <span className="min-w-0 flex-1 space-y-0.5">
-          <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <FieldGroup className="min-w-0 flex-1 gap-0.5">
+          <FieldTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {props.title}
-          </span>
+          </FieldTitle>
           {props.hint ? (
-            <span className="block text-xs font-normal normal-case text-muted-foreground/90 leading-snug">
-              {props.hint}
-            </span>
+            <FieldDescription className="text-xs leading-snug">{props.hint}</FieldDescription>
           ) : null}
-        </span>
+        </FieldGroup>
       </div>
     </AccordionTrigger>
   )
@@ -150,10 +153,11 @@ function AccordionPanelBody(props: {
   return (
     <div
       className={cn(
-        'space-y-3 border-t border-border/60 px-3 pb-3 pt-3 sm:px-4 sm:pb-4',
-        props.compact && 'space-y-2 pb-2.5 pt-2',
+        'space-y-3 px-3 pb-3 sm:px-4 sm:pb-4',
+        props.compact && 'space-y-2 pb-2.5',
       )}
     >
+      <Separator />
       {props.children}
     </div>
   )
@@ -161,7 +165,7 @@ function AccordionPanelBody(props: {
 
 function CompendiumColumnHeading(props: { src: string; label: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <FieldTitle className="flex min-w-0 items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
       <img
         src={props.src}
         alt=""
@@ -169,10 +173,8 @@ function CompendiumColumnHeading(props: { src: string; label: string }) {
         height={28}
         className={GIF_ICON_CLASS}
       />
-      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {props.label}
-      </span>
-    </div>
+      {props.label}
+    </FieldTitle>
   )
 }
 
@@ -200,10 +202,10 @@ function BazaarRareCatalogCountFields(props: {
   const minVal = filters[minKey]
   const bandVal = filters[bandKey]
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <Field orientation="vertical" className="min-w-0 gap-2">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-min`}>{minLabel}</Label>
+        <Field orientation="vertical" className="min-w-0 gap-1.5">
+          <FieldLabel htmlFor={`${idPrefix}-min`}>{minLabel}</FieldLabel>
           <Input
             id={`${idPrefix}-min`}
             inputMode="numeric"
@@ -214,9 +216,9 @@ function BazaarRareCatalogCountFields(props: {
               setFilters((f) => ({ ...f, [minKey]: v }))
             }}
           />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <Label htmlFor={`${idPrefix}-band`}>{bandLabel}</Label>
+        </Field>
+        <Field orientation="vertical" className="min-w-0 gap-1.5">
+          <FieldLabel htmlFor={`${idPrefix}-band`}>{bandLabel}</FieldLabel>
           <Select
             value={bandVal.trim() ? bandVal : BAZAAR_SELECT_NO_FILTER}
             onValueChange={(v) => {
@@ -240,10 +242,10 @@ function BazaarRareCatalogCountFields(props: {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
       </div>
-      <p className="text-xs text-muted-foreground">{hint}</p>
-    </div>
+      <FieldDescription className="text-xs">{hint}</FieldDescription>
+    </Field>
   )
 }
 
@@ -262,7 +264,8 @@ function RareCountsDisclosure(props: {
       <summary className="cursor-pointer select-none px-2.5 py-2 text-xs font-medium text-foreground marker:text-muted-foreground sm:px-3">
         {t('rareCountsToggle')}
       </summary>
-      <div className="space-y-2 border-t border-border/50 px-2.5 pb-2.5 pt-2 sm:px-3 sm:pb-3">
+      <div className="space-y-2 px-2.5 pb-2.5 sm:px-3 sm:pb-3">
+        <Separator />
         {props.children}
       </div>
     </details>
@@ -340,9 +343,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
     <div className="space-y-3 sm:space-y-4">
       {dirtySections.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5 gap-y-2">
-          <span className="text-xs font-medium text-muted-foreground">
-            {t('activeFiltersLabel')}
-          </span>
+          <FieldTitle className="text-xs font-medium text-muted-foreground">{t('activeFiltersLabel')}</FieldTitle>
           {dirtySections.map((id) => (
             <Badge key={id} variant="secondary" className="text-xs font-normal">
               {t(`activeSection.${id}`)}
@@ -378,8 +379,8 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                   fieldBasis="flex-[1_1_12rem]"
                 />
                 <div className="grid min-w-0 grid-cols-1 gap-3 *:self-start sm:grid-cols-2 sm:gap-4">
-                  <div className={filterFieldStack}>
-                    <Label htmlFor="bazaar-sort-field">{t('sortBy')}</Label>
+                  <Field orientation="vertical" className="min-w-0 gap-1.5">
+                    <FieldLabel htmlFor="bazaar-sort-field">{t('sortBy')}</FieldLabel>
                     <Select
                       value={parsedSort.field}
                       onValueChange={(v) => onSortFieldChange(v as BazaarSortField)}
@@ -395,9 +396,9 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div className={filterFieldStack}>
-                    <Label htmlFor="bazaar-sort-order">{t('order')}</Label>
+                  </Field>
+                  <Field orientation="vertical" className="min-w-0 gap-1.5">
+                    <FieldLabel htmlFor="bazaar-sort-order">{t('order')}</FieldLabel>
                     <Select
                       value={parsedSort.order}
                       onValueChange={(v) => onSortOrderChange(v as BazaarSortDir)}
@@ -413,7 +414,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </Field>
                 </div>
               </div>
             </AccordionPanelBody>
@@ -431,8 +432,8 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
             <AccordionPanelBody compact={compact}>
               <div className={blockGap}>
                 <div className={statsGrid}>
-                  <div className={filterFieldStack}>
-                    <Label htmlFor="bazaar-q">{t('charName')}</Label>
+                  <Field orientation="vertical" className="min-w-0 gap-1.5">
+                    <FieldLabel htmlFor="bazaar-q">{t('charName')}</FieldLabel>
                     <Input
                       id="bazaar-q"
                       placeholder={t('containsPlaceholder')}
@@ -441,9 +442,9 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                         setFilters((f) => ({ ...f, q: e.target.value }))
                       }
                     />
-                  </div>
-                  <div className={filterFieldStack}>
-                    <Label htmlFor="bazaar-world">{t('world')}</Label>
+                  </Field>
+                  <Field orientation="vertical" className="min-w-0 gap-1.5">
+                    <FieldLabel htmlFor="bazaar-world">{t('world')}</FieldLabel>
                     <Select
                       value={
                         filters.world !== '' && worldNameSet.has(filters.world)
@@ -471,50 +472,50 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                         ))}
                       </SelectContent>
                     </Select>
-                </div>
-                <div className={filterFieldStack}>
-                  <Label htmlFor="bazaar-vocation">{t('vocationField')}</Label>
-                  <Select
-                    value={
-                      filters.vocation === ''
-                        ? BAZAAR_SELECT_NO_FILTER
-                        : filters.vocation
-                    }
-                    onValueChange={(v) =>
-                      setFilters((f) => ({
-                        ...f,
-                        vocation:
-                          v === BAZAAR_SELECT_NO_FILTER ? '' : (v ?? ''),
-                      }))
-                    }
-                  >
-                    <SelectTrigger id="bazaar-vocation" className={triggerFull}>
-                      <SelectValue placeholder={t('anyVocation')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={BAZAAR_SELECT_NO_FILTER}>
-                        <span className="flex items-center gap-2">
-                          <BazaarVocationAnyGlyph />
-                          {t('anyVocation')}
-                        </span>
-                      </SelectItem>
-                      {bazaarVocationFilterOptions.map((o) => (
-                        <SelectItem key={o.value} value={o.value}>
+                  </Field>
+                  <Field orientation="vertical" className="min-w-0 gap-1.5">
+                    <FieldLabel htmlFor="bazaar-vocation">{t('vocationField')}</FieldLabel>
+                    <Select
+                      value={
+                        filters.vocation === ''
+                          ? BAZAAR_SELECT_NO_FILTER
+                          : filters.vocation
+                      }
+                      onValueChange={(v) =>
+                        setFilters((f) => ({
+                          ...f,
+                          vocation:
+                            v === BAZAAR_SELECT_NO_FILTER ? '' : (v ?? ''),
+                        }))
+                      }
+                    >
+                      <SelectTrigger id="bazaar-vocation" className={triggerFull}>
+                        <SelectValue placeholder={t('anyVocation')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={BAZAAR_SELECT_NO_FILTER}>
                           <span className="flex items-center gap-2">
-                            <img
-                              src={bazaarFilterVocationGifSrc(o.value)}
-                              alt=""
-                              width={24}
-                              height={24}
-                              className="size-6 object-contain [image-rendering:pixelated]"
-                            />
-                            {t(`vocation.${o.value}`)}
+                            <BazaarVocationAnyGlyph />
+                            {t('anyVocation')}
                           </span>
                         </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                        {bazaarVocationFilterOptions.map((o) => (
+                          <SelectItem key={o.value} value={o.value}>
+                            <span className="flex items-center gap-2">
+                              <img
+                                src={bazaarFilterVocationGifSrc(o.value)}
+                                alt=""
+                                width={24}
+                                height={24}
+                                className="size-6 object-contain [image-rendering:pixelated]"
+                              />
+                              {t(`vocation.${o.value}`)}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
                 </div>
                 <div className={metricsGrid}>
                   <MinMaxFilter
@@ -546,8 +547,8 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     anyPlaceholder={t('any')}
                   />
                   <div className="col-span-full flex min-w-0 flex-col gap-3">
-                    <div className={filterFieldStack}>
-                      <Label htmlFor="bazaar-skill">{t('skillField')}</Label>
+                    <Field orientation="vertical" className="min-w-0 gap-1.5">
+                      <FieldLabel htmlFor="bazaar-skill">{t('skillField')}</FieldLabel>
                       <Select
                         value={
                           filters.skillKey === ''
@@ -579,7 +580,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                           ))}
                         </SelectContent>
                       </Select>
-                    </div>
+                    </Field>
                     <MinMaxFilter
                       idPrefix="bazaar-skill-val"
                       minLabel={t('skillMin')}
@@ -600,8 +601,8 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-col gap-3">
-                  <div className={filterFieldStack}>
-                    <Label htmlFor="bazaar-battleye">{t('battleyeWorld')}</Label>
+                  <Field orientation="vertical" className="min-w-0 gap-1.5">
+                    <FieldLabel htmlFor="bazaar-battleye">{t('battleyeWorld')}</FieldLabel>
                     <Select
                       value={filters.battleyeFilter}
                       onValueChange={(v) =>
@@ -642,12 +643,10 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                         </SelectItem>
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-2">
-                    <span className="text-sm font-medium leading-none">
-                      {t('worldTransferType')}
-                    </span>
-                    <div className="flex flex-row gap-2">
+                  </Field>
+                  <Field orientation="vertical" className="min-w-0 gap-2">
+                    <FieldTitle className="text-sm font-medium leading-none">{t('worldTransferType')}</FieldTitle>
+                    <FieldGroup className="flex flex-row flex-wrap gap-2">
                       {BAZAAR_TRANSFER_TYPE_FILTERS.map((tt) => (
                         <div key={tt} className="flex min-h-6 items-center gap-2">
                           <Checkbox
@@ -676,8 +675,8 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                           </Label>
                         </div>
                       ))}
-                    </div>
-                  </div>
+                    </FieldGroup>
+                  </Field>
                 </div>
               </div>
             </AccordionPanelBody>
@@ -695,7 +694,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
             <AccordionPanelBody compact={compact}>
               <div className={blockGap}>
                 {!wikiCatalog ? (
-                  <p className="text-xs">{t('wikiMissing')}</p>
+                  <FieldDescription className="text-xs">{t('wikiMissing')}</FieldDescription>
                 ) : null}
                 <div className={compendiumPairsGrid}>
                   <div className={compendiumPairCell}>

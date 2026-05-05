@@ -1,8 +1,11 @@
 'use client'
 
+import { useMemo } from 'react'
 import { useTranslations } from 'next-intl'
 import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
+import { lookTypeIdSexFromWikiOutfits, type RarityCatalogMetric } from '@tibia-true-face/shared'
 import type { BazaarOutfitEntry, PublicCharacter } from '@/lib/characterProfileTypes'
+import { useMergedPopulationPctGetter } from '@/components/domain-rarity-population-provider'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Table,
@@ -21,9 +24,76 @@ import {
   displayOutfitLabel,
   outfitImageUrl,
 } from '@/lib/outfitLookTypes'
+import { bazaarRaritySlotClass } from '@/lib/bazaarRarityStyle'
 import { cn } from '@/lib/utils'
 
-const BAZAAR_SPRITE_PX = 36
+const BAZAAR_SPRITE_PX = 64
+
+function mergedMetricPopulationPct(
+  mergePopulationPct: ReturnType<typeof useMergedPopulationPctGetter>,
+  metric: RarityCatalogMetric,
+  key: string,
+  primary: number | null | undefined,
+): number {
+  return mergePopulationPct(metric, key, primary) ?? 0
+}
+
+function bazaarOutfitEntryPopulationPct(
+  entry: BazaarOutfitEntry,
+  rarity: PublicCharacter['rarityPopulationPcts'],
+  mergePopulationPct: ReturnType<typeof useMergedPopulationPctGetter>,
+  idSex: ReturnType<typeof lookTypeIdSexFromWikiOutfits>,
+): number {
+  const k = `${entry.lookTypeId.trim()}:${entry.type}`
+  const lookId = entry.lookTypeId.trim()
+  const sex = idSex.get(lookId)
+  if (sex === 'male') {
+    return mergedMetricPopulationPct(
+      mergePopulationPct,
+      'outfit_male',
+      k,
+      rarity?.outfit_male?.[k],
+    )
+  }
+  if (sex === 'female') {
+    return mergedMetricPopulationPct(
+      mergePopulationPct,
+      'outfit_female',
+      k,
+      rarity?.outfit_female?.[k],
+    )
+  }
+  if (sex === 'both') {
+    return Math.max(
+      mergedMetricPopulationPct(
+        mergePopulationPct,
+        'outfit_male',
+        k,
+        rarity?.outfit_male?.[k],
+      ),
+      mergedMetricPopulationPct(
+        mergePopulationPct,
+        'outfit_female',
+        k,
+        rarity?.outfit_female?.[k],
+      ),
+    )
+  }
+  return Math.max(
+    mergedMetricPopulationPct(
+      mergePopulationPct,
+      'outfit_male',
+      k,
+      rarity?.outfit_male?.[k],
+    ),
+    mergedMetricPopulationPct(
+      mergePopulationPct,
+      'outfit_female',
+      k,
+      rarity?.outfit_female?.[k],
+    ),
+  )
+}
 
 function numericLookTypeForSprites(lookTypeId: string): number | null {
   const n = Number(lookTypeId.trim())
@@ -36,13 +106,25 @@ function mountTitleFromCatalog(mountId: string, catalog: PublicWikiCatalog | nul
   return row?.name ?? `Mount ${sid}`
 }
 
-function BazaarOutfitSprite({ entry }: { entry: BazaarOutfitEntry }) {
+function BazaarOutfitSprite({
+  entry,
+  populationPct,
+}: {
+  entry: BazaarOutfitEntry
+  /** Omit or `null` for no rarity ring (e.g. store outfits). */
+  populationPct?: number | null
+}) {
   const addons = bazaarOutfitAddonLevel(entry.type)
   const lookNum = numericLookTypeForSprites(entry.lookTypeId)
   const title = displayOutfitLabel(lookNum, entry.lookTypeId)
   return (
     <div title={title}>
-      <VisualSlot className="flex h-[3.25rem] w-[3.25rem] shrink-0 flex-col items-center justify-center p-0.5">
+      <VisualSlot
+        className={cn(
+          'flex h-16 w-16 shrink-0 flex-col items-center justify-center p-0.5',
+          bazaarRaritySlotClass(populationPct),
+        )}
+      >
         {lookNum != null ? (
           // eslint-disable-next-line @next/next/no-img-element -- remote Tibia GIF
           <img
@@ -55,7 +137,7 @@ function BazaarOutfitSprite({ entry }: { entry: BazaarOutfitEntry }) {
             decoding="async"
           />
         ) : (
-          <span className="max-w-[5.5rem] px-0.5 text-center text-[0.65rem] leading-snug line-clamp-3">
+          <span className="max-w-full px-0.5 text-center text-[0.65rem] leading-snug line-clamp-3">
             {entry.lookTypeId}
           </span>
         )}
@@ -64,10 +146,24 @@ function BazaarOutfitSprite({ entry }: { entry: BazaarOutfitEntry }) {
   )
 }
 
-function BazaarMountSprite({ mountId, title }: { mountId: string; title: string }) {
+function BazaarMountSprite({
+  mountId,
+  title,
+  populationPct,
+}: {
+  mountId: string
+  title: string
+  /** Omit or `null` for no rarity ring (e.g. store mounts). */
+  populationPct?: number | null
+}) {
   return (
     <div title={title}>
-      <VisualSlot className="flex h-[3.25rem] w-[3.25rem] shrink-0 items-center justify-center p-0.5">
+      <VisualSlot
+        className={cn(
+          'flex h-16 w-16 shrink-0 items-center justify-center p-0.5',
+          bazaarRaritySlotClass(populationPct),
+        )}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element -- remote Tibia GIF */}
         <img
           src={characterTradeMountGifUrl(mountId)}
@@ -151,6 +247,12 @@ export function CharacterListingServicesContent({ c }: { c: PublicCharacter }) {
 export function CharacterListingStoreExtrasContent({ c }: { c: PublicCharacter }) {
   const t = useTranslations('snapshot')
   const catalog = useTibiaWikiCatalog()
+  const mergePopulationPct = useMergedPopulationPctGetter()
+  const idSex = useMemo(
+    () => lookTypeIdSexFromWikiOutfits(catalog?.outfits ?? []),
+    [catalog?.outfits],
+  )
+  const rarity = c.rarityPopulationPcts
   const storeItems = c.storeItems ?? []
   const greaterGems = c.greaterGems ?? []
   const imbuements = c.imbuements ?? []
@@ -230,6 +332,12 @@ export function CharacterListingStoreExtrasContent({ c }: { c: PublicCharacter }
               <BazaarOutfitSprite
                 key={`o-${entry.lookTypeId}-${entry.type}-${i}`}
                 entry={entry}
+                populationPct={bazaarOutfitEntryPopulationPct(
+                  entry,
+                  rarity,
+                  mergePopulationPct,
+                  idSex,
+                )}
               />
             ))}
           </div>
@@ -256,13 +364,22 @@ export function CharacterListingStoreExtrasContent({ c }: { c: PublicCharacter }
         <div className="space-y-2">
           <p className="text-xs">{t('unlockedMountsHeading')}</p>
           <div className="flex flex-wrap gap-2">
-            {mounts.map((mid, i) => (
-              <BazaarMountSprite
-                key={`m-${mid}-${i}`}
-                mountId={mid}
-                title={mountTitleFromCatalog(mid, catalog)}
-              />
-            ))}
+            {mounts.map((mid, i) => {
+              const mk = mid.trim()
+              return (
+                <BazaarMountSprite
+                  key={`m-${mid}-${i}`}
+                  mountId={mid}
+                  title={mountTitleFromCatalog(mid, catalog)}
+                  populationPct={mergedMetricPopulationPct(
+                    mergePopulationPct,
+                    'mount',
+                    mk,
+                    rarity?.mount?.[mk],
+                  )}
+                />
+              )
+            })}
           </div>
         </div>
       ) : null}

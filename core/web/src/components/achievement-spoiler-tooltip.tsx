@@ -1,7 +1,11 @@
 'use client'
 
 import { Fragment } from 'react'
-import { Tooltip } from '@base-ui/react/tooltip'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { parseWikiSpoilerSegments, tibiaFandomWikiArticleUrl } from '@/lib/wikiPlainText'
 
@@ -65,37 +69,27 @@ export function AchievementSpoilerTooltip({
   if (!raw) return <>{children}</>
 
   return (
-    <Tooltip.Root disableHoverablePopup={false}>
-      <Tooltip.Trigger
-        delay={400}
-        render={
-          <span
-            className={cn(
-              'inline cursor-help border-b border-dotted border-muted-foreground/50 underline-offset-2',
-              triggerClassName,
-            )}
-          />
-        }
-      >
-        {children}
-      </Tooltip.Trigger>
-      <Tooltip.Portal>
-        <Tooltip.Positioner
-          side="top"
-          sideOffset={6}
-          positionMethod="fixed"
-          className="z-[1200] outline-none"
+    <Tooltip delayDuration={400}>
+      <TooltipTrigger asChild>
+        <span
+          className={cn(
+            'inline cursor-help border-b border-dotted border-muted-foreground/50 underline-offset-2',
+            triggerClassName,
+          )}
         >
-          <Tooltip.Popup
-            className={cn(
-              'max-w-sm  border border-border bg-popover px-3 py-2 text-xs leading-snug text-popover-foreground shadow-md',
-              'origin-[var(--transform-origin)]',
-            )}
-          >
-            <WikiSpoilerContent spoiler={raw} />
-          </Tooltip.Popup>
-        </Tooltip.Positioner>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+          {children}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent
+        side="top"
+        sideOffset={6}
+        className={cn(
+          'z-[1200] max-w-sm border border-border bg-popover px-3 py-2 text-xs leading-snug text-popover-foreground shadow-md',
+          '[&>svg]:hidden',
+        )}
+      >
+        <WikiSpoilerContent spoiler={raw} />
+      </TooltipContent>
+    </Tooltip>
   )
 }

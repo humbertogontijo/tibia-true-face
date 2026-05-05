@@ -1,8 +1,12 @@
 'use client'
 
-import { Menu } from '@base-ui/react/menu'
 import { ChevronDown } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 type MeatballMenuProps = {
@@ -13,7 +17,7 @@ type MeatballMenuProps = {
 }
 
 /**
- * Chevron-down trigger + Base UI menu. Children should be `Menu.Item` / `Menu.LinkItem` from `@base-ui/react/menu`.
+ * Chevron-down trigger + Radix dropdown menu. Children should be `DropdownMenuItem` from `@/components/ui/dropdown-menu`.
  */
 export function MeatballMenu({
   children,
@@ -22,8 +26,8 @@ export function MeatballMenu({
 }: MeatballMenuProps) {
   return (
     <div className={cn('shrink-0', className)}>
-      <Menu.Root modal={false}>
-        <Menu.Trigger
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger
           type="button"
           className={cn(
             buttonVariants({ variant: 'ghost', size: 'icon' }),
@@ -32,29 +36,16 @@ export function MeatballMenu({
           aria-label={ariaLabel}
         >
           <ChevronDown className="size-4" aria-hidden />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner
-            side="bottom"
-            align="end"
-            sideOffset={4}
-            positionMethod="fixed"
-            className="z-[1100] outline-none"
-          >
-            <Menu.Popup
-              className={cn(
-                'z-[1100] min-w-[12rem] overflow-hidden  border border-border bg-popover p-1 text-popover-foreground shadow-lg',
-                'origin-[var(--transform-origin)] outline-none',
-              )}
-            >
-              {children}
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          side="bottom"
+          sideOffset={4}
+          className="z-[1100] min-w-[12rem]"
+        >
+          {children}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }
-
-export const menuItemClass =
-  'flex cursor-pointer select-none  px-2 py-1.5 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground'

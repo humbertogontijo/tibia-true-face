@@ -22,12 +22,31 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from '@/components/ui/field'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { buildStatisticsSearchParams, STATISTICS_LEADER_PAGE_SIZE } from './build-statistics-qs'
 import { cn } from '@/lib/utils'
 
@@ -119,52 +138,61 @@ export function StatisticsHub({ summary, leaders, distribution, filters, query }
   return (
     <div id="statistics-page-top" className="space-y-8 scroll-mt-24">
       <PageHeader eyebrow={t('eyebrow')} title={t('title')} description={t('purpose')}>
-        <div className="flex max-w-xs flex-col items-end gap-2 text-right font-sans text-sm">
-          <p className="text-muted-foreground">
+        <FieldGroup className="max-w-xs items-end gap-2 text-right font-sans text-sm">
+          <FieldDescription className="text-right">
             {t('asOfLine', { asOf: asOfText, n: fmtInt.format(summary.cohortCount) })}
-          </p>
-          <p className="text-xs text-muted-foreground">{t('scheduleNote')}</p>
+          </FieldDescription>
+          <FieldDescription className="text-right text-xs">{t('scheduleNote')}</FieldDescription>
           <Button type="button" variant="outline" size="sm" className="w-full shrink-0 sm:w-auto" onClick={copyPageUrl}>
             {copied ? t('copyUrlDone') : t('copyUrl')}
           </Button>
-        </div>
+        </FieldGroup>
       </PageHeader>
 
-      <Accordion type="single" collapsible className="rounded-sm border-4 border-border bg-card px-3 shadow-pixel sm:px-4">
-        <AccordionItem value="methodology">
-          <AccordionTrigger className="py-4 font-bold">{t('methodologyTitle')}</AccordionTrigger>
-          <AccordionContent>
-            <ul className="space-y-2 text-sm leading-relaxed text-muted-foreground">
-              <li className="leading-relaxed">• {t('methodologyB1')}</li>
-              <li className="leading-relaxed">• {t('methodologyB2')}</li>
-              <li className="leading-relaxed">• {t('methodologyB3')}</li>
-            </ul>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+      <Card className="gap-0 px-3 py-0 sm:gap-0 sm:px-4">
+        <Accordion type="single" collapsible className="w-full">
+          <AccordionItem value="methodology">
+            <AccordionTrigger className="py-4 font-bold">{t('methodologyTitle')}</AccordionTrigger>
+            <AccordionContent>
+              <ul className="space-y-2 text-sm leading-relaxed text-muted-foreground">
+                <li className="leading-relaxed">• {t('methodologyB1')}</li>
+                <li className="leading-relaxed">• {t('methodologyB2')}</li>
+                <li className="leading-relaxed">• {t('methodologyB3')}</li>
+              </ul>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </Card>
 
       <section aria-labelledby="metrics-overview-heading" className="space-y-3">
-        <div>
-          <h2 id="metrics-overview-heading" className="font-sans text-base font-semibold">
+        <FieldGroup className="gap-3">
+          <FieldTitle id="metrics-overview-heading" className="font-sans text-base font-semibold text-foreground">
             {t('metricsOverviewTitle')}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t('metricsOverviewHint')}</p>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          </FieldTitle>
+          <FieldDescription>{t('metricsOverviewHint')}</FieldDescription>
+        </FieldGroup>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={query.stat}
+          onValueChange={(v) => {
+            if (v && POINT_STAT_METRICS.includes(v as PointStatMetric)) {
+              pushQuery({ stat: v as PointStatMetric })
+            }
+          }}
+          className="grid w-full grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
+        >
           {POINT_STAT_METRICS.map((m) => {
             const row = summary.stats.find((s) => s.key === m)
-            const active = query.stat === m
             const p50 = row?.p50
             return (
-              <button
+              <ToggleGroupItem
                 key={m}
-                type="button"
-                onClick={() => pushQuery({ stat: m })}
+                value={m}
+                aria-label={t(metricLabelKey(m))}
                 className={cn(
-                  'flex flex-col gap-1 rounded-sm border-4 bg-card p-3 text-left font-sans text-sm shadow-pixel transition-colors',
-                  active
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-border/90 hover:bg-muted/30',
+                  'h-auto min-h-0 flex-col items-start gap-1 whitespace-normal rounded-sm p-3 text-left font-sans text-sm shadow-none',
+                  'data-[state=on]:border-primary data-[state=on]:bg-primary/5',
                 )}
               >
                 <span className="text-xs font-bold uppercase leading-tight text-muted-foreground">
@@ -176,17 +204,17 @@ export function StatisticsHub({ summary, leaders, distribution, filters, query }
                 <span className="text-lg tabular-nums font-bold leading-none">
                   {numOrDash(p50, fmt)}
                 </span>
-              </button>
+              </ToggleGroupItem>
             )
           })}
-        </div>
+        </ToggleGroup>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-2 font-sans lg:col-span-1">
-          <label className="text-xs font-bold uppercase text-muted-foreground" htmlFor="stat-select">
+      <FieldGroup className="grid gap-4 lg:grid-cols-3">
+        <Field orientation="vertical" className="gap-2 font-sans lg:col-span-1">
+          <FieldLabel className="text-xs font-bold uppercase text-muted-foreground" htmlFor="stat-select">
             {t('filterStat')}
-          </label>
+          </FieldLabel>
           <Select
             value={query.stat}
             onValueChange={(v) => pushQuery({ stat: v as PointStatMetric })}
@@ -202,14 +230,16 @@ export function StatisticsHub({ summary, leaders, distribution, filters, query }
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="space-y-2 font-sans lg:col-span-1">
-          <span className="text-xs font-bold uppercase text-muted-foreground">{t('filterWorld')}</span>
+        </Field>
+        <Field orientation="vertical" className="gap-2 font-sans lg:col-span-1">
+          <FieldLabel className="text-xs font-bold uppercase text-muted-foreground" htmlFor="statistics-filter-world">
+            {t('filterWorld')}
+          </FieldLabel>
           <Select
             value={query.world ?? ALL}
             onValueChange={(v) => pushQuery({ world: v === ALL ? null : v })}
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger id="statistics-filter-world" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -221,9 +251,11 @@ export function StatisticsHub({ summary, leaders, distribution, filters, query }
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="space-y-2 font-sans lg:col-span-1">
-          <span className="text-xs font-bold uppercase text-muted-foreground">{t('filterVocation')}</span>
+        </Field>
+        <Field orientation="vertical" className="gap-2 font-sans lg:col-span-1">
+          <FieldLabel className="text-xs font-bold uppercase text-muted-foreground" htmlFor="statistics-filter-vocation">
+            {t('filterVocation')}
+          </FieldLabel>
           <Select
             value={query.vocation ?? ALL}
             onValueChange={(v) =>
@@ -232,7 +264,7 @@ export function StatisticsHub({ summary, leaders, distribution, filters, query }
               })
             }
           >
-            <SelectTrigger className="w-full">
+            <SelectTrigger id="statistics-filter-vocation" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -244,27 +276,27 @@ export function StatisticsHub({ summary, leaders, distribution, filters, query }
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </div>
+        </Field>
+      </FieldGroup>
 
       {currentStatRow ? (
         <Card>
           <CardHeader>
             <CardTitle className="font-sans text-lg">{t('overview')}</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2 font-sans text-sm text-muted-foreground">
-            <p>
+          <CardContent className="space-y-2 font-sans text-sm">
+            <FieldDescription>
               {t('nWithData', { n: fmtInt.format(currentStatRow.nNonNull) })} —{' '}
               {t('range', { min: numOrDash(currentStatRow.min, fmtInt), max: numOrDash(currentStatRow.max, fmtInt) })}
-            </p>
-            <p>
+            </FieldDescription>
+            <FieldDescription>
               {t('percentiles', {
                 p25: numOrDash(currentStatRow.p25, fmt),
                 p50: numOrDash(currentStatRow.p50, fmt),
                 p75: numOrDash(currentStatRow.p75, fmt),
                 p90: numOrDash(currentStatRow.p90, fmt),
               })}
-            </p>
+            </FieldDescription>
           </CardContent>
         </Card>
       ) : null}
@@ -309,18 +341,18 @@ export function StatisticsHub({ summary, leaders, distribution, filters, query }
               <AccordionItem value="tierLegend">
                 <AccordionTrigger className="py-4 font-bold">{t('legendAccordionTitle')}</AccordionTrigger>
                 <AccordionContent>
-                <div className="space-y-3 font-sans text-sm">
-                  <p className="text-muted-foreground">{t('helpLine')}</p>
-                  <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {(['mythic', 'rare', 'uncommon', 'common', 'floor'] as const).map((tier) => (
-                      <li key={tier} className="flex items-center gap-2">
-                        <span className={cn('h-3 w-6 rounded-sm', tierBarClass[tier] ?? 'bg-border')} />
-                        {t(`tier_${tier}` as 'tier_mythic')}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </AccordionContent>
+                  <FieldGroup className="space-y-3 font-sans text-sm">
+                    <FieldDescription>{t('helpLine')}</FieldDescription>
+                    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {(['mythic', 'rare', 'uncommon', 'common', 'floor'] as const).map((tier) => (
+                        <li key={tier} className="flex items-center gap-2">
+                          <span className={cn('h-3 w-6 rounded-sm', tierBarClass[tier] ?? 'bg-border')} />
+                          {t(`tier_${tier}` as 'tier_mythic')}
+                        </li>
+                      ))}
+                    </ul>
+                  </FieldGroup>
+                </AccordionContent>
             </AccordionItem>
           </Accordion>
           </CardContent>
@@ -333,86 +365,97 @@ export function StatisticsHub({ summary, leaders, distribution, filters, query }
         </CardHeader>
         <CardContent>
           {leaders.rows.length === 0 ? (
-            <p className="font-sans text-sm text-muted-foreground">{t('emptyLeaders')}</p>
+            <FieldDescription className="font-sans">{t('emptyLeaders')}</FieldDescription>
           ) : (
-            <div className="max-h-[min(28rem,calc(100vh-12rem))] overflow-auto rounded-sm border border-border">
-              <table className="w-full min-w-[28rem] border-collapse font-sans text-sm">
-                <thead className="sticky top-0 z-10 bg-card shadow-[0_1px_0_rgb(0,0,0,0.08)] dark:shadow-[0_1px_0_rgb(255,255,255,0.06)]">
-                  <tr className="border-b-2 border-border text-left text-muted-foreground">
-                    <th scope="col" className="py-2 pr-3 font-bold">
-                      {t('colRank')}
-                    </th>
-                    <th scope="col" className="py-2 pr-3 font-bold">
-                      {t('colName')}
-                    </th>
-                    <th scope="col" className="py-2 pr-3 font-bold">
-                      {t('colWorld')}
-                    </th>
-                    <th scope="col" className="py-2 pr-3 text-right font-bold">
-                      {t('colValue')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {leaders.rows.map((row, i) => (
-                    <tr key={`${leaders.runId}-${query.offset + i}`} className="border-b border-border/60">
-                      <td className="py-2 pr-3 tabular-nums text-muted-foreground">{row.rank}</td>
-                      <td className="py-2 pr-3">
-                        {row.name ? (
-                          row.characterId != null && row.characterId !== '' ? (
-                            <Link
-                              className="font-medium text-primary underline-offset-2 hover:underline"
-                              href={`/characters/${row.characterId}`}
-                            >
-                              {row.name}
-                            </Link>
+            <Card size="sm" className="gap-0 overflow-hidden py-0">
+              <ScrollArea className="h-[min(28rem,calc(100vh-12rem))] touch-pan-y">
+                <Table className="min-w-[28rem] border-collapse font-sans text-sm">
+                  <TableCaption className="sr-only mt-0">{t('leaderboard')}</TableCaption>
+                  <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_rgb(0,0,0,0.08)] dark:shadow-[0_1px_0_rgb(255,255,255,0.06)]">
+                    <TableRow className="border-b-2 border-border hover:bg-transparent">
+                      <TableHead className="py-2 pr-3 text-left font-bold text-muted-foreground">
+                        {t('colRank')}
+                      </TableHead>
+                      <TableHead className="py-2 pr-3 text-left font-bold text-muted-foreground">
+                        {t('colName')}
+                      </TableHead>
+                      <TableHead className="py-2 pr-3 text-left font-bold text-muted-foreground">
+                        {t('colWorld')}
+                      </TableHead>
+                      <TableHead className="py-2 pr-3 text-right font-bold text-muted-foreground">
+                        {t('colValue')}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {leaders.rows.map((row, i) => (
+                      <TableRow
+                        key={`${leaders.runId}-${query.offset + i}`}
+                        className="border-b border-border/60 hover:bg-transparent"
+                      >
+                        <TableCell className="py-2 pr-3 tabular-nums text-muted-foreground">
+                          {row.rank}
+                        </TableCell>
+                        <TableCell className="py-2 pr-3">
+                          {row.name ? (
+                            row.characterId != null && row.characterId !== '' ? (
+                              <Link
+                                className="font-medium text-primary underline-offset-2 hover:underline"
+                                href={`/characters/${row.characterId}`}
+                              >
+                                {row.name}
+                              </Link>
+                            ) : (
+                              <span className="font-medium">{row.name}</span>
+                            )
                           ) : (
-                            <span className="font-medium">{row.name}</span>
-                          )
-                        ) : (
-                          <span>—</span>
-                        )}
-                      </td>
-                      <td className="py-2 pr-3 text-muted-foreground">{row.world ?? '—'}</td>
-                      <td className="py-2 pr-3 text-right tabular-nums">
-                        {row.value == null ? '—' : fmtInt.format(row.value)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                            <span>—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2 pr-3 text-muted-foreground">{row.world ?? '—'}</TableCell>
+                        <TableCell className="py-2 pr-3 text-right tabular-nums">
+                          {row.value == null ? '—' : fmtInt.format(row.value)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            </Card>
           )}
 
-          <div className="mt-4 flex flex-col gap-3 border-t-2 border-dashed border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="font-sans text-sm text-muted-foreground">
-              {t('pageStatus', { from, to, total: fmtInt.format(leaders.total) })}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={query.offset <= 0}
-                onClick={() => pushQuery({ offset: Math.max(0, query.offset - limit) })}
-              >
-                {t('prev')}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={query.offset + limit >= leaders.total}
-                onClick={() => pushQuery({ offset: query.offset + limit })}
-              >
-                {t('next')}
-              </Button>
-              <span className="self-center font-sans text-xs text-muted-foreground">
-                {pageIndex + 1} / {totalPages}
-              </span>
-              <Button type="button" variant="ghost" size="sm" onClick={scrollToTop} className="text-muted-foreground">
-                {t('jumpToTop')}
-              </Button>
+          <div className="mt-4 space-y-4">
+            <Separator />
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <FieldDescription className="font-sans">
+                {t('pageStatus', { from, to, total: fmtInt.format(leaders.total) })}
+              </FieldDescription>
+              <FieldGroup className="flex flex-row flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={query.offset <= 0}
+                  onClick={() => pushQuery({ offset: Math.max(0, query.offset - limit) })}
+                >
+                  {t('prev')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={query.offset + limit >= leaders.total}
+                  onClick={() => pushQuery({ offset: query.offset + limit })}
+                >
+                  {t('next')}
+                </Button>
+                <span className="self-center font-sans text-xs text-muted-foreground">
+                  {pageIndex + 1} / {totalPages}
+                </span>
+                <Button type="button" variant="ghost" size="sm" onClick={scrollToTop} className="text-muted-foreground">
+                  {t('jumpToTop')}
+                </Button>
+              </FieldGroup>
             </div>
           </div>
         </CardContent>
@@ -515,7 +558,7 @@ function Histogram({
   }, [normalized, fmt])
 
   if (buckets.length === 0 || n === 0) {
-    return <p className="font-sans text-sm text-muted-foreground">—</p>
+    return <FieldDescription className="font-sans">—</FieldDescription>
   }
 
   const ariaSummary = tHistogramAria({
@@ -527,69 +570,72 @@ function Histogram({
 
   return (
     <figure className="space-y-2" aria-labelledby={labelledById}>
-      <p className="font-sans text-xs text-muted-foreground">{bucketSummary}</p>
+      <FieldDescription className="text-xs font-sans">{bucketSummary}</FieldDescription>
       {sumBuckets === 0 && n > 0 ? (
-        <p className="font-sans text-xs text-amber-700 dark:text-amber-400">
+        <FieldDescription className="text-xs text-amber-700 dark:text-amber-400">
           {tHist('histogramBucketsMismatch')}
-        </p>
+        </FieldDescription>
       ) : null}
-      <div
-        className={cn(
-          'max-h-[min(52dvh,28rem)] touch-pan-y overflow-auto rounded-sm border-2 border-border/70 shadow-pixel sm:rounded-sm',
-        )}
-      >
-        <table className="w-full min-w-[20rem] border-collapse font-sans text-xs">
-          <caption id="histogram-bucket-caption" className="sr-only">
-            {ariaSummary}
-          </caption>
-          <thead className="sticky top-0 z-1 border-b border-border bg-card font-semibold uppercase tracking-wide text-[0.65rem] text-muted-foreground">
-            <tr>
-              <th scope="col" className="bg-card px-2 py-2.5 text-left">
-                {tHist('histogramColRange')}
-              </th>
-              <th scope="col" className="bg-card px-2 py-2.5 text-right tabular-nums">
-                {tHist('histogramColCount')}
-              </th>
-              <th scope="col" className="bg-card px-2 py-2.5 text-right tabular-nums">
-                {tHist('histogramColShare')}
-              </th>
-              <th scope="col" className="bg-card px-3 py-2.5 font-normal normal-case tracking-normal">
-                <span className="sr-only">{tHist('histogramColBarSrOnly')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border/60 [&>tr:nth-child(even)]:bg-muted/15">
-            {rows.map((r) => (
-              <tr key={r.i} className="align-middle">
-                <th scope="row" className="min-w-[6rem] max-w-[42%] px-2 py-2 text-left font-normal leading-snug wrap-break-word tabular-nums text-foreground">
-                  {r.edgeLabel}
-                </th>
-                <td className="px-2 py-2 text-right font-semibold tabular-nums text-foreground">{intl.format(r.cnt)}</td>
-                <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{r.pctShare}</td>
-                <td className="min-w-[5.5rem] px-3 py-2 align-middle">
-                  <div
-                    className="relative h-[9px] w-full min-w-[4rem] overflow-hidden rounded-full bg-muted"
-                    aria-hidden
+      <Card size="sm" className="gap-0 overflow-hidden border-border/70 py-0 touch-pan-y">
+        <ScrollArea className="h-[min(52dvh,28rem)]">
+          <Table className="min-w-[20rem] border-collapse font-sans text-xs">
+            <TableCaption id="histogram-bucket-caption" className="sr-only mt-0">
+              {ariaSummary}
+            </TableCaption>
+            <TableHeader className="sticky top-0 z-1 border-b border-border bg-card font-semibold uppercase tracking-wide text-[0.65rem] text-muted-foreground">
+              <TableRow className="border-0 hover:bg-transparent">
+                <TableHead className="h-auto bg-card px-2 py-2.5 text-left font-semibold normal-case">
+                  {tHist('histogramColRange')}
+                </TableHead>
+                <TableHead className="h-auto bg-card px-2 py-2.5 text-right font-semibold tabular-nums">
+                  {tHist('histogramColCount')}
+                </TableHead>
+                <TableHead className="h-auto bg-card px-2 py-2.5 text-right font-semibold tabular-nums">
+                  {tHist('histogramColShare')}
+                </TableHead>
+                <TableHead className="h-auto bg-card px-3 py-2.5 text-left font-normal normal-case tracking-normal">
+                  <span className="sr-only">{tHist('histogramColBarSrOnly')}</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="[&_tr:nth-child(even)]:bg-muted/15">
+              {rows.map((r) => (
+            <TableRow key={r.i} className="border-b border-border/60 align-middle hover:bg-transparent">
+                  <TableHead
+                    scope="row"
+                    className="h-auto min-w-[6rem] max-w-[42%] px-2 py-2 text-left font-normal leading-snug wrap-break-word tabular-nums text-foreground"
                   >
+                    {r.edgeLabel}
+                  </TableHead>
+                  <TableCell className="py-2 text-right font-semibold tabular-nums text-foreground">
+                    {intl.format(r.cnt)}
+                  </TableCell>
+                  <TableCell className="py-2 text-right tabular-nums text-muted-foreground">{r.pctShare}</TableCell>
+                  <TableCell className="min-w-[5.5rem] px-3 py-2 align-middle">
                     <div
-                      className={cn(
-                        'h-full min-w-[2px] rounded-full',
-                        r.cnt > 0 ? 'bg-primary/85 dark:bg-primary/65' : 'bg-transparent',
-                      )}
-                      style={{ width: `${r.pctWidth}%` }}
-                    />
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                      className="relative h-[9px] w-full min-w-[4rem] overflow-hidden rounded-full bg-muted"
+                      aria-hidden
+                    >
+                      <div
+                        className={cn(
+                          'h-full min-w-[2px] rounded-full',
+                          r.cnt > 0 ? 'bg-primary/85 dark:bg-primary/65' : 'bg-transparent',
+                        )}
+                        style={{ width: `${r.pctWidth}%` }}
+                      />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </ScrollArea>
+      </Card>
 
-      <div className="flex justify-between px-0.5 font-sans text-[0.65rem] tabular-nums text-muted-foreground">
+      <FieldDescription className="flex justify-between px-0.5 font-mono text-[0.65rem] tabular-nums">
         <span>{loDisplay}</span>
         <span>{hiDisplay}</span>
-      </div>
+      </FieldDescription>
     </figure>
   )
 }

@@ -2,15 +2,14 @@
 
 import { useTranslations } from 'next-intl'
 import { useRouter } from '@/i18n/navigation'
-import { Menu } from '@base-ui/react/menu'
 import type { CharacterCardModel } from '@/components/character-card-types'
-import { MeatballMenu, menuItemClass } from '@/components/meatball-menu'
+import { MeatballMenu } from '@/components/meatball-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import {
   accountCharacterEditPath,
   publicCharacterPath,
   tibiaOfficialBazaarAuctionUrl,
 } from '@/lib/routes'
-import { cn } from '@/lib/utils'
 
 export function CharacterCardAccountMenu({
   character,
@@ -22,18 +21,14 @@ export function CharacterCardAccountMenu({
   const comparePath = `/compare?a=${encodeURIComponent(character.id)}`
   return (
     <MeatballMenu aria-label={t('actionsFor', { name: character.name })}>
-      <Menu.Item
-        className={cn(menuItemClass)}
+      <DropdownMenuItem
         onClick={() => router.push(accountCharacterEditPath(character.id))}
       >
         {t('manageCharacter')}
-      </Menu.Item>
-      <Menu.Item
-        className={cn(menuItemClass)}
-        onClick={() => router.push(comparePath)}
-      >
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => router.push(comparePath)}>
         {t('compareAchievements')}
-      </Menu.Item>
+      </DropdownMenuItem>
     </MeatballMenu>
   )
 }
@@ -51,19 +46,15 @@ export function CharacterCardPublicMenu({
   return (
     <MeatballMenu aria-label={t('actionsFor', { name: character.name })}>
       {canEdit ? (
-        <Menu.Item
-          className={cn(menuItemClass)}
+        <DropdownMenuItem
           onClick={() => router.push(accountCharacterEditPath(character.id))}
         >
           {t('editCharacter')}
-        </Menu.Item>
+        </DropdownMenuItem>
       ) : null}
-      <Menu.Item
-        className={cn(menuItemClass)}
-        onClick={() => router.push(comparePath)}
-      >
+      <DropdownMenuItem onClick={() => router.push(comparePath)}>
         {t('compareAchievements')}
-      </Menu.Item>
+      </DropdownMenuItem>
     </MeatballMenu>
   )
 }
@@ -87,29 +78,24 @@ export function CharacterCardBazaarMenu({
   return (
     <MeatballMenu aria-label={t('actionsFor', { name: character.name })}>
       {linkedCharacterId ? (
-        <Menu.Item
-          className={cn(menuItemClass)}
+        <DropdownMenuItem
           onClick={() => router.push(publicCharacterPath(linkedCharacterId))}
         >
           {t('openCharacterPage')}
-        </Menu.Item>
+        </DropdownMenuItem>
       ) : null}
       {linkedCharacterId && comparePath ? (
-        <Menu.Item
-          className={cn(menuItemClass)}
-          onClick={() => router.push(comparePath)}
-        >
+        <DropdownMenuItem onClick={() => router.push(comparePath)}>
           {t('compareAchievements')}
-        </Menu.Item>
+        </DropdownMenuItem>
       ) : null}
-      <Menu.Item
-        className={cn(menuItemClass)}
+      <DropdownMenuItem
         onClick={() =>
           window.open(tibiaOfficialBazaarAuctionUrl(auctionId), '_blank')
         }
       >
         {t('viewOnTibia')}
-      </Menu.Item>
+      </DropdownMenuItem>
     </MeatballMenu>
   )
 }

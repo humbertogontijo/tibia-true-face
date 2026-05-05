@@ -1,5 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Card } from '@/components/ui/card'
+import { FieldDescription } from '@/components/ui/field'
 import { cn } from '@/lib/utils'
 
 export type SiteSectionProps = {
@@ -38,15 +40,16 @@ export function SiteSection({
       >
         <div className={cn('flex min-w-0 flex-1', compact ? 'gap-2' : 'gap-3')}>
           {Icon ? (
-            <div
+            <Card
+              size="sm"
               className={cn(
-                'mt-0.5 flex shrink-0 items-center justify-center border-2 border-border bg-card text-primary shadow-pixel',
-                compact ? 'h-8 w-8' : 'h-10 w-10',
+                'mt-0.5 flex shrink-0 items-center justify-center gap-0 py-0 text-primary',
+                compact ? 'h-8 w-8 min-h-8 min-w-8' : 'h-10 w-10 min-h-10 min-w-10',
               )}
               aria-hidden
             >
               <Icon className={compact ? 'h-4 w-4' : 'h-5 w-5'} />
-            </div>
+            </Card>
           ) : null}
           <div className={cn('min-w-0 flex-1', compact ? 'space-y-0.5' : 'space-y-1')}>
             {eyebrow ? (
@@ -68,14 +71,14 @@ export function SiteSection({
               {title}
             </h2>
             {description ? (
-              <p
+              <FieldDescription
                 className={cn(
-                  'leading-relaxed text-muted-foreground',
+                  'leading-relaxed',
                   compact ? 'max-w-3xl text-xs' : 'max-w-4xl text-base',
                 )}
               >
                 {description}
-              </p>
+              </FieldDescription>
             ) : null}
           </div>
         </div>

@@ -5,7 +5,14 @@ import { useTranslations } from 'next-intl'
 import { Link } from '@/i18n/navigation'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+  FieldTitle,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Select,
   SelectContent,
@@ -31,10 +38,13 @@ export function BossesHub({ worlds }: { worlds: string[] }) {
     <div className="mx-auto max-w-screen-lg space-y-8 px-3 py-6 sm:px-5 md:py-10">
       <PageHeader eyebrow={t('hubEyebrow')} title={t('hubTitle')} description={t('hubDescription')} />
 
-      <div className="space-y-3 font-sans sm:max-w-md">
-        <label className="text-xs font-bold uppercase text-muted-foreground" htmlFor="boss-world-search">
+      <Field orientation="vertical" className="gap-3 font-sans sm:max-w-md">
+        <FieldLabel
+          className="text-xs font-bold uppercase text-muted-foreground"
+          htmlFor="boss-world-search"
+        >
           {t('hubFilterLabel')}
-        </label>
+        </FieldLabel>
         <Input
           id="boss-world-search"
           type="search"
@@ -61,28 +71,30 @@ export function BossesHub({ worlds }: { worlds: string[] }) {
             <Link href={`/bosses/${encodeURIComponent(pick || defaultPick)}`}>{t('hubOpen')}</Link>
           </Button>
         </div>
-      </div>
+      </Field>
 
-      <div>
-        <h2 className="mb-3 font-sans text-sm font-semibold text-muted-foreground">{t('worldLabel')}</h2>
-        <ul className="grid max-h-[min(70vh,32rem)] grid-cols-1 gap-2 overflow-auto sm:grid-cols-2">
-          {(q ? filtered : sorted).map((w) => (
-            <li key={w}>
-              <Button
-                asChild
-                variant="outline"
-                size="sm"
-                className="h-auto min-h-9 w-full justify-center py-2 text-center whitespace-normal"
-              >
-                <Link href={`/bosses/${encodeURIComponent(w)}`}>{w}</Link>
-              </Button>
-            </li>
-          ))}
-        </ul>
+      <Field orientation="vertical" className="gap-3">
+        <FieldTitle className="font-sans text-sm font-semibold text-muted-foreground">{t('worldLabel')}</FieldTitle>
+        <ScrollArea className="max-h-[min(70vh,32rem)] pr-3">
+          <ul className="grid grid-cols-1 gap-2 pb-1 sm:grid-cols-2">
+            {(q ? filtered : sorted).map((w) => (
+              <li key={w}>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="h-auto min-h-9 w-full justify-center py-2 text-center whitespace-normal"
+                >
+                  <Link href={`/bosses/${encodeURIComponent(w)}`}>{w}</Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </ScrollArea>
         {(q ? filtered : sorted).length === 0 ? (
-          <p className="mt-4 text-center text-sm text-muted-foreground">—</p>
+          <FieldDescription className="text-center">—</FieldDescription>
         ) : null}
-      </div>
+      </Field>
     </div>
   )
 }

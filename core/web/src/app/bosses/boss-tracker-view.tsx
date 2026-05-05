@@ -14,7 +14,7 @@ import { useRouter } from '@/i18n/navigation'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
+import { Field, FieldLabel } from '@/components/ui/field'
 import {
   Select,
   SelectContent,
@@ -142,28 +142,30 @@ export function BossTrackerView({ world, initialChances, worlds }: Props) {
           · {t('updated', { hours: hoursSinceUpdate })}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Label htmlFor="world" className="text-xs">
-            {t('worldLabel')}
-          </Label>
-          <div className="w-auto min-w-[9rem] max-w-[min(100%,16rem)]">
-            <Select
-              value={world}
-              onValueChange={(w) => {
-                if (w) router.push(`/bosses/${encodeURIComponent(w)}`)
-              }}
-            >
-              <SelectTrigger id="world">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {worlds.map((w) => (
-                  <SelectItem key={w} value={w}>
-                    {w}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <Field orientation="horizontal" className="min-w-0 flex-row flex-wrap items-center gap-2">
+            <FieldLabel htmlFor="world" className="text-xs">
+              {t('worldLabel')}
+            </FieldLabel>
+            <div className="w-auto min-w-[9rem] max-w-[min(100%,16rem)]">
+              <Select
+                value={world}
+                onValueChange={(w) => {
+                  if (w) router.push(`/bosses/${encodeURIComponent(w)}`)
+                }}
+              >
+                <SelectTrigger id="world">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {worlds.map((w) => (
+                    <SelectItem key={w} value={w}>
+                      {w}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </Field>
           <Button
             type="button"
             size="sm"

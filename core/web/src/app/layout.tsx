@@ -12,13 +12,9 @@ const tibiaSans = localFont({
   src: '../assets/fonts/tibia.ttf',
   variable: '--font-sans',
   display: 'swap',
-  fallback: ['ui-monospace', 'Consolas', 'monospace'],
-})
-
-const pressStart = Press_Start_2P({
-  variable: '--font-display',
-  subsets: ['latin'],
   weight: '400',
+  adjustFontFallback: 'Arial',
+  fallback: ['ui-monospace', 'Consolas', 'monospace'],
 })
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -36,10 +32,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#eceef2' },
-    { media: '(prefers-color-scheme: dark)', color: '#0f1114' },
-  ],
 }
 
 export default async function RootLayout({
@@ -54,7 +46,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} suppressHydrationWarning>
       <body
-        className={`${tibiaSans.variable} ${pressStart.variable} min-h-screen font-sans antialiased`}
+        className={`${tibiaSans.variable} min-h-screen font-sans`}
       >
         <NextIntlClientProvider messages={messages}>
           <ThemeProvider>

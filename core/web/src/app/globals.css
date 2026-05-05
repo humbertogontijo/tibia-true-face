@@ -164,6 +164,15 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-synthesis-weight: none;
+    font-synthesis-style: none;
+    letter-spacing: 0.0625rem;
+    word-spacing: -0.1875rem;
+  }
+
+  b,
+  strong {
+    font-weight: 400;
   }
 }
 
@@ -246,4 +255,65 @@
   .dark .app-vignette::after {
     opacity: 0.035;
   }
+
+  /*
+   * Use for tight HUD / game-style lines; body copy keeps default line-height from the theme.
+   */
+  .pixel-font-14 {
+    font-size: 14px;
+    font-family: var(--font-sans);
+    line-height: 1;
+    letter-spacing: 0.0625rem;
+    word-spacing: -0.1875rem;
+  }
+
+  .pixel-font-16 {
+    font-size: 16px;
+    font-family: var(--font-sans);
+    line-height: 1;
+    letter-spacing: 0.0625rem;
+    word-spacing: -0.1875rem;
+  }
+
+  .pixel-font-32 {
+    font-size: 32px;
+    font-family: var(--font-sans);
+    line-height: 1;
+    letter-spacing: 0.0625rem;
+    word-spacing: -0.1875rem;
+  }
+
+  .pixel-font-48 {
+    font-size: 48px;
+    font-family: var(--font-sans);
+    line-height: 1;
+    letter-spacing: 0.0625rem;
+    word-spacing: -0.1875rem;
+  }
+}
+
+/* Heavier Tailwind weights: same as Bestiary — no synthetic bold; slight outline read as “strong” */
+@utility font-medium {
+  --tw-font-weight: 400;
+  font-weight: 400;
+}
+
+@utility font-semibold {
+  --tw-font-weight: 400;
+  font-weight: 400;
+}
+
+@utility font-bold {
+  --tw-font-weight: 400;
+  font-weight: 400;
+}
+
+@utility font-extrabold {
+  --tw-font-weight: 400;
+  font-weight: 400;
+}
+
+@utility font-black {
+  --tw-font-weight: 400;
+  font-weight: 400;
 }

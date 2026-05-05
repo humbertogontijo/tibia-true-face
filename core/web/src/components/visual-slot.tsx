@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { Card } from './ui/card'
 
 export type VisualSlotProps = {
   children?: ReactNode
@@ -11,13 +12,13 @@ export type VisualSlotProps = {
  */
 export function VisualSlot({ children, className }: VisualSlotProps) {
   return (
-    <div
+    <Card
       className={cn(
-        'relative overflow-hidden  border border-border bg-muted shadow-inner',
+        'relative overflow-hidden bg-muted',
         className,
       )}
     >
       {children}
-    </div>
+    </Card>
   )
 }

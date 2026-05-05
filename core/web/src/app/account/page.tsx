@@ -18,8 +18,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 
 export default function AccountPage() {
   const t = useTranslations('account')
@@ -116,9 +117,7 @@ export default function AccountPage() {
         description={t('description')}
       />
 
-      <p className="-mt-6 text-sm text-muted-foreground break-all">
-        {session.user.email}
-      </p>
+      <FieldDescription className="-mt-6 break-all">{session.user.email}</FieldDescription>
 
       <AccountDialog
         open={addCharacterOpen}
@@ -127,8 +126,8 @@ export default function AccountPage() {
         description={t('addCharacterDescription')}
       >
         <form onSubmit={addCharacter} className="flex flex-col gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="account-new-char-modal">{t('characterName')}</Label>
+          <Field orientation="vertical" className="gap-2">
+            <FieldLabel htmlFor="account-new-char-modal">{t('characterName')}</FieldLabel>
             <Input
               id="account-new-char-modal"
               placeholder={t('characterPlaceholder')}
@@ -136,9 +135,11 @@ export default function AccountPage() {
               onChange={(e) => setNewCharacterName(e.target.value)}
               required
             />
-          </div>
+          </Field>
           {addCharacterError ? (
-            <p className="text-sm text-destructive">{addCharacterError}</p>
+            <Alert variant="destructive">
+              <AlertDescription>{addCharacterError}</AlertDescription>
+            </Alert>
           ) : null}
           <div className="flex flex-wrap justify-end gap-2">
             <Button

@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Field, FieldDescription, FieldLabel, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -244,20 +245,20 @@ export function OutfitEditor({
                 ))}
               </div>
             </div>
-            <p className="text-center text-xs text-muted-foreground leading-snug">
+            <FieldDescription className="text-center text-xs leading-snug">
               {previewLabel}
-            </p>
+            </FieldDescription>
             {mountLabel ? (
-              <p className="text-center text-xs text-muted-foreground leading-snug">
+              <FieldDescription className="text-center text-xs leading-snug">
                 {mountLabel}
-              </p>
+              </FieldDescription>
             ) : null}
           </div>
 
           <div className="min-w-0 flex-1 space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="oe-outfit">{t('outfitLabel')}</Label>
+              <Field orientation="vertical" className="gap-1.5">
+                <FieldLabel htmlFor="oe-outfit">{t('outfitLabel')}</FieldLabel>
                 <Select
                   value={String(outfitIndex)}
                   onValueChange={(v) => setOutfitIndex(+(v ?? '0'))}
@@ -273,9 +274,9 @@ export function OutfitEditor({
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="oe-gender">{t('sexLabel')}</Label>
+              </Field>
+              <Field orientation="vertical" className="gap-1.5">
+                <FieldLabel htmlFor="oe-gender">{t('sexLabel')}</FieldLabel>
                 <Select
                   value={gender}
                   onValueChange={(v) =>
@@ -290,11 +291,11 @@ export function OutfitEditor({
                     <SelectItem value="female">{t('female')}</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
             </div>
 
-            <div className="space-y-2">
-              <span className="text-sm font-medium">{t('configure')}</span>
+            <Field orientation="vertical" className="gap-2">
+              <FieldTitle>{t('configure')}</FieldTitle>
               <Card className="p-0">
                 <CardContent className="flex flex-col gap-3 px-4 py-3">
                   <div className="flex items-center gap-2.5">
@@ -319,10 +320,10 @@ export function OutfitEditor({
                   </div>
                 </CardContent>
               </Card>
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="oe-mount">{t('mountLabel')}</Label>
+            <Field orientation="vertical" className="gap-1.5">
+              <FieldLabel htmlFor="oe-mount">{t('mountLabel')}</FieldLabel>
               <Select
                 value={mountSelectValue}
                 onValueChange={(v) => {
@@ -341,17 +342,15 @@ export function OutfitEditor({
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">
-                {t('mountOptional')}
-              </p>
-            </div>
+              <FieldDescription className="text-xs">{t('mountOptional')}</FieldDescription>
+            </Field>
           </div>
         </div>
 
         <Card className="p-0">
           <CardContent className="space-y-3 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium text-foreground">{t('paletteTitle')}</span>
+            <FieldTitle className="text-foreground">{t('paletteTitle')}</FieldTitle>
             <div className="flex flex-wrap gap-1">
               {SLOT_TAB_KEYS.map(({ key, labelKey, short }) => {
                 const label = t(
@@ -403,17 +402,15 @@ export function OutfitEditor({
               )
             })}
           </div>
-          <p className="font-mono text-xs text-muted-foreground">{colorsLine}</p>
+          <FieldDescription className="font-mono text-xs">{colorsLine}</FieldDescription>
           </CardContent>
         </Card>
 
         <Card className="p-0">
           <CardContent className="space-y-4 p-4">
           <div>
-            <p className="text-sm font-medium text-foreground">{t('copyPasteTitle')}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t('copyPasteBlurb')}
-            </p>
+            <FieldTitle className="text-foreground">{t('copyPasteTitle')}</FieldTitle>
+            <FieldDescription className="mt-1 text-xs">{t('copyPasteBlurb')}</FieldDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -438,8 +435,8 @@ export function OutfitEditor({
               {t('copyColours')}
             </Button>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="oe-paste">{t('pasteLabel')}</Label>
+          <Field orientation="vertical" className="gap-2">
+            <FieldLabel htmlFor="oe-paste">{t('pasteLabel')}</FieldLabel>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Input
                 id="oe-paste"
@@ -454,7 +451,7 @@ export function OutfitEditor({
                 {t('apply')}
               </Button>
             </div>
-          </div>
+          </Field>
         </CardContent>
         </Card>
       </CardContent>

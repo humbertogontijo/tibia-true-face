@@ -5,9 +5,10 @@ import { useTranslations } from 'next-intl'
 import { api } from '@/lib/api'
 import type { PublicCharacter } from '@/lib/characterProfileTypes'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 
 export type CharacterSearchHit = {
@@ -131,9 +132,10 @@ export function CharacterSearchInput({
   }
 
   return (
-    <div ref={containerRef} className={cn('relative space-y-2', className)}>
+    <div ref={containerRef} className={cn('relative', className)}>
+      <Field orientation="vertical" className="gap-2">
       {label ? (
-        <Label htmlFor={baseId}>{label}</Label>
+        <FieldLabel htmlFor={baseId}>{label}</FieldLabel>
       ) : null}
       <Input
         id={baseId}
@@ -178,35 +180,36 @@ export function CharacterSearchInput({
         className={cn('text-sm', inputClassName)}
       />
       {loading ? (
-        <p className="text-xs text-muted-foreground">{t('searching')}</p>
+        <FieldDescription className="text-xs">{t('searching')}</FieldDescription>
       ) : null}
       {open && hits.length > 0 ? (
         <div className="absolute left-0 right-0 z-[200] mt-1 w-full max-w-full">
-          <Card className="gap-0 py-0 sm:gap-0 sm:py-0">
-            <CardContent className="max-h-60 overflow-auto p-1 text-sm">
-              <ul id={listId} role="listbox">
-              {hits.map((h) => (
-                <li key={h.id}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    role="option"
-                    className="h-auto w-full flex-col items-start gap-0.5 px-2 py-2 text-left"
-                    onMouseDown={(e) => {
-                      e.preventDefault()
-                      pick(h)
-                    }}
-                  >
-                    <span>{h.name}</span>
-                    <span className="font-mono text-xs">{h.id}</span>
-                  </Button>
-                </li>
-              ))}
+          <Card className="gap-0 overflow-hidden py-0 sm:gap-0 sm:py-0">
+            <ScrollArea className="max-h-60">
+              <ul id={listId} role="listbox" className="p-1 text-sm">
+                {hits.map((h) => (
+                  <li key={h.id}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      role="option"
+                      className="h-auto w-full flex-col items-start gap-0.5 px-2 py-2 text-left"
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        pick(h)
+                      }}
+                    >
+                      <span>{h.name}</span>
+                      <span className="font-mono text-xs">{h.id}</span>
+                    </Button>
+                  </li>
+                ))}
               </ul>
-            </CardContent>
+            </ScrollArea>
           </Card>
         </div>
       ) : null}
+      </Field>
     </div>
   )
 }

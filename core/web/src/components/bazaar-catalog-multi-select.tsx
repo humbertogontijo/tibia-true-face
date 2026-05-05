@@ -3,7 +3,9 @@
 import { useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useDomainRarityMetricMap } from '@/components/domain-rarity-population-provider'
@@ -81,11 +83,11 @@ export function BazaarCatalogMultiSelect(props: {
   }
 
   return (
-    <div className={cn('space-y-1.5', className)}>
+    <Field orientation="vertical" className={cn('gap-1.5', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Label htmlFor={`${id}-search`} className="text-foreground">
+        <FieldLabel htmlFor={`${id}-search`} className="text-foreground">
           {label}
-        </Label>
+        </FieldLabel>
         <div className="flex items-center gap-1.5">
           {value.length > 0 ? (
             <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={clear}>
@@ -112,9 +114,10 @@ export function BazaarCatalogMultiSelect(props: {
             onChange={(e) => setQ(e.target.value)}
             className="h-9"
           />
-          <div
+          <Card
+            size="sm"
             className={cn(
-              'max-h-48 overflow-y-auto rounded-sm border-2 border-input bg-card p-2 text-sm shadow-pixel',
+              'max-h-48 gap-0 overflow-y-auto border-input px-2 py-2 text-sm',
               'space-y-1.5',
             )}
             role="listbox"
@@ -158,7 +161,7 @@ export function BazaarCatalogMultiSelect(props: {
                 )
               })
             )}
-          </div>
+          </Card>
           <p className="text-xs text-muted-foreground">
             {t('mustIncludeAll')}
           </p>
@@ -168,6 +171,6 @@ export function BazaarCatalogMultiSelect(props: {
           {t('selectedHint', { count: value.length })}
         </p>
       ) : null}
-    </div>
+    </Field>
   )
 }

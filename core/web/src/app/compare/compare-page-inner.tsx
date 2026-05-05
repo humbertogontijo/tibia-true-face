@@ -10,6 +10,7 @@ import type { CompareCompendiumResponse } from '@/lib/compareTypes'
 import type { PublicCharacter } from '@/lib/characterProfileTypes'
 import { PageHeader } from '@/components/page-header'
 import { CharacterSearchInput } from '@/components/character-search-input'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -18,6 +19,11 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import {
+  FieldDescription,
+  FieldGroup,
+  FieldTitle,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
   Table,
@@ -483,10 +489,10 @@ export function ComparePageInner() {
       {startHereVisible ? (
         <Card className="border-2 border-dashed border-border bg-muted/15">
           <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1 text-sm">
-              <p className="font-semibold">{t('startHereTitle')}</p>
-              <p className="text-muted-foreground">{t('startHereBody')}</p>
-            </div>
+            <FieldGroup className="gap-1 text-sm">
+              <FieldTitle className="text-sm font-semibold">{t('startHereTitle')}</FieldTitle>
+              <FieldDescription>{t('startHereBody')}</FieldDescription>
+            </FieldGroup>
             <Button
               type="button"
               variant="secondary"
@@ -539,18 +545,22 @@ export function ComparePageInner() {
         </CardContent>
       </Card>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {result ? (
         <div className="space-y-4">
           <Card className="min-w-0 w-full gap-0 overflow-hidden py-0 sm:gap-0 sm:py-0">
             <CardContent className="p-4 md:p-5">
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <FieldGroup className="min-w-0 gap-0">
+                  <FieldTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {soloMode ? t('catalogTitle') : t('versus')}
-                  </p>
-                  <p className="mt-1 text-lg font-bold tracking-tight text-foreground md:text-xl">
+                  </FieldTitle>
+                  <div className="mt-1 text-lg font-bold tracking-tight text-foreground md:text-xl">
                     {soloMode ? (
                       <span className="text-primary">{labelA}</span>
                     ) : (
@@ -560,12 +570,14 @@ export function ComparePageInner() {
                         <span className="text-primary">{labelB}</span>
                       </>
                     )}
-                  </p>
-                  <p className="mt-2 max-w-prose text-sm text-muted-foreground">{t('populationFooter')}</p>
-                </div>
-                <div className="text-sm text-muted-foreground">
+                  </div>
+                  <FieldDescription className="mt-2 max-w-prose">
+                    {t('populationFooter')}
+                  </FieldDescription>
+                </FieldGroup>
+                <FieldDescription className="text-sm">
                   {t('totalProfiles', { count: result.totalCharacters.toLocaleString() })}
-                </div>
+                </FieldDescription>
               </div>
             </CardContent>
           </Card>

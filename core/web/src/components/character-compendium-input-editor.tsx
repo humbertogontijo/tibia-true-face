@@ -19,6 +19,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -166,49 +167,48 @@ export function BestiaryInputEditor(props: {
                         ) : null}
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        <div>
-                          <Label htmlFor={`${slug}-bestiary-step`}>
+                        <Field orientation="vertical" className="gap-1">
+                          <FieldLabel htmlFor={`${slug}-bestiary-step`}>
                             {tp('stepCol')}
-                          </Label>
-                          <div className="mt-0.5">
-                            <Select
-                              value={String(e.step)}
-                              disabled={rowLocked}
-                              onValueChange={(v) =>
-                                updateEntry(slug, {
-                                  step: Number(v ?? 0) as (typeof e)['step'],
-                                })
-                              }
+                          </FieldLabel>
+                          <Select
+                            value={String(e.step)}
+                            disabled={rowLocked}
+                            onValueChange={(v) =>
+                              updateEntry(slug, {
+                                step: Number(v ?? 0) as (typeof e)['step'],
+                              })
+                            }
+                          >
+                            <SelectTrigger
+                              id={`${slug}-bestiary-step`}
+                              className="h-9"
                             >
-                              <SelectTrigger
-                                id={`${slug}-bestiary-step`}
-                                className="h-9"
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {BESTIARY_STEP_ORDER.map((s) => (
-                                  <SelectItem key={s} value={String(s)}>
-                                    {s}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        <div>
-                          <Label>{tp('kills')}</Label>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {BESTIARY_STEP_ORDER.map((s) => (
+                                <SelectItem key={s} value={String(s)}>
+                                  {s}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                        <Field orientation="vertical" className="gap-1">
+                          <FieldLabel htmlFor={`${slug}-bestiary-kills`}>{tp('kills')}</FieldLabel>
                           <Input
+                            id={`${slug}-bestiary-kills`}
                             type="number"
                             min={0}
-                            className="mt-0.5 h-9"
+                            className="h-9"
                             disabled={rowLocked}
                             value={e.kills}
                             onChange={(ev) =>
                               updateEntry(slug, { kills: Math.max(0, Number(ev.target.value) || 0) })
                             }
                           />
-                        </div>
+                        </Field>
                         <div className="flex items-end pb-0.5">
                           <div className="flex items-center gap-2">
                             <Checkbox
@@ -326,49 +326,48 @@ export function BosstiaryInputEditor(props: {
                         ) : null}
                       </div>
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        <div>
-                          <Label htmlFor={`${slug}-bosstiary-step`}>
+                        <Field orientation="vertical" className="gap-1">
+                          <FieldLabel htmlFor={`${slug}-bosstiary-step`}>
                             {tp('stepCol')}
-                          </Label>
-                          <div className="mt-0.5">
-                            <Select
-                              value={String(e.step)}
-                              disabled={rowLocked}
-                              onValueChange={(v) =>
-                                updateEntry(slug, {
-                                  step: Number(v ?? 0) as (typeof e)['step'],
-                                })
-                              }
+                          </FieldLabel>
+                          <Select
+                            value={String(e.step)}
+                            disabled={rowLocked}
+                            onValueChange={(v) =>
+                              updateEntry(slug, {
+                                step: Number(v ?? 0) as (typeof e)['step'],
+                              })
+                            }
+                          >
+                            <SelectTrigger
+                              id={`${slug}-bosstiary-step`}
+                              className="h-9"
                             >
-                              <SelectTrigger
-                                id={`${slug}-bosstiary-step`}
-                                className="h-9"
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {BOSSTIARY_STEP_ORDER.map((s) => (
-                                  <SelectItem key={s} value={String(s)}>
-                                    {s}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        <div>
-                          <Label>{tp('kills')}</Label>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {BOSSTIARY_STEP_ORDER.map((s) => (
+                                <SelectItem key={s} value={String(s)}>
+                                  {s}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </Field>
+                        <Field orientation="vertical" className="gap-1">
+                          <FieldLabel htmlFor={`${slug}-bosstiary-kills`}>{tp('kills')}</FieldLabel>
                           <Input
+                            id={`${slug}-bosstiary-kills`}
                             type="number"
                             min={0}
-                            className="mt-0.5 h-9"
+                            className="h-9"
                             disabled={rowLocked}
                             value={e.kills}
                             onChange={(ev) =>
                               updateEntry(slug, { kills: Math.max(0, Number(ev.target.value) || 0) })
                             }
                           />
-                        </div>
+                        </Field>
                       </div>
                     </CardContent>
                   </Card>

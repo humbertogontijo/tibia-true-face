@@ -8,6 +8,8 @@ import { authClient } from '@/lib/auth-client'
 import { Link, usePathname, useRouter } from '@/i18n/navigation'
 import { routing } from '@/i18n/routing'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
 import { AppPreferencesMenu } from '@/components/app-preferences-menu'
 import { ThemeToggleButton } from '@/components/theme-toggle-button'
 import { cn } from '@/lib/utils'
@@ -63,7 +65,7 @@ export function Nav() {
             href="/"
             className="group inline-flex min-h-0 shrink-0 items-center gap-3 rounded-sm border-2 border-transparent px-1 py-0.5 font-sans text-2xl font-black leading-none tracking-tight text-primary -outline-offset-2 transition-[border-color,background-color,transform] hover:border-border/70 hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:gap-3.5 sm:text-3xl"
           >
-            <span className="relative inline-flex h-[2.65em] w-[2.65em] shrink-0 items-center justify-center drop-shadow-[2px_3px_0_rgb(0,0,0,0.12)] dark:drop-shadow-[2px_3px_0_rgb(0,0,0,0.45)]">
+            <span className="relative inline-flex h-[2.65em] w-[2.65em] shrink-0 items-center justify-center">
               <Image
                 src="/logo.gif"
                 alt={tc('brandName')}
@@ -75,7 +77,7 @@ export function Nav() {
               />
             </span>
             <span className="inline-flex min-w-0 flex-col items-start gap-0.5 sm:gap-1">
-              <span className="inline-flex items-center leading-none drop-shadow-[2px_2px_0_rgb(0,0,0,0.12)] transition-transform group-hover:translate-x-px group-hover:translate-y-px dark:drop-shadow-[2px_2px_0_rgb(0,0,0,0.45)]">
+              <span className="inline-flex items-center leading-none transition-transform group-hover:translate-x-px group-hover:translate-y-px">
                 {tc('brandName')}
               </span>
             </span>
@@ -90,11 +92,9 @@ export function Nav() {
                 'flex max-w-full min-w-0 flex-1 items-center justify-center overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
               )}
             >
-              <div
+              <Card
                 className={cn(
-                  'inline-flex w-max max-w-full min-w-0 items-center gap-1 rounded-sm border-2 border-border/80 bg-muted/40 p-1',
-                  'shadow-[inset_0_2px_6px_rgb(0,0,0,0.06)]',
-                  'dark:border-border/60 dark:bg-muted/25 dark:shadow-[inset_0_2px_10px_rgb(0,0,0,0.35)]',
+                  'inline-flex w-max max-w-full min-w-0 flex-row items-center gap-1 p-1',
                 )}
               >
                 {mainNavPaths.map(({ href, labelKey }) => {
@@ -121,7 +121,7 @@ export function Nav() {
                     </span>
                   )
                 })}
-              </div>
+              </Card>
             </div>
           </nav>
         </div>
@@ -130,7 +130,7 @@ export function Nav() {
           <div className="hidden items-center gap-2 sm:gap-3 lg:flex">
             <ThemeToggleButton />
             <AppPreferencesMenu />
-            <span className="h-9 w-px bg-border/70" aria-hidden />
+            <Separator orientation="vertical" decorative className="h-9 bg-border/70" />
           </div>
           <Button
             type="button"
@@ -149,8 +149,7 @@ export function Nav() {
           ) : (
             <div
               className={cn(
-                'items-center gap-1 rounded-sm border-2 border-border/80 bg-muted/40 p-1 shadow-[inset_0_2px_6px_rgb(0,0,0,0.06)]',
-                'dark:border-border/60 dark:bg-muted/25 dark:shadow-[inset_0_2px_10px_rgb(0,0,0,0.35)]',
+                'flex-row items-center gap-1',
                 session?.user ? 'inline-flex' : 'hidden lg:inline-flex',
               )}
             >
@@ -295,9 +294,9 @@ export function Nav() {
               </p>
               <ThemeToggleButton layout="bar" />
             </div>
-            <div
+            <Card
               className={cn(
-                'mt-3 flex flex-col gap-2 rounded-sm border-2 border-border/80 bg-muted/20 p-3 shadow-pixel sm:p-4',
+                'mt-3 gap-2 bg-muted/20 p-3 border-border/80 sm:p-4',
                 'dark:border-border/60 dark:bg-muted/15',
               )}
             >
@@ -353,7 +352,7 @@ export function Nav() {
                   </Button>
                 </>
               )}
-            </div>
+            </Card>
           </nav>
         </div>
       ) : null}

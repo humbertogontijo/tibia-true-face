@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Link, useRouter } from '@/i18n/navigation'
 import { authClient } from '@/lib/auth-client'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -12,8 +13,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 
 export default function RegisterPage() {
   const t = useTranslations('auth')
@@ -52,8 +53,8 @@ export default function RegisterPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">{t('displayName')}</Label>
+            <Field orientation="vertical" className="gap-2">
+              <FieldLabel htmlFor="name">{t('displayName')}</FieldLabel>
               <Input
                 id="name"
                 autoComplete="nickname"
@@ -61,9 +62,9 @@ export default function RegisterPage() {
                 onChange={(e) => setName(e.target.value)}
                 required
               />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">{tc('email')}</Label>
+            </Field>
+            <Field orientation="vertical" className="gap-2">
+              <FieldLabel htmlFor="email">{tc('email')}</FieldLabel>
               <Input
                 id="email"
                 type="email"
@@ -72,9 +73,9 @@ export default function RegisterPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">{tc('password')}</Label>
+            </Field>
+            <Field orientation="vertical" className="gap-2">
+              <FieldLabel htmlFor="password">{tc('password')}</FieldLabel>
               <Input
                 id="password"
                 type="password"
@@ -84,8 +85,12 @@ export default function RegisterPage() {
                 required
                 minLength={8}
               />
-            </div>
-            {error ? <p className="text-sm">{error}</p> : null}
+            </Field>
+            {error ? (
+              <Alert variant="destructive">
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            ) : null}
             <Button type="submit" className="w-full" size="lg" disabled={loading}>
               {loading ? t('creating') : tc('register')}
             </Button>

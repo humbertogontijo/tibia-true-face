@@ -85,7 +85,7 @@ export function BazaarAuctionListCard(props: {
                   className="flex min-h-0 w-full min-w-0 flex-col"
                 >
                   <Card
-                    className="flex min-h-0 w-full flex-1 flex-col gap-0 overflow-hidden rounded-sm border border-border/55 bg-card py-0 shadow-sm ring-1 ring-black/[0.04] transition-colors hover:border-border hover:bg-muted/10 sm:py-0 sm:gap-0 dark:ring-white/[0.06] dark:hover:bg-muted/15"
+                    className="flex min-h-0 w-full flex-1 flex-col gap-0 overflow-hidden border-border/55 py-0 transition-colors hover:border-border hover:bg-muted/10 sm:py-0 sm:gap-0 dark:hover:bg-muted/15"
                   >
                     <CardContent className="flex-1 p-0">
                       <AuctionCard

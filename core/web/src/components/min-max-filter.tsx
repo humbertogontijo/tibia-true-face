@@ -1,7 +1,7 @@
 'use client'
 
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 
 export type MinMaxFilterProps = {
@@ -40,7 +40,7 @@ export function MinMaxFilter({
   fieldBasis = 'flex-[1_1_9rem]',
   pairLayout = 'row',
 }: MinMaxFilterProps) {
-  const columnField = cn('min-w-0 space-y-1.5', fieldBasis)
+  const columnField = cn('min-w-0 gap-1.5', fieldBasis)
 
   return (
     <div
@@ -51,10 +51,11 @@ export function MinMaxFilter({
           : cn('grid grid-cols-2 gap-x-3 gap-y-2 sm:gap-x-4', className),
       )}
     >
-      <div
-        className={pairLayout === 'column' ? columnField : 'min-w-0 space-y-1'}
+      <Field
+        orientation="vertical"
+        className={pairLayout === 'column' ? columnField : 'min-w-0 gap-1'}
       >
-        <Label htmlFor={`${idPrefix}-min`}>{minLabel}</Label>
+        <FieldLabel htmlFor={`${idPrefix}-min`}>{minLabel}</FieldLabel>
         <Input
           id={`${idPrefix}-min`}
           inputMode="numeric"
@@ -63,11 +64,12 @@ export function MinMaxFilter({
           disabled={disabled}
           onChange={(e) => onMinChange(e.target.value)}
         />
-      </div>
-      <div
-        className={pairLayout === 'column' ? columnField : 'min-w-0 space-y-1'}
+      </Field>
+      <Field
+        orientation="vertical"
+        className={pairLayout === 'column' ? columnField : 'min-w-0 gap-1'}
       >
-        <Label htmlFor={`${idPrefix}-max`}>{maxLabel}</Label>
+        <FieldLabel htmlFor={`${idPrefix}-max`}>{maxLabel}</FieldLabel>
         <Input
           id={`${idPrefix}-max`}
           inputMode="numeric"
@@ -76,7 +78,7 @@ export function MinMaxFilter({
           disabled={disabled}
           onChange={(e) => onMaxChange(e.target.value)}
         />
-      </div>
+      </Field>
     </div>
   )
 }

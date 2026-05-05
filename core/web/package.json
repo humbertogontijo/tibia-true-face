@@ -11,7 +11,6 @@
     "messages:check": "node scripts/compare-messages.mjs"
   },
   "dependencies": {
-    "@base-ui/react": "^1.4.1",
     "@origin-space/image-cropper": "^0.1.9",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",

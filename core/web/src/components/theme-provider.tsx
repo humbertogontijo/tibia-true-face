@@ -3,6 +3,8 @@
 import * as React from 'react'
 import { ThemeProvider as NextThemesProvider } from 'next-themes'
 
+import { TooltipProvider } from '@/components/ui/tooltip'
+
 export function ThemeProvider({
   children,
   ...props
@@ -15,7 +17,7 @@ export function ThemeProvider({
       disableTransitionOnChange
       {...props}
     >
-      {children}
+      <TooltipProvider>{children}</TooltipProvider>
     </NextThemesProvider>
   )
 }
