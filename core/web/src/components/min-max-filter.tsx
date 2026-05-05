@@ -17,8 +17,8 @@ export type MinMaxFilterProps = {
   disabled?: boolean
   fieldBasis?: string
   /**
-   * `row` — min and max side by side (wraps when narrow).
-   * `column` — min above max (same column width).
+   * `row` — min and max in one horizontal row (`grid`: two columns even on narrow screens).
+   * `column` — min stacked above max.
    */
   pairLayout?: 'row' | 'column'
 }
@@ -40,16 +40,20 @@ export function MinMaxFilter({
   fieldBasis = 'flex-[1_1_9rem]',
   pairLayout = 'row',
 }: MinMaxFilterProps) {
-  const basis = cn('min-w-0 space-y-1.5', fieldBasis)
+  const columnField = cn('min-w-0 space-y-1.5', fieldBasis)
+
   return (
     <div
       className={cn(
-        'flex w-full min-w-0 gap-3',
-        pairLayout === 'column' ? 'flex-col' : 'flex-col sm:flex-row sm:flex-wrap',
-        className,
+        'w-full min-w-0',
+        pairLayout === 'column'
+          ? cn('flex flex-col gap-3', className)
+          : cn('grid grid-cols-2 gap-x-3 gap-y-2 sm:gap-x-4', className),
       )}
     >
-      <div className={basis}>
+      <div
+        className={pairLayout === 'column' ? columnField : 'min-w-0 space-y-1'}
+      >
         <Label htmlFor={`${idPrefix}-min`}>{minLabel}</Label>
         <Input
           id={`${idPrefix}-min`}
@@ -60,7 +64,9 @@ export function MinMaxFilter({
           onChange={(e) => onMinChange(e.target.value)}
         />
       </div>
-      <div className={basis}>
+      <div
+        className={pairLayout === 'column' ? columnField : 'min-w-0 space-y-1'}
+      >
         <Label htmlFor={`${idPrefix}-max`}>{maxLabel}</Label>
         <Input
           id={`${idPrefix}-max`}

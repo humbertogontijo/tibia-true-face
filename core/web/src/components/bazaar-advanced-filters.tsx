@@ -39,7 +39,6 @@ import {
   BAZAAR_FILTER_BID_SECTION_GIF,
   BAZAAR_FILTER_SECTION_GIFS,
   bazaarFilterBattleyeGifSrc,
-  bazaarFilterTransferRowGifSrc,
   bazaarFilterVocationGifSrc,
 } from '@/lib/bazaar-filter-gifs'
 import { BAZAAR_TRANSFER_TYPE_FILTERS } from '@tibia-true-face/tibia-data'
@@ -63,10 +62,6 @@ const filterFieldStack = cn('flex min-w-0 flex-col gap-1.5')
 /** Match `<Input>` width in responsive grids (`SelectTrigger` defaults to `w-fit`). */
 const triggerFull = cn('w-full min-w-0')
 
-/** Keeps vocation / BattleEye icons inside the default trigger height (`h-9`). */
-const triggerGif = cn(
-  'size-5 shrink-0 object-contain [image-rendering:pixelated]',
-)
 const compendiumPairsGrid = cn(
   'grid grid-cols-1 gap-4 *:min-w-0 *:self-start lg:grid-cols-2 xl:grid-cols-3 xl:gap-6',
 )
@@ -84,6 +79,17 @@ const GIF_ICON_CLASS =
 const BAZAAR_SELECT_NO_FILTER = '__bazaar_no_filter__' as const
 
 const BAZAAR_RARITY_SELECT_VALUES = ['mythic', 'rare', 'uncommon'] as const
+
+function BazaarVocationAnyGlyph() {
+  return (
+    <span
+      aria-hidden
+      className="flex size-6 shrink-0 items-center justify-center rounded border border-border/50 bg-muted/30 text-sm font-semibold leading-none tabular-nums text-muted-foreground"
+    >
+      *
+    </span>
+  )
+}
 
 function FilterSectionHeroIcon(props: { src: string | null }) {
   return (
@@ -327,12 +333,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
     [filters],
   )
 
-  const battleyeIcon = bazaarFilterBattleyeGifSrc(filters.battleyeFilter)
-  const vocationIcon =
-    filters.vocation.trim() === ''
-      ? undefined
-      : bazaarFilterVocationGifSrc(filters.vocation)
-
   const accordionItemClass =
     'overflow-hidden rounded-md border-2 border-border/80 bg-muted/15 data-[state=open]:border-border'
 
@@ -489,29 +489,12 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     }
                   >
                     <SelectTrigger id="bazaar-vocation" className={triggerFull}>
-                      <span className="flex min-w-0 flex-1 items-center gap-2">
-                        {vocationIcon ? (
-                          <img
-                            src={vocationIcon}
-                            alt=""
-                            width={20}
-                            height={20}
-                            className={triggerGif}
-                          />
-                        ) : null}
-                        <SelectValue placeholder={t('anyVocation')} />
-                      </span>
+                      <SelectValue placeholder={t('anyVocation')} />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={BAZAAR_SELECT_NO_FILTER}>
                         <span className="flex items-center gap-2">
-                          <img
-                            src={bazaarFilterVocationGifSrc('none')}
-                            alt=""
-                            width={24}
-                            height={24}
-                            className="size-6 object-contain [image-rendering:pixelated]"
-                          />
+                          <BazaarVocationAnyGlyph />
                           {t('anyVocation')}
                         </span>
                       </SelectItem>
@@ -629,18 +612,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                       }
                     >
                       <SelectTrigger id="bazaar-battleye" className={triggerFull}>
-                        <span className="flex min-w-0 flex-1 items-center gap-2">
-                          {battleyeIcon ? (
-                            <img
-                              src={battleyeIcon}
-                              alt=""
-                              width={20}
-                              height={20}
-                              className={triggerGif}
-                            />
-                          ) : null}
-                          <SelectValue />
-                        </span>
+                        <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="any">{t('battleyeAny')}</SelectItem>
