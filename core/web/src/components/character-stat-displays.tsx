@@ -277,7 +277,7 @@ export function CharacterWorldCompactTile({
           valueWrap
             ? 'block wrap-anywhere text-center leading-snug text-pretty text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base'
             : 'block truncate text-center leading-none text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base',
-          tr ? 'text-emerald-900 dark:text-emerald-100' : 'text-foreground',
+          'text-foreground',
         )}
         title={
           transferKnown

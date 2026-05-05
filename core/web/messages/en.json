@@ -50,7 +50,8 @@
     "mobileNav": "Mobile",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
-    "sectionLanguage": "Language"
+    "sectionLanguage": "Language",
+    "sectionTheme": "Theme"
   },
   "theme": {
     "toggle": "Toggle theme",

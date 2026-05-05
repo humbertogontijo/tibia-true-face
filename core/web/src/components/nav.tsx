@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
-import { useTranslations } from 'next-intl'
-import { LogOut, Menu, UserCircle, X } from 'lucide-react'
+import { useLocale, useTranslations } from 'next-intl'
+import { Check, LogOut, Menu, UserCircle, X } from 'lucide-react'
 import { authClient } from '@/lib/auth-client'
-import { Link, usePathname } from '@/i18n/navigation'
+import { Link, usePathname, useRouter } from '@/i18n/navigation'
+import { routing } from '@/i18n/routing'
 import { Button } from '@/components/ui/button'
 import { AppPreferencesMenu } from '@/components/app-preferences-menu'
 import { ThemeToggleButton } from '@/components/theme-toggle-button'
@@ -23,9 +24,12 @@ const accountHref = '/account' as const
 
 export function Nav() {
   const t = useTranslations('nav')
+  const tLocaleNames = useTranslations('localeNames')
   const tc = useTranslations('common')
   const { data: session, isPending } = authClient.useSession()
   const pathname = usePathname()
+  const router = useRouter()
+  const locale = useLocale()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
 
@@ -123,9 +127,11 @@ export function Nav() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <ThemeToggleButton />
-          <AppPreferencesMenu />
-          <span className="hidden h-9 w-px bg-border/70 lg:block" aria-hidden />
+          <div className="hidden items-center gap-2 sm:gap-3 lg:flex">
+            <ThemeToggleButton />
+            <AppPreferencesMenu />
+            <span className="h-9 w-px bg-border/70" aria-hidden />
+          </div>
           <Button
             type="button"
             variant="outline"
@@ -254,6 +260,41 @@ export function Nav() {
                 </Button>
               )
             })}
+            <div className="mt-3 space-y-3 border-t border-border/60 pt-3">
+              <p className="px-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                {t('sectionLanguage')}
+              </p>
+              <div className="flex flex-col gap-2">
+                {routing.locales.map((loc) => {
+                  const active = locale === loc
+                  return (
+                    <Button
+                      key={loc}
+                      type="button"
+                      variant={active ? 'default' : 'secondary'}
+                      className={cn(
+                        'flex min-h-[2.75rem] w-full items-center justify-between gap-2 rounded-sm px-4 font-bold uppercase tracking-wide',
+                      )}
+                      onClick={() => {
+                        router.replace(pathname, { locale: loc })
+                        setMobileOpen(false)
+                      }}
+                    >
+                      <span>{tLocaleNames(loc)}</span>
+                      {active ? (
+                        <Check className="size-4 shrink-0 text-primary-foreground" aria-hidden />
+                      ) : (
+                        <span className="size-4 shrink-0" aria-hidden />
+                      )}
+                    </Button>
+                  )
+                })}
+              </div>
+              <p className="px-0.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                {t('sectionTheme')}
+              </p>
+              <ThemeToggleButton layout="bar" />
+            </div>
             <div
               className={cn(
                 'mt-3 flex flex-col gap-2 rounded-sm border-2 border-border/80 bg-muted/20 p-3 shadow-pixel sm:p-4',
