@@ -37,6 +37,10 @@ import {
   outfitImageUrl,
   resolveCharacterOutfitPreview,
 } from '@/lib/outfitLookTypes'
+import {
+  CHARACTER_CARD_STAT_GIFS,
+  characterCardVocationGifSrc,
+} from '@/lib/characterCardStatGifs'
 import { publicCharacterPath } from '@/lib/routes'
 import { toneForPointStatFromSnapshot } from '@/lib/pointStatRarity'
 import { cn } from '@/lib/utils'
@@ -189,7 +193,10 @@ export function CharacterCardCompactLayout({
       </CompactGridArea>
       <CompactGridArea area="vocation">
         <CharacterCompactStatTile
-          omitLeading
+          iconSrc={
+            characterCardVocationGifSrc(character.vocation) ??
+            CHARACTER_CARD_STAT_GIFS.level
+          }
           tooltipLabel={tProfile('vocationShort')}
           tone="muted"
           value={character.vocation}

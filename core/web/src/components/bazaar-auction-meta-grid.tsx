@@ -6,59 +6,15 @@ import {
   formatShortTimeRemaining,
 } from '@/lib/auctionEndCountdown'
 import { formatLocaleDateTimeShort } from '@/lib/formatLocaleDate'
-import { Card, CardContent } from '@/components/ui/card'
 import {
-  AUCTION_META_CARD_SHELL,
   formatBazaarBidTibiaCoins,
-  type AuctionStatTone,
   toneForAuctionUrgency,
   toneForBazaarBidTibiaCoins,
 } from '@/lib/auctionStatTone'
 import { BAZAAR_AUCTION_META_GIFS } from '@/lib/characterCardStatGifs'
+import { StatPixCard } from '@/components/stat-pix-card'
 import { cn } from '@/lib/utils'
 import { useTranslations } from 'next-intl'
-import type { ReactNode } from 'react'
-
-function LabeledCell({
-  label,
-  tone,
-  iconSrc,
-  children,
-  className,
-}: {
-  label: string
-  tone: AuctionStatTone
-  iconSrc: string
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <Card
-      className={cn(
-        'min-w-0 w-full gap-0 py-0 shadow-none sm:gap-0 sm:py-0',
-        AUCTION_META_CARD_SHELL[tone],
-        className,
-      )}
-    >
-      <CardContent className="flex min-w-0 flex-row items-start gap-1.5 px-2 py-1.5 max-sm:gap-1 max-sm:px-1.5 max-sm:py-1 sm:gap-2 sm:px-2.5 sm:py-2">
-        {/* eslint-disable-next-line @next/next/no-img-element -- Tibia pixel asset */}
-        <img
-          src={iconSrc}
-          alt=""
-          className="mt-px size-[1.125rem] shrink-0 object-contain [image-rendering:pixelated] sm:mt-0 sm:size-5"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-[0.55rem] font-medium leading-none text-muted-foreground sm:text-[0.6rem]">
-            {label}
-          </p>
-          <div className="mt-0.5 min-h-0 text-xs font-semibold leading-snug text-foreground sm:text-[0.8125rem] sm:leading-tight">
-            {children}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
 
 export type BazaarAuctionMetaGridProps = {
   auctionEnd: string | null
@@ -81,8 +37,6 @@ export function BazaarAuctionMetaGrid({
   className,
 }: BazaarAuctionMetaGridProps) {
   const t = useTranslations('bazaarMeta')
-  const bidLabel =
-    hasBeenBidded === false ? t('minimumBid') : t('bid')
   const tCount = useTranslations('countdown')
   const now = useAuctionEndNow(auctionEnd, live)
   const endInfo = describeAuctionEnd(auctionEnd, now, tCount)
@@ -102,34 +56,36 @@ export function BazaarAuctionMetaGrid({
     : toneForAuctionUrgency(endInfo.urgency)
   const bidTone = toneForBazaarBidTibiaCoins(bidValue)
 
+  const bidText = formatBazaarBidTibiaCoins(bidValue)
+  const bidAria =
+    hasBeenBidded === false
+      ? `${t('minimumBid')}: ${bidText}`
+      : `${t('bid')}: ${bidText}`
+
   return (
     <div
       className={cn(
-        'grid w-full min-w-0 grid-cols-2 gap-1.5 sm:gap-2',
+        '@container/point-stats grid w-full min-w-0 grid-cols-2 gap-1.5 sm:gap-2',
         className,
       )}
     >
-      <LabeledCell
+      <StatPixCard
+        shell="auction"
         tone={endTone}
-        iconSrc={BAZAAR_AUCTION_META_GIFS.auctionEnd}
-        label={t('auctionEnd')}
-      >
-        <span
-          className="block tabular-nums sm:text-[0.9375rem]"
-          title={endIsPast ? endInfo.absoluteLabel : undefined}
-        >
-          {endsPrimary}
-        </span>
-      </LabeledCell>
-      <LabeledCell
+        title={endIsPast ? endInfo.absoluteLabel : undefined}
+        ariaLabel={`${t('auctionEnd')}: ${endsPrimary}`}
+        leading={{ type: 'image', src: BAZAAR_AUCTION_META_GIFS.auctionEnd }}
+        value={endsPrimary}
+        valueSlotClassName="sm:text-[0.9375rem]"
+      />
+      <StatPixCard
+        shell="auction"
         tone={bidTone}
-        iconSrc={BAZAAR_AUCTION_META_GIFS.bid}
-        label={bidLabel}
-      >
-        <span className="tabular-nums sm:text-[0.9375rem]">
-          {formatBazaarBidTibiaCoins(bidValue)}
-        </span>
-      </LabeledCell>
+        ariaLabel={bidAria}
+        leading={{ type: 'image', src: BAZAAR_AUCTION_META_GIFS.bid }}
+        value={bidText}
+        valueSlotClassName="sm:text-[0.9375rem]"
+      />
     </div>
   )
 }

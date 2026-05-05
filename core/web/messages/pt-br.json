@@ -391,7 +391,8 @@
       "knight": "Cavaleiro",
       "paladin": "Paladino",
       "sorcerer": "Feiticeiro",
-      "monk": "Monge"
+      "monk": "Monge",
+      "none": "Sem vocação"
     },
     "sortFields": {
       "auction_end": "Fim do leilão",

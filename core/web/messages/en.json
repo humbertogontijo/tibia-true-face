@@ -391,7 +391,8 @@
       "knight": "Knight",
       "paladin": "Paladin",
       "sorcerer": "Sorcerer",
-      "monk": "Monk"
+      "monk": "Monk",
+      "none": "None"
     },
     "sortFields": {
       "auction_end": "Auction end",

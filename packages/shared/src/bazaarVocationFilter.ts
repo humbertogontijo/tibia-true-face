@@ -5,6 +5,8 @@ export const BAZAAR_VOCATION_SLUGS = [
   'paladin',
   'sorcerer',
   'monk',
+  /** Tibia “no vocation” row (explicit, not missing). */
+  'none',
 ] as const
 
 export type BazaarVocationSlug = (typeof BAZAAR_VOCATION_SLUGS)[number]
@@ -41,6 +43,8 @@ export function bazaarVocationDbValues(slug: BazaarVocationSlug): readonly strin
       return ['Sorcerer', 'Master Sorcerer']
     case 'monk':
       return ['Monk', 'Exalted Monk']
+    case 'none':
+      return ['none', 'None']
   }
 }
 
@@ -50,4 +54,5 @@ export const bazaarVocationFilterOptions: { value: BazaarVocationSlug; label: st
   { value: 'paladin', label: 'Paladin' },
   { value: 'sorcerer', label: 'Sorcerer' },
   { value: 'monk', label: 'Monk' },
+  { value: 'none', label: 'None' },
 ]

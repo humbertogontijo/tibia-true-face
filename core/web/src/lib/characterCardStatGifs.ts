@@ -1,3 +1,5 @@
+import { bazaarVocationSlugForDbValue } from '@tibia-true-face/shared'
+
 /**
  * Pixel icons for character card point stats (`core/web/public/static/*.gif`).
  * Level uses `character.gif`; animus masteries use `animus_masteries.gif`.
@@ -13,6 +15,17 @@ export const CHARACTER_CARD_STAT_GIFS = {
   battleye_green: '/static/battleye_green.gif',
   battleye_yellow: '/static/battleye_yellow.gif',
 } as const
+
+/** Tibia vocation row on the compact card (`knight.gif`, …). */
+export function characterCardVocationGifSrc(
+  vocation: string | null | undefined,
+): string | undefined {
+  if (vocation == null || vocation === '') return undefined
+  const slug = bazaarVocationSlugForDbValue(vocation)
+  if (slug == null) return undefined
+  if (slug === 'none') return '/static/none_vocation.gif'
+  return `/static/${slug}.gif`
+}
 
 /** Bazaar auction meta row icons (`core/web/public/static/*.gif`). */
 export const BAZAAR_AUCTION_META_GIFS = {

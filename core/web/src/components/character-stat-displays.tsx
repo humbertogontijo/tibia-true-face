@@ -2,11 +2,8 @@
 
 import type { ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { Card, CardContent } from '@/components/ui/card'
-import {
-  CHARACTER_CARD_STAT_SHELL,
-  type AuctionStatTone,
-} from '@/lib/auctionStatTone'
+import { StatPixCard, type StatPixCardLeading } from '@/components/stat-pix-card'
+import type { AuctionStatTone } from '@/lib/auctionStatTone'
 import { cn } from '@/lib/utils'
 import { CHARACTER_CARD_STAT_GIFS } from '@/lib/characterCardStatGifs'
 import {
@@ -57,9 +54,11 @@ export type CharacterCompactStatTileProps = {
   iconSrc?: string
   /** Short translated label in the icon column (e.g. `profile.compactLvl`). */
   leadingText?: string
-  /** Value only — no icon or leading label (e.g. name, vocation). */
+  /** Value only — no icon or leading label (e.g. name). */
   omitLeading?: boolean
   tooltipLabel: string
+  /** Full `aria-label` when the default (label + value) is insufficient */
+  ariaLabel?: string
   /** Tile border / wash (point stats set automatically via {@link CharacterPointStatDisplay}). */
   tone?: AuctionStatTone
   /** Plain text / number (tabular when numeric). Ignored if `children` is set. */
@@ -77,18 +76,18 @@ export type CharacterCompactStatTileProps = {
   valueWrap?: boolean
 }
 
-type LeadingKind = 'image' | 'text' | 'none'
-
-function resolveLeading(
+function resolvePixLeading(
   props: Pick<
     CharacterCompactStatTileProps,
     'iconSrc' | 'leadingText' | 'omitLeading'
   >,
-): LeadingKind {
-  if (props.omitLeading) return 'none'
-  if (props.leadingText != null && props.leadingText !== '') return 'text'
-  if (props.iconSrc != null && props.iconSrc !== '') return 'image'
-  return 'none'
+): StatPixCardLeading {
+  if (props.omitLeading) return { type: 'none' }
+  if (props.leadingText != null && props.leadingText !== '')
+    return { type: 'text', text: props.leadingText }
+  if (props.iconSrc != null && props.iconSrc !== '')
+    return { type: 'image', src: props.iconSrc }
+  return { type: 'none' }
 }
 
 /**
@@ -108,8 +107,9 @@ export function CharacterCompactStatTile({
   valueId,
   valueSlotClassName,
   valueWrap = false,
+  ariaLabel: ariaLabelProp,
 }: CharacterCompactStatTileProps) {
-  const leading = resolveLeading({ iconSrc, leadingText, omitLeading })
+  const leading = resolvePixLeading({ iconSrc, leadingText, omitLeading })
 
   const stringValue =
     typeof value === 'number'
@@ -117,97 +117,26 @@ export function CharacterCompactStatTile({
       : value === null || value === undefined || value === ''
         ? '—'
         : String(value)
-  const ariaLabel =
+  const defaultAria =
     children != null ? tooltipLabel : `${tooltipLabel}: ${stringValue}`
 
-  const valueEl =
-    children != null ? (
-      <span
-        id={valueId}
-        className={cn(
-          'min-w-0 flex-1',
-          density === 'tight' && 'min-h-0',
-          valueSlotClassName,
-        )}
-      >
-        {children}
-      </span>
-    ) : (
-      <span
-        id={valueId}
-        className={cn(
-          'min-w-0 flex-1 font-bold text-foreground',
-          valueWrap
-            ? cn(
-                'wrap-anywhere text-left leading-snug',
-                density === 'tight'
-                  ? 'self-start text-[0.65rem] @min-[18rem]/point-stats:text-xs'
-                  : 'self-start text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base',
-              )
-            : cn(
-                'self-center truncate tabular-nums leading-none',
-                density === 'tight'
-                  ? 'text-center text-[0.65rem] @min-[18rem]/point-stats:text-xs'
-                  : 'text-center text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base',
-              ),
-          valueSlotClassName,
-        )}
-      >
-        {stringValue}
-      </span>
-    )
-
-  const leadingTextEl =
-    leading === 'text' && leadingText != null ? (
-      <span
-        className={cn(
-          'flex shrink-0 select-none items-center justify-center self-stretch text-center font-bold uppercase leading-tight tracking-tight text-muted-foreground',
-          density === 'tight'
-            ? 'w-5 px-px text-[0.5rem] @min-[18rem]/point-stats:w-6 @min-[18rem]/point-stats:text-[0.55rem]'
-            : 'w-6 px-0.5 text-[0.55rem] @min-[18rem]/point-stats:w-7 @min-[18rem]/point-stats:text-[0.6rem]',
-        )}
-        aria-hidden
-      >
-        {leadingText}
-      </span>
-    ) : null
-
   return (
-    <Card
+    <StatPixCard
+      shell="character"
+      tone={tone}
+      className={className}
       title={tooltipLabel}
-      aria-label={ariaLabel}
-      className={cn(
-        'h-full min-h-0 min-w-0 gap-0 py-0 shadow-none',
-        CHARACTER_CARD_STAT_SHELL[tone],
-        className,
-      )}
+      ariaLabel={ariaLabelProp ?? defaultAria}
+      density={density}
+      leading={leading}
+      value={value}
+      valueWrap={valueWrap}
+      valueId={valueId}
+      valueSlotClassName={valueSlotClassName}
+      valueOnlyAlign={omitLeading ? 'center' : 'fill'}
     >
-      <CardContent
-        className={cn(
-          'flex min-h-0 min-w-0 flex-1 flex-row justify-center gap-1 py-0.5 font-sans @min-[18rem]/point-stats:gap-1.5 @min-[24rem]/point-stats:gap-2 @min-[24rem]/point-stats:py-1',
-          valueWrap ? 'items-start' : 'items-center',
-          leading === 'none' ? 'px-1.5 @min-[18rem]/point-stats:px-2' : 'px-1 @min-[18rem]/point-stats:px-1.5 @min-[24rem]/point-stats:px-2',
-          density === 'tight' && '@min-[24rem]/point-stats:gap-1.5',
-        )}
-      >
-        {leading === 'image' && iconSrc ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={iconSrc}
-            alt=""
-            className={cn(
-              'max-h-[min(100%,2.75rem)] w-auto shrink-0 object-contain [image-rendering:pixelated]',
-              density === 'tight'
-                ? 'size-4 @min-[18rem]/point-stats:size-[1.125rem] @min-[24rem]/point-stats:size-5'
-                : 'size-5 @min-[18rem]/point-stats:size-6 @min-[24rem]/point-stats:size-7 @min-[32rem]/point-stats:size-8',
-            )}
-            draggable={false}
-          />
-        ) : null}
-        {leadingTextEl}
-        {valueEl}
-      </CardContent>
-    </Card>
+      {children}
+    </StatPixCard>
   )
 }
 
@@ -337,16 +266,17 @@ export function CharacterWorldCompactTile({
     <CharacterCompactStatTile
       iconSrc={iconSrc}
       tooltipLabel={t('world')}
+      ariaLabel={`${t('world')}: ${world ?? '—'}`}
       tone="neutral"
       valueWrap={valueWrap}
       className={className}
     >
       <span
         className={cn(
-          'block min-w-0 w-full font-bold',
+          'min-w-0 w-full font-bold',
           valueWrap
-            ? 'wrap-anywhere self-start text-left leading-snug text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base'
-            : 'self-center truncate text-center leading-none text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base',
+            ? 'block wrap-anywhere text-center leading-snug text-pretty text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base'
+            : 'block truncate text-center leading-none text-xs @min-[18rem]/point-stats:text-sm @min-[24rem]/point-stats:text-base',
           tr ? 'text-emerald-900 dark:text-emerald-100' : 'text-foreground',
         )}
         title={
