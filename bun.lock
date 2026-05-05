@@ -165,7 +165,7 @@
         "@tibia-true-face/tibia-official": "workspace:*",
         "@tibia-true-face/tibia-wiki": "workspace:*",
         "drizzle-orm": "^0.45.2",
-        "elephantmq": "^1.0.1",
+        "elephantmq": "^1.0.2",
         "pg": "^8.13.1",
       },
       "devDependencies": {
@@ -206,7 +206,7 @@
       "name": "@tibia-true-face/emq-enqueue",
       "version": "0.0.0",
       "dependencies": {
-        "elephantmq": "^1.0.1",
+        "elephantmq": "^1.0.2",
         "pg": "^8.13.1",
       },
       "devDependencies": {
@@ -1237,7 +1237,7 @@
 
     "electron-to-chromium": ["electron-to-chromium@1.5.349", "", {}, "sha512-QsWVGyRuY07Aqb234QytTfwd5d9AJlfNIQ5wIOl1L+PZDzI9d9+Fn0FRale/QYlFxt/bUnB0/nLd1jFPGxGK1A=="],
 
-    "elephantmq": ["elephantmq@1.0.1", "", { "dependencies": { "cron-parser": "4.9.0", "pg": "^8.13.1", "tslib": "2.8.1", "uuid": "11.1.0" } }, "sha512-rUauXsRv732ipav4FQSIaKeOBnPy4b2rhbQr1P7bymKQ+9P3SFysSDYuIKLaewC0PbRpwWNqao+SHp30wiZ5bA=="],
+    "elephantmq": ["elephantmq@1.0.2", "", { "dependencies": { "cron-parser": "4.9.0", "pg": "^8.13.1", "tslib": "2.8.1", "uuid": "11.1.0" } }, "sha512-qETYTiTHSHvDZWaBujZ4U98tb3ZPp1jpLeqsVvTWGEOkIkzghY2fb5F2ygmiM9eNPbfVc4JHOglVpBLlamj7Aw=="],
 
     "embla-carousel": ["embla-carousel@8.6.0", "", {}, "sha512-SjWyZBHJPbqxHOzckOfo8lHisEaJWmwd23XppYFYVh10bU66/Pn5tkVkbkCMZVdbUE5eTCI2nD8OyIP4Z+uwkA=="],
 
