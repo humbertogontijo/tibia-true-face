@@ -371,6 +371,17 @@
     "transferType_locked": "Travada",
     "wikiMissing": "Catálogo TibiaWiki não encontrado. Verifique se o checkout inclui `scrapers/tibia-wiki/generated/v1` (dados versionados).",
     "achievements": "Conquistas",
+    "minRareAchievements": "Mín. conquistas raras",
+    "minRareMounts": "Mín. montarias raras",
+    "minRareOutfits": "Mín. outfits comerciais raros",
+    "rarityAtLeast": "No mínimo tão raro quanto",
+    "rarityByCountHint": "Baseado na parcela global de personagens com cada entrada (mesma ideia de % do realce nos seletores). Contagem vazia significa pelo menos uma.",
+    "rarityTradeOutfitsHint": "Só outfits comerciais (não de loja), raridade combinada no nível base como no seletor de outfits. Contagem vazia significa pelo menos uma.",
+    "rarityBand": {
+      "mythic": "Mítico (≤0,05% dos personagens)",
+      "rare": "Raro (≤0,35%)",
+      "uncommon": "Incomum (≤4%)"
+    },
     "bestiaryCreatures": "Criaturas do bestiário",
     "bosstiaryBosses": "Chefes do bossiário",
     "currentAuctions": "Leilões atuais",

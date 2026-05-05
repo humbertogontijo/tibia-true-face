@@ -14,6 +14,7 @@ import {
   auctionStoreMounts,
   auctionStoreOutfits,
   characters,
+  compendiumOwner,
 } from '@tibia-true-face/db/schema'
 import type { BazaarSkillFilterKey } from '@tibia-true-face/shared'
 import type { PublicPointStatSnapshot } from '@tibia-true-face/shared'
@@ -227,4 +228,72 @@ export async function catalogCountsByAuctionRowIds(
   for (const r of storeItems) bump(String(r.rid), { storeLineCount: r.n })
 
   return m
+}
+
+/** `auction.id` in bazaar list queries — rarity join uses `rarity_catalog.holder_count`. */
+export function sqlMinRareAchievementsCount(
+  auctionRowIdRef: typeof auction.id,
+  totalCharacters: number,
+  maxPopulationPct: number,
+  minCount: number,
+): SQL {
+  const denom = Math.max(totalCharacters, 1)
+  return sql`(
+    SELECT COUNT(*)::int
+    FROM compendium_achievements ca
+    INNER JOIN rarity_catalog rc ON rc.slug = ca.slug AND rc.metric = 'achievement'
+    WHERE ca.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
+      AND ca.owner_id = ${auctionRowIdRef}
+      AND (100.0 * rc.holder_count::float / ${denom}::float) <= ${maxPopulationPct}
+  ) >= ${minCount}`
+}
+
+export function sqlMinRareMountsCount(
+  auctionRowIdRef: typeof auction.id,
+  totalCharacters: number,
+  maxPopulationPct: number,
+  minCount: number,
+): SQL {
+  const denom = Math.max(totalCharacters, 1)
+  return sql`(
+    SELECT COUNT(*)::int
+    FROM auction_mounts m
+    INNER JOIN rarity_catalog rc ON rc.slug = m.mount_id AND rc.metric = 'mount'
+    WHERE m.auction_row_id = ${auctionRowIdRef}
+      AND (100.0 * rc.holder_count::float / ${denom}::float) <= ${maxPopulationPct}
+  ) >= ${minCount}`
+}
+
+/**
+ * Trade outfits whose combined tier-0 rarity is at or below {@link maxPopulationPct} (see wiki + `rarity_catalog`).
+ */
+export function sqlMinRareTradeOutfitsCount(
+  auctionRowIdRef: typeof auction.id,
+  minCount: number,
+  pairs: { maleId: string | null; femaleId: string | null }[],
+): SQL {
+  if (pairs.length === 0) {
+    return sql`(0 >= ${minCount})`
+  }
+  const valueRows = pairs.map((p) => {
+    const a = p.maleId === null ? sql`NULL::text` : sql`${p.maleId}`
+    const b = p.femaleId === null ? sql`NULL::text` : sql`${p.femaleId}`
+    return sql`(${a}, ${b})`
+  })
+  const valuesJoined = sql.join(valueRows, sql`, `)
+  return sql`(
+    SELECT COUNT(*)::int
+    FROM (
+      SELECT 1
+      FROM (VALUES ${valuesJoined}) AS r(male_id, female_id)
+      WHERE EXISTS (
+        SELECT 1 FROM auction_outfits o
+        WHERE o.auction_row_id = ${auctionRowIdRef}
+        AND (
+          (r.male_id IS NOT NULL AND o.look_type_id = r.male_id)
+          OR (r.female_id IS NOT NULL AND o.look_type_id = r.female_id)
+        )
+      )
+    ) t
+  ) >= ${minCount}`
 }

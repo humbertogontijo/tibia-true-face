@@ -28,6 +28,7 @@ export {
   outfitFilterCombinedRarityPct,
   parseOutfitRaritySlug,
   splitRawOutfitHolderCountsBySex,
+  tradeWikiOutfitsAtMostCombinedTier0Pct,
   wikiOutfitSexRaritySlugs,
   type LookTypeWikiSex,
 } from './catalog/outfitRaritySlug'
@@ -36,6 +37,7 @@ export * from './characterBazaarFields'
 export * from './bazaarMergePolicy'
 export * from './compendiumMerge'
 export * from './bazaarVocationFilter'
+export * from './bazaarCatalogRarity'
 export * from './bazaarListQuery'
 export * from './bazaarSkillFilterKeys'
 export * from './achievementSlug'

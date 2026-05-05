@@ -46,6 +46,79 @@ const bidSortGrid = cn(
 /** Radix Select disallows `value=""` on items; map to real filter state as `""` (no filter). */
 const BAZAAR_SELECT_NO_FILTER = '__bazaar_no_filter__' as const
 
+const BAZAAR_RARITY_SELECT_VALUES = ['mythic', 'rare', 'uncommon'] as const
+
+function BazaarRareCatalogCountFields(props: {
+  idPrefix: string
+  filters: BazaarListFilters
+  setFilters: React.Dispatch<React.SetStateAction<BazaarListFilters>>
+  minKey: 'minRareAchievements' | 'minRareMounts' | 'minRareOutfits'
+  bandKey: 'achievementRarity' | 'mountRarity' | 'outfitRarity'
+  minLabel: string
+  bandLabel: string
+  hint: string
+}) {
+  const t = useTranslations('bazaar')
+  const {
+    idPrefix,
+    filters,
+    setFilters,
+    minKey,
+    bandKey,
+    minLabel,
+    bandLabel,
+    hint,
+  } = props
+  const minVal = filters[minKey]
+  const bandVal = filters[bandKey]
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={`${idPrefix}-min`}>{minLabel}</Label>
+          <Input
+            id={`${idPrefix}-min`}
+            inputMode="numeric"
+            placeholder={t('any')}
+            value={minVal}
+            onChange={(e) => {
+              const v = e.target.value.replace(/\D/g, '').slice(0, 3)
+              setFilters((f) => ({ ...f, [minKey]: v }))
+            }}
+          />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={`${idPrefix}-band`}>{bandLabel}</Label>
+          <Select
+            value={bandVal.trim() ? bandVal : BAZAAR_SELECT_NO_FILTER}
+            onValueChange={(v) => {
+              const nextBand = v === BAZAAR_SELECT_NO_FILTER ? '' : v
+              setFilters((f) => ({
+                ...f,
+                [bandKey]: nextBand,
+                ...(nextBand === '' ? { [minKey]: '' } : {}),
+              }))
+            }}
+          >
+            <SelectTrigger id={`${idPrefix}-band`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={BAZAAR_SELECT_NO_FILTER}>{t('any')}</SelectItem>
+              {BAZAAR_RARITY_SELECT_VALUES.map((v) => (
+                <SelectItem key={v} value={v}>
+                  {t(`rarityBand.${v}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">{hint}</p>
+    </div>
+  )
+}
+
 function AdvancedFilterSection(props: {
   title: string
   hint?: string
@@ -471,6 +544,16 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                 }
                 rarityMetric="achievement"
               />
+              <BazaarRareCatalogCountFields
+                idPrefix="bazaar-rare-ach"
+                filters={filters}
+                setFilters={setFilters}
+                minKey="minRareAchievements"
+                bandKey="achievementRarity"
+                minLabel={t('minRareAchievements')}
+                bandLabel={t('rarityAtLeast')}
+                hint={t('rarityByCountHint')}
+              />
             </div>
             <div className={compendiumPairCell}>
               <MinMaxFilter
@@ -567,6 +650,16 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
               }
             />
           </div>
+          <BazaarRareCatalogCountFields
+            idPrefix="bazaar-rare-outfit"
+            filters={filters}
+            setFilters={setFilters}
+            minKey="minRareOutfits"
+            bandKey="outfitRarity"
+            minLabel={t('minRareOutfits')}
+            bandLabel={t('rarityAtLeast')}
+            hint={t('rarityTradeOutfitsHint')}
+          />
         </div>
       </AdvancedFilterSection>
 
@@ -603,6 +696,16 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
               }
             />
           </div>
+          <BazaarRareCatalogCountFields
+            idPrefix="bazaar-rare-mount"
+            filters={filters}
+            setFilters={setFilters}
+            minKey="minRareMounts"
+            bandKey="mountRarity"
+            minLabel={t('minRareMounts')}
+            bandLabel={t('rarityAtLeast')}
+            hint={t('rarityByCountHint')}
+          />
         </div>
       </AdvancedFilterSection>
 

@@ -192,3 +192,34 @@ export function outfitFilterCombinedRarityPct(
   const fPct = femalePcts[fk] ?? 0
   return (mPct + fPct) / 2
 }
+
+/**
+ * Trade (non-store) wiki outfits whose combined tier **0** population % is at most {@link maxPopulationPct}.
+ * Used to filter bazaar auctions by “at least N rare outfits” using the same combined % as outfit picker tinting.
+ */
+export function tradeWikiOutfitsAtMostCombinedTier0Pct(
+  outfits: readonly OutfitCatalogEntry[],
+  malePcts: Readonly<Record<string, number>>,
+  femalePcts: Readonly<Record<string, number>>,
+  maxPopulationPct: number,
+): { maleId: string | null; femaleId: string | null }[] {
+  const out: { maleId: string | null; femaleId: string | null }[] = []
+  for (const o of outfits) {
+    if (o.bought === true) continue
+    const key = canonicalLookKeyFromOutfitRow(o)
+    if (!key) continue
+    const pct = outfitFilterCombinedRarityPct(
+      `${key}:0`,
+      malePcts,
+      femalePcts,
+      outfits,
+    )
+    if (pct <= maxPopulationPct) {
+      out.push({
+        maleId: o.male_id?.trim() || null,
+        femaleId: o.female_id?.trim() || null,
+      })
+    }
+  }
+  return out
+}

@@ -26,17 +26,21 @@ import {
   auctionStoreOutfits,
   characters,
   compendiumOwner,
+  rarityCatalog,
 } from '@tibia-true-face/db/schema'
 import {
   auctionOutfitDbTypesForTierFilter,
   BAZAAR_AUCTION_SCOPE_VALUES,
   BAZAAR_AUCTION_SORT_LEGACY,
   BAZAAR_AUCTION_SORT_VALUES,
+  bazaarCatalogRarityBandMaxPopulationPct,
   bazaarVocationDbValues,
   isBazaarSkillFilterKey,
   isBazaarVocationSlug,
+  parseBazaarCatalogRarityBand,
   parseBazaarKeyFilterList,
   parseBazaarSlugFilterList,
+  tradeWikiOutfitsAtMostCombinedTier0Pct,
   type BazaarSkillFilterKey,
 } from '@tibia-true-face/shared'
 import {
@@ -48,6 +52,7 @@ import {
   normalizeTransferTypeFilterToken,
   worldNamesMatchingPredicates,
 } from '@tibia-true-face/tibia-data'
+import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import { toPublicPointStatSnapshot } from '@tibia-true-face/shared'
 import { db } from '../lib/db'
 import { firstInvalidFiniteOptional } from '../lib/finite-query'
@@ -58,6 +63,9 @@ import {
   combineAnd,
   parseOutfitFilterKey,
   serializeAuctionListCharacter,
+  sqlMinRareAchievementsCount,
+  sqlMinRareMountsCount,
+  sqlMinRareTradeOutfitsCount,
   type Char,
   type Listing,
 } from './bazaar-helpers'
@@ -192,6 +200,28 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
   const maxSkill =
     maxSkillRaw != null && maxSkillRaw !== '' ? Number(maxSkillRaw) : undefined
 
+  const minRareAchievementsRaw =
+    c.req.query('min_rare_achievements') ?? c.req.query('minRareAchievements')
+  const minRareMountsRaw = c.req.query('min_rare_mounts') ?? c.req.query('minRareMounts')
+  const minRareOutfitsRaw = c.req.query('min_rare_outfits') ?? c.req.query('minRareOutfits')
+  let minRareAchievements =
+    minRareAchievementsRaw != null && minRareAchievementsRaw !== ''
+      ? Number(minRareAchievementsRaw)
+      : undefined
+  let minRareMounts =
+    minRareMountsRaw != null && minRareMountsRaw !== '' ? Number(minRareMountsRaw) : undefined
+  let minRareOutfits =
+    minRareOutfitsRaw != null && minRareOutfitsRaw !== '' ? Number(minRareOutfitsRaw) : undefined
+  const achievementRarityBand = parseBazaarCatalogRarityBand(
+    c.req.query('achievement_rarity') ?? c.req.query('achievementRarity'),
+  )
+  const mountRarityBand = parseBazaarCatalogRarityBand(
+    c.req.query('mount_rarity') ?? c.req.query('mountRarity'),
+  )
+  const outfitRarityBand = parseBazaarCatalogRarityBand(
+    c.req.query('outfit_rarity') ?? c.req.query('outfitRarity'),
+  )
+
   const finiteErr = firstInvalidFiniteOptional([
     { key: 'min_level', value: minLevel },
     { key: 'max_level', value: maxLevel },
@@ -207,8 +237,46 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     { key: 'max_animus_masteries', value: maxAnimusMasteries },
     { key: 'min_skill_value', value: minSkill },
     { key: 'max_skill_value', value: maxSkill },
+    { key: 'min_rare_achievements', value: minRareAchievements },
+    { key: 'min_rare_mounts', value: minRareMounts },
+    { key: 'min_rare_outfits', value: minRareOutfits },
   ])
   if (finiteErr) return c.json({ error: finiteErr }, 400)
+
+  const MAX_MIN_RARE = 500
+  const invalidPositiveInt = (n: number | undefined) =>
+    n != null &&
+    (!Number.isFinite(n) || n < 1 || n > MAX_MIN_RARE || Math.floor(n) !== n)
+
+  if (invalidPositiveInt(minRareAchievements)) {
+    return c.json({ error: 'invalid_min_rare_achievements' }, 400)
+  }
+  if (invalidPositiveInt(minRareMounts)) {
+    return c.json({ error: 'invalid_min_rare_mounts' }, 400)
+  }
+  if (invalidPositiveInt(minRareOutfits)) {
+    return c.json({ error: 'invalid_min_rare_outfits' }, 400)
+  }
+
+  if (achievementRarityBand != null && (minRareAchievements == null || minRareAchievements < 1)) {
+    minRareAchievements = 1
+  }
+  if (mountRarityBand != null && (minRareMounts == null || minRareMounts < 1)) {
+    minRareMounts = 1
+  }
+  if (outfitRarityBand != null && (minRareOutfits == null || minRareOutfits < 1)) {
+    minRareOutfits = 1
+  }
+
+  if (minRareAchievements != null && minRareAchievements >= 1 && achievementRarityBand == null) {
+    return c.json({ error: 'invalid_achievement_rarity' }, 400)
+  }
+  if (minRareMounts != null && minRareMounts >= 1 && mountRarityBand == null) {
+    return c.json({ error: 'invalid_mount_rarity' }, 400)
+  }
+  if (minRareOutfits != null && minRareOutfits >= 1 && outfitRarityBand == null) {
+    return c.json({ error: 'invalid_outfit_rarity' }, 400)
+  }
 
   let battleyeDateReleaseFilter: boolean | undefined
   const battleyeReleaseParam =
@@ -420,6 +488,87 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
         WHERE fi.auction_row_id = ${auction.id} AND fi.item_key = ${ik}
       )`,
     )
+  }
+
+  const useRareCatalogFilters =
+    (minRareAchievements != null &&
+      minRareAchievements >= 1 &&
+      achievementRarityBand != null) ||
+    (minRareMounts != null && minRareMounts >= 1 && mountRarityBand != null) ||
+    (minRareOutfits != null && minRareOutfits >= 1 && outfitRarityBand != null)
+
+  let totalCharactersForRarity = 0
+  if (useRareCatalogFilters) {
+    const [totRow] = await db.select({ n: count() }).from(characters)
+    totalCharactersForRarity = Number(totRow?.n ?? 0)
+  }
+
+  if (
+    minRareAchievements != null &&
+    minRareAchievements >= 1 &&
+    achievementRarityBand != null
+  ) {
+    if (totalCharactersForRarity <= 0) {
+      conditions.push(sql`false`)
+    } else {
+      const maxPct = bazaarCatalogRarityBandMaxPopulationPct(achievementRarityBand)
+      conditions.push(
+        sqlMinRareAchievementsCount(
+          auction.id,
+          totalCharactersForRarity,
+          maxPct,
+          minRareAchievements,
+        ),
+      )
+    }
+  }
+
+  if (minRareMounts != null && minRareMounts >= 1 && mountRarityBand != null) {
+    if (totalCharactersForRarity <= 0) {
+      conditions.push(sql`false`)
+    } else {
+      const maxPct = bazaarCatalogRarityBandMaxPopulationPct(mountRarityBand)
+      conditions.push(
+        sqlMinRareMountsCount(
+          auction.id,
+          totalCharactersForRarity,
+          maxPct,
+          minRareMounts,
+        ),
+      )
+    }
+  }
+
+  if (minRareOutfits != null && minRareOutfits >= 1 && outfitRarityBand != null) {
+    if (totalCharactersForRarity <= 0) {
+      conditions.push(sql`false`)
+    } else {
+      const outfitMetricRows = await db
+        .select({
+          metric: rarityCatalog.metric,
+          slug: rarityCatalog.slug,
+          holderCount: rarityCatalog.holderCount,
+        })
+        .from(rarityCatalog)
+        .where(inArray(rarityCatalog.metric, ['outfit_male', 'outfit_female']))
+      const denom = Math.max(totalCharactersForRarity, 1)
+      const malePcts: Record<string, number> = Object.create(null)
+      const femalePcts: Record<string, number> = Object.create(null)
+      for (const r of outfitMetricRows) {
+        const pct = (100 * Number(r.holderCount)) / denom
+        if (r.metric === 'outfit_male') malePcts[r.slug] = pct
+        else femalePcts[r.slug] = pct
+      }
+      const wiki = getPublicWikiCatalog()
+      const maxPct = bazaarCatalogRarityBandMaxPopulationPct(outfitRarityBand)
+      const pairs = tradeWikiOutfitsAtMostCombinedTier0Pct(
+        wiki.outfits,
+        malePcts,
+        femalePcts,
+        maxPct,
+      )
+      conditions.push(sqlMinRareTradeOutfitsCount(auction.id, minRareOutfits, pairs))
+    }
   }
 
   const whereSql = combineAnd(conditions)

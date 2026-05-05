@@ -6,6 +6,7 @@ import {
   BAZAAR_SLUG_FILTER_LIMIT,
   parseBazaarKeyFilterList,
   parseBazaarSlugFilterList,
+  parseBazaarCatalogRarityBand,
   serializeBazaarSlugList as serializeBazaarSlugListShared,
   type BazaarAuctionSortValue,
   type BazaarVocationSlug,
@@ -126,6 +127,14 @@ export type BazaarListFilters = {
   mountIds: string[]
   /** Store-only mounts (`auction_store_mounts`). */
   storeMountIds: string[]
+  /** Minimum count of trade outfits at or above selected global rarity (tier-0 combined %). */
+  minRareOutfits: string
+  /** Rarity band for {@link minRareOutfits} (`mythic` / `rare` / `uncommon`). */
+  outfitRarity: string
+  minRareMounts: string
+  mountRarity: string
+  minRareAchievements: string
+  achievementRarity: string
 }
 
 /** Sort field in the UI — matches DB column names (see `sort=` on `/bazaar/auctions`). */
@@ -238,6 +247,12 @@ export const defaultBazaarListFilters: BazaarListFilters = {
   storeOutfitKeys: [],
   mountIds: [],
   storeMountIds: [],
+  minRareOutfits: '',
+  outfitRarity: '',
+  minRareMounts: '',
+  mountRarity: '',
+  minRareAchievements: '',
+  achievementRarity: '',
 }
 
 function getSearchParam(
@@ -286,6 +301,11 @@ function parseBazaarTransferTypesFromSearchParams(
     set.add('regular')
   }
   return BAZAAR_TRANSFER_TYPE_FILTERS.filter((t) => set.has(t))
+}
+
+function sanitizeBazaarCatalogRarityBandParam(raw: string): string {
+  const p = parseBazaarCatalogRarityBand(raw.trim())
+  return p ?? ''
 }
 
 function parseBazaarPageFromSearchParams(
@@ -388,6 +408,22 @@ export function bazaarStateFromSearchParams(
     storeMountIds: parseBazaarSlugListParam(
       getSearchParamPref(sp, 'store_mount_ids', 'storeMounts'),
     ),
+    minRareOutfits: getSearchParamPref(sp, 'min_rare_outfits', 'minRareOutfits'),
+    outfitRarity: sanitizeBazaarCatalogRarityBandParam(
+      getSearchParamPref(sp, 'outfit_rarity', 'outfitRarity'),
+    ),
+    minRareMounts: getSearchParamPref(sp, 'min_rare_mounts', 'minRareMounts'),
+    mountRarity: sanitizeBazaarCatalogRarityBandParam(
+      getSearchParamPref(sp, 'mount_rarity', 'mountRarity'),
+    ),
+    minRareAchievements: getSearchParamPref(
+      sp,
+      'min_rare_achievements',
+      'minRareAchievements',
+    ),
+    achievementRarity: sanitizeBazaarCatalogRarityBandParam(
+      getSearchParamPref(sp, 'achievement_rarity', 'achievementRarity'),
+    ),
   }
   const view: BazaarViewTab = getSearchParam(sp, 'view') === 'historical' ? 'historical' : 'current'
   const page = parseBazaarPageFromSearchParams(sp)
@@ -452,6 +488,18 @@ export function toBazaarAuctionsApiQuery(
   appendKeyList(p, 'store_outfit_keys', f.storeOutfitKeys)
   appendSlugList(p, 'mount_ids', f.mountIds)
   appendSlugList(p, 'store_mount_ids', f.storeMountIds)
+  if (f.outfitRarity.trim()) {
+    p.set('outfit_rarity', f.outfitRarity.trim())
+    appendNumeric(p, 'min_rare_outfits', f.minRareOutfits)
+  }
+  if (f.mountRarity.trim()) {
+    p.set('mount_rarity', f.mountRarity.trim())
+    appendNumeric(p, 'min_rare_mounts', f.minRareMounts)
+  }
+  if (f.achievementRarity.trim()) {
+    p.set('achievement_rarity', f.achievementRarity.trim())
+    appendNumeric(p, 'min_rare_achievements', f.minRareAchievements)
+  }
   return p.toString()
 }
 
@@ -494,6 +542,18 @@ export function filtersToPathQuery(
   appendKeyList(p, 'store_outfit_keys', f.storeOutfitKeys)
   appendSlugList(p, 'mount_ids', f.mountIds)
   appendSlugList(p, 'store_mount_ids', f.storeMountIds)
+  if (f.outfitRarity.trim()) {
+    p.set('outfit_rarity', f.outfitRarity.trim())
+    appendNumeric(p, 'min_rare_outfits', f.minRareOutfits)
+  }
+  if (f.mountRarity.trim()) {
+    p.set('mount_rarity', f.mountRarity.trim())
+    appendNumeric(p, 'min_rare_mounts', f.minRareMounts)
+  }
+  if (f.achievementRarity.trim()) {
+    p.set('achievement_rarity', f.achievementRarity.trim())
+    appendNumeric(p, 'min_rare_achievements', f.minRareAchievements)
+  }
   const safePage =
     Number.isFinite(page) && page > 1
       ? Math.min(Math.floor(page), MAX_BAZAAR_PAGE)

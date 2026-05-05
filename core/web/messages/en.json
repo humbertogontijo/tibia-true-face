@@ -371,6 +371,17 @@
     "transferType_locked": "Locked",
     "wikiMissing": "TibiaWiki catalog not found. Ensure the checkout includes `scrapers/tibia-wiki/generated/v1` (committed data).",
     "achievements": "Achievements",
+    "minRareAchievements": "Min. rare achievements",
+    "minRareMounts": "Min. rare mounts",
+    "minRareOutfits": "Min. rare trade outfits",
+    "rarityAtLeast": "At least as rare as",
+    "rarityByCountHint": "Based on how many characters have each entry (same population idea as picker tint). Empty count means at least one.",
+    "rarityTradeOutfitsHint": "Regular (non-store) outfits only, using base-tier combined rarity like the outfit picker. Empty count means at least one.",
+    "rarityBand": {
+      "mythic": "Mythic (≤0.05% of characters)",
+      "rare": "Rare (≤0.35%)",
+      "uncommon": "Uncommon (≤4%)"
+    },
     "bestiaryCreatures": "Bestiary creatures",
     "bosstiaryBosses": "Bosstiary bosses",
     "currentAuctions": "Current auctions",
