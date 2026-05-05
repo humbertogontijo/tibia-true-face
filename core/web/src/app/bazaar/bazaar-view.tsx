@@ -12,10 +12,7 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { usePathname, useRouter } from '@/i18n/navigation'
 import type { AuctionListingSnapshot } from '@/components/auction-view'
-import {
-  BazaarAdvancedFilters,
-  BazaarBidSortFilters,
-} from '@/components/bazaar-advanced-filters'
+import { BazaarAdvancedFilters } from '@/components/bazaar-advanced-filters'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -41,6 +38,7 @@ import {
   type BazaarSortField,
   type BazaarViewTab,
 } from '@/lib/bazaar-auctions-query'
+import { bazaarAccordionDefaultOpen } from '@/lib/bazaar-filter-accordion-state'
 import { useTibiaWorldOptions } from '@/hooks/use-tibia-world-options'
 import { BazaarAuctionListCard } from './bazaar-auction-list-card'
 import { BazaarFilterSection } from './bazaar-filter-section'
@@ -80,7 +78,6 @@ export function BazaarView(props: {
   const [listRefreshing, setListRefreshing] = useState(false)
   const [page, setPage] = useState(props.initialPage)
   const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false)
-  const [bazaarIntroOpen, setBazaarIntroOpen] = useState(false)
   const isMdUp = useMediaQuery('(min-width: 768px)')
   const skipFiltersEffectRef = useRef(true)
   const isApplyingUrlRef = useRef(false)
@@ -88,6 +85,10 @@ export function BazaarView(props: {
   const lastBazaarFetchFiltersKeyRef = useRef('')
   const pageRef = useRef(props.initialPage)
   pageRef.current = page
+
+  const defaultAccordionOpenRef = useRef(
+    bazaarAccordionDefaultOpen(props.initialFilters),
+  )
 
   const [profileOpen, setProfileOpen] = useState(false)
   const [profileLoading, setProfileLoading] = useState(false)
@@ -182,16 +183,6 @@ export function BazaarView(props: {
     )
     // One-time hydration: persist current state (from SSR / URL) into the address bar.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initial render only
-  }, [])
-
-  useEffect(() => {
-    let show = true
-    try {
-      show = localStorage.getItem('tibiaTrueFace:bazaarIntroDismissed:v1') !== '1'
-    } catch {
-      /* private mode */
-    }
-    setBazaarIntroOpen(show)
   }, [])
 
   useEffect(() => {
@@ -355,33 +346,6 @@ export function BazaarView(props: {
         </div>
       </header>
 
-      {bazaarIntroOpen ? (
-        <Card className="mx-auto w-full max-w-[min(100%,120rem)] border-2 border-dashed border-border bg-muted/20">
-          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between md:p-5">
-            <div className="space-y-1 text-sm">
-              <p className="font-semibold">{t('introTitle')}</p>
-              <p className="max-w-prose text-muted-foreground">{t('introBody')}</p>
-            </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="shrink-0"
-              onClick={() => {
-                try {
-                  localStorage.setItem('tibiaTrueFace:bazaarIntroDismissed:v1', '1')
-                } catch {
-                  /* ignore */
-                }
-                setBazaarIntroOpen(false)
-              }}
-            >
-              {t('introDismiss')}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
-
       <div className="fan-surface space-y-3 p-2 sm:space-y-4 sm:p-4 md:p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -449,8 +413,13 @@ export function BazaarView(props: {
               <CardContent className="space-y-2 px-2 pb-2.5 pt-2.5 sm:space-y-3 sm:px-3 sm:pb-3 sm:pt-3 md:space-y-4 md:px-4 md:pb-4 md:pt-4">
                 <BazaarAdvancedFilters
                   compact={!isMdUp}
+                  defaultAccordionValues={defaultAccordionOpenRef.current}
                   filters={filters}
                   setFilters={setFilters}
+                  parsedSort={parsedSort}
+                  sortOrderChoices={sortOrderChoices}
+                  onSortFieldChange={onSortFieldChange}
+                  onSortOrderChange={onSortOrderChange}
                   worldOptions={worldOptions}
                   worldNameSet={worldNameSet}
                   wikiCatalog={wikiCatalog}
@@ -469,16 +438,6 @@ export function BazaarView(props: {
               </CardContent>
             </Card>
           </details>
-
-          <BazaarBidSortFilters
-            compact={!isMdUp}
-            filters={filters}
-            setFilters={setFilters}
-            parsedSort={parsedSort}
-            sortOrderChoices={sortOrderChoices}
-            onSortFieldChange={onSortFieldChange}
-            onSortOrderChange={onSortOrderChange}
-          />
         </div>
       </div>
 

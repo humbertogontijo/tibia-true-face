@@ -44,7 +44,7 @@ export function MinMaxFilter({
   return (
     <div
       className={cn(
-        'flex min-w-0 gap-3',
+        'flex w-full min-w-0 gap-3',
         pairLayout === 'column' ? 'flex-col' : 'flex-col sm:flex-row sm:flex-wrap',
         className,
       )}

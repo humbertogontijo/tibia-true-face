@@ -14,6 +14,11 @@ export const CHARACTER_CARD_STAT_GIFS = {
   animus: '/static/animus_masteries.gif',
   battleye_green: '/static/battleye_green.gif',
   battleye_yellow: '/static/battleye_yellow.gif',
+  outfits: '/static/outfit.gif',
+  mounts: '/static/mount.gif',
+  quests: '/static/quest.gif',
+  items: '/static/items.gif',
+  map: '/static/map.gif',
 } as const
 
 /** Tibia vocation row on the compact card (`knight.gif`, …). */
