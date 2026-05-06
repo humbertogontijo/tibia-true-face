@@ -1,13 +1,20 @@
-# Tailscale sidecar: outbound HTTP proxy on :3128 + SOCKS5 on :1080 (same egress path).
-# Traffic exits via your home exit node when TS_EXTRA_ARGS includes --exit-node=<hostname>.
+# Tailscale (SOCKS5 only, userspace) + tinyproxy on :3128.
+# tinyproxy terminates HTTP CONNECT locally and forwards via SOCKS to tailscaled, avoiding
+# Tailscale's built-in outbound HTTP proxy (`TS_OUTBOUND_HTTP_PROXY_LISTEN`), which can misbehave
+# for HTTPS CONNECT on some exit-node / IPv6 setups.
 #
-# Docs: https://tailscale.com/docs/concepts/userspace-networking
-FROM tailscale/tailscale:stable
+# Set TS_EXTRA_ARGS with `--exit-node=<unique-name-or-ip>` so SOCKS egress uses your residential IP.
+FROM alpine:3.21
 
-EXPOSE 3128 1080
+RUN apk add --no-cache ca-certificates tinyproxy tini tailscale
 
-ENV TS_USERSPACE=true \
-    TS_AUTH_ONCE=true \
-    TS_STATE_DIR=/var/lib/tailscale \
-    TS_OUTBOUND_HTTP_PROXY_LISTEN=:3128 \
-    TS_SOCKS5_SERVER=:1080
+COPY tinyproxy.conf /etc/tinyproxy/tinyproxy.conf
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh && mkdir -p /var/lib/tailscale /run/tinyproxy
+
+ENV TS_STATE_DIR=/var/lib/tailscale \
+    SOCKS_PORT=1080
+
+EXPOSE 3128
+
+ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]
