@@ -73,16 +73,25 @@ function tibiaGetHeaders(userAgent: string, referer: string): HeadersInit {
   }
 }
 
+/** Bun `fetch` proxy (Tailscale outbound HTTP proxy, residential exit node, etc.). */
+function tibiaFetchInit(base: RequestInit): RequestInit & { proxy?: string } {
+  const proxy = process.env.TIBIA_FETCH_PROXY?.trim()
+  return proxy ? { ...base, proxy } : base
+}
+
 export async function fetchHtmlIso8859(
   url: string,
   options?: FetchHtmlIso8859Options,
 ): Promise<string> {
   const ua = new UserAgent().toString()
   const referer = options?.referer ?? defaultRefererForTibiaUrl(url)
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    headers: tibiaGetHeaders(ua, referer),
-  })
+  const response = await fetch(
+    url,
+    tibiaFetchInit({
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers: tibiaGetHeaders(ua, referer),
+    }),
+  )
   if (!response.ok) {
     throw new Error(`fetchHtmlIso8859: bad status ${response.status} ${url}`)
   }
@@ -132,18 +141,21 @@ export async function postAuctionHtml(args: {
   body.append('type', String(requestTypeKeys[args.type]))
 
   const detailUrl = `https://www.tibia.com/charactertrade/?subtopic=${subtopic}&page=details&auctionid=${args.auctionId}`
-  const response = await fetch(POST_ENDPOINT, {
-    method: 'POST',
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    headers: {
-      Accept: 'application/json, text/javascript, */*; q=0.01',
-      'Accept-Language': 'en-US,en;q=0.9',
-      Referer: detailUrl,
-      'User-Agent': new UserAgent().toString(),
-      'X-Requested-With': 'XMLHttpRequest',
-    },
-    body,
-  })
+  const response = await fetch(
+    POST_ENDPOINT,
+    tibiaFetchInit({
+      method: 'POST',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      headers: {
+        Accept: 'application/json, text/javascript, */*; q=0.01',
+        'Accept-Language': 'en-US,en;q=0.9',
+        Referer: detailUrl,
+        'User-Agent': new UserAgent().toString(),
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body,
+    }),
+  )
   if (!response.ok) {
     throw new Error(`postAuctionHtml: bad status ${response.status}`)
   }
