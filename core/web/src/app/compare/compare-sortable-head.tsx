@@ -1,5 +1,6 @@
 'use client'
 
+import type * as React from 'react'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
@@ -15,6 +16,7 @@ export function CompareSortableHead<K extends string>({
   label,
   className,
   align = 'start',
+  columnFilter = null,
 }: {
   column: K
   sortKey: K
@@ -23,6 +25,7 @@ export function CompareSortableHead<K extends string>({
   label: string
   className?: string
   align?: 'start' | 'center' | 'end'
+  columnFilter?: React.ReactNode
 }) {
   const t = useTranslations('comparePage')
   const active = sortKey === column
@@ -46,30 +49,39 @@ export function CompareSortableHead<K extends string>({
         align === 'end' && '!text-end',
       )}
     >
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => onSort(column)}
+      <div
         className={cn(
-          '-mx-1 h-auto max-w-full min-w-0 gap-1.5 px-1 py-0.5 font-medium',
-          alignCls,
-          align === 'center' && 'w-full',
-          align === 'end' && 'ml-auto',
+          'flex min-w-0 items-center gap-0.5',
+          align === 'center' && 'justify-center',
+          align === 'end' && 'justify-end',
         )}
-        aria-label={ariaLabel}
       >
-        <span className="min-w-0 truncate">{label}</span>
-        <span className="inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground">
-          {!active ? (
-            <ChevronsUpDown className="size-3.5 opacity-60" aria-hidden />
-          ) : direction === 'asc' ? (
-            <ArrowUp className="size-3.5" aria-hidden />
-          ) : (
-            <ArrowDown className="size-3.5" aria-hidden />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => onSort(column)}
+          className={cn(
+            '-mx-1 h-auto min-w-0 max-w-[calc(100%-2rem)] flex-1 gap-1.5 px-1 py-0.5 font-medium',
+            alignCls,
+            align === 'center' && 'justify-center',
+            align === 'end' && 'justify-end',
           )}
-        </span>
-      </Button>
+          aria-label={ariaLabel}
+        >
+          <span className="min-w-0 truncate">{label}</span>
+          <span className="inline-flex size-4 shrink-0 items-center justify-center text-muted-foreground">
+            {!active ? (
+              <ChevronsUpDown className="size-3.5 opacity-60" aria-hidden />
+            ) : direction === 'asc' ? (
+              <ArrowUp className="size-3.5" aria-hidden />
+            ) : (
+              <ArrowDown className="size-3.5" aria-hidden />
+            )}
+          </span>
+        </Button>
+        {columnFilter}
+      </div>
     </TableHead>
   )
 }

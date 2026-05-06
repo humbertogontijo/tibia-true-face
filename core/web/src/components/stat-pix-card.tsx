@@ -132,8 +132,8 @@ export function StatPixCard({
         className={cn(
           'flex shrink-0 select-none items-center justify-center self-stretch',
           density === 'tight'
-            ? 'w-5 px-px @min-[18rem]/point-stats:w-6'
-            : 'w-6 px-0.5 @min-[18rem]/point-stats:w-7',
+            ? 'w-4 @min-[18rem]/point-stats:w-5 @min-[24rem]/point-stats:w-6'
+            : 'w-5 @min-[18rem]/point-stats:w-6 @min-[24rem]/point-stats:w-7 @min-[32rem]/point-stats:w-8',
         )}
         aria-hidden
       >
@@ -142,10 +142,7 @@ export function StatPixCard({
           src={leading.src}
           alt=""
           className={cn(
-            'max-h-[min(100%,2.75rem)] w-auto max-w-full object-contain [image-rendering:pixelated]',
-            density === 'tight'
-              ? 'h-4 @min-[18rem]/point-stats:h-[1.125rem] @min-[24rem]/point-stats:h-5'
-              : 'h-5 @min-[18rem]/point-stats:h-6 @min-[24rem]/point-stats:h-7 @min-[32rem]/point-stats:h-8',
+            'pixelated size-full shrink-0 object-contain',
           )}
           draggable={false}
         />

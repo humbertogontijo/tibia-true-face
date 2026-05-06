@@ -146,8 +146,7 @@ export const RARITY_CURATED_DOMAINS = [
   'bosstiary',
   'quest',
   'item',
-  'outfit_male',
-  'outfit_female',
+  'outfit',
   'mount',
 ] as const
 
@@ -164,7 +163,7 @@ const curatedDomainSet = new Set<string>(RARITY_CURATED_DOMAINS)
 export type RarityCuratedFilterEntry = { domain: RarityCuratedDomain; key: string }
 
 /**
- * Comma-separated `domain:key` entries (first `:` separates domain; remainder is key, e.g. `outfit_male:128:3`).
+ * Comma-separated `domain:key` entries (first `:` separates domain; remainder is key, e.g. `outfit:128:3`).
  */
 export function parseRarityCuratedFilterList(
   raw: string | undefined,

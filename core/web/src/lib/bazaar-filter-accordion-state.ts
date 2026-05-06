@@ -74,7 +74,8 @@ export function bazaarOutfitsSectionDirty(f: BazaarListFilters): boolean {
     f.outfitKeys.length > 0 ||
     f.storeOutfitKeys.length > 0 ||
     nonempty(f.minRareOutfits) ||
-    nonempty(f.outfitRarity)
+    nonempty(f.outfitRarity) ||
+    f.outfitGender !== D.outfitGender
   )
 }
 

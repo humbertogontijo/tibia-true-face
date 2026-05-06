@@ -1,17 +1,252 @@
 /**
- * Outfit rarity uses **per–look-type** slugs `lookTypeId:tier` (auction data is per look type).
- * TibiaWiki maps each look type to **male** or **female** presentation; rarities are stored as
- * `outfit_male` and `outfit_female` in `rarity_catalog`.
+ * Outfit rarity slugs in `rarity_catalog` metric **`outfit`** (two shapes):
  *
- * Bazaar **filters** still use combined slugs `male_id|female_id:tier` for one row per outfit.
+ * 1. **Filter tier** — `primaryMaleLookId:tier` (used by bazaar filters + picker tint). `primaryMaleLookId`
+ *    is TibiaWiki `male_id` when present, else `female_id`. Holders are **unified** (male or female look id)
+ *    matching the tier’s type set:
+ *    - tier **0** → DB types `0`–`3` (any unlock)
+ *    - tier **1** → `1` and `3`
+ *    - tier **2** → `2` and `3`
+ *    - tier **3** → `3` only
  *
- * **Addon `type` (bazaar / client):** `0` base, `1` first addon only, `2` second only, `3` both.
- * Type `3` implies both addons (`1` and `2`). Types `1`, `2`, and `3` all imply the base (`0`).
- * Filter tier **0** means “has this look (any addon state)” → DB types `0`–`3`; tier **1** → `1` and `3`;
- * tier **2** → `2` and `3`; tier **3** → `3` only.
+ * 2. **Exact addon** — `primaryMaleLookId.e.rawType` with `rawType` in `0`–`3` (Tibia `auction_outfits.type`
+ *    only). Used for **listing / character profile** `% of all characters` so a row with addon state 2 does
+ *    not count everyone who also has both addons (tier 2).
+ *
+ * Population % is always `100 * distinct_holders / totalCharacters` (one **character** = one unit; do **not**
+ * multiply the denominator by 4).
+ *
+ * **Mage / Summoner tint:** bazaar picker can swap Mage vs Summoner on female; **tier** keys `130:*`/`133:*`;
+ * **exact** keys `130.e.*`/`133.e.*` the same way.
+ *
+ * Bazaar **filter** row keys stay `male_id|female_id:tier` when both exist (filter tier, not raw-only).
  */
 
 import type { OutfitCatalogEntry } from './wikiCatalogTypes'
+
+/** Base Mage outfit primary (male) look type — paired with female id in wiki. */
+export const OUTFIT_RARITY_MAGE_PRIMARY_ID = '130'
+
+/** Base Summoner outfit primary (male) look type — paired with female id in wiki. */
+export const OUTFIT_RARITY_SUMMONER_PRIMARY_ID = '133'
+
+export function outfitRarityPrimaryLookIdForRow(
+  o: Pick<OutfitCatalogEntry, 'male_id' | 'female_id'>,
+): string | null {
+  const m = o.male_id?.trim()
+  if (m) return m
+  return o.female_id?.trim() || null
+}
+
+export function outfitRarityAllLookIdsForRow(
+  o: Pick<OutfitCatalogEntry, 'male_id' | 'female_id'>,
+): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const raw of [o.male_id, o.female_id]) {
+    const id = raw?.trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    out.push(id)
+  }
+  return out
+}
+
+/** Collapse leading zeros on numeric look ids so `0141` matches wiki `141`. */
+export function normalizeOutfitLookTypeIdForWikiMatch(raw: string): string {
+  const t = raw.trim()
+  if (!t) return t
+  if (/^\d+$/u.test(t)) {
+    const n = Number(t)
+    return Number.isFinite(n) && n > 0 ? String(Math.trunc(n)) : t
+  }
+  return t
+}
+
+export function outfitRarityWikiRowForLookTypeId(
+  lookTypeId: string,
+  wikiOutfits: readonly OutfitCatalogEntry[],
+): OutfitCatalogEntry | undefined {
+  const id = normalizeOutfitLookTypeIdForWikiMatch(lookTypeId)
+  return wikiOutfits.find((w) => {
+    const m = normalizeOutfitLookTypeIdForWikiMatch(w.male_id ?? '')
+    const f = normalizeOutfitLookTypeIdForWikiMatch(w.female_id ?? '')
+    return (m && m === id) || (f && f === id)
+  })
+}
+
+/**
+ * Map any auction/Wiki look key to the canonical `rarity_catalog` slug (`primary:tier`).
+ */
+export function outfitRarityCatalogSlugFromAnyLookKey(
+  displayKey: string,
+  wikiOutfits: readonly OutfitCatalogEntry[],
+): string | null {
+  const p = parseOutfitRaritySlug(displayKey)
+  if (!p) return null
+  const { tier } = p
+  if (p.lookTypeIds.length === 1) {
+    const row = outfitRarityWikiRowForLookTypeId(p.lookTypeIds[0], wikiOutfits)
+    if (!row) return null
+    const primary = outfitRarityPrimaryLookIdForRow(row)
+    if (!primary) return null
+    return `${primary}:${tier}`
+  }
+  const want = new Set(p.lookTypeIds)
+  const row = wikiOutfits.find((o) => {
+    const m = o.male_id?.trim()
+    const f = o.female_id?.trim()
+    if (!m || !f) return false
+    return want.has(m) && want.has(f) && want.size === 2
+  })
+  if (!row) return null
+  const primary = outfitRarityPrimaryLookIdForRow(row)
+  if (!primary) return null
+  return `${primary}:${tier}`
+}
+
+export function expandOutfitRarityQueryKeys(
+  keys: readonly string[],
+  wikiOutfits: readonly OutfitCatalogEntry[],
+): string[] {
+  const out = new Set<string>()
+  for (const k of keys) {
+    if (!k) continue
+    const ck = outfitRarityExactCatalogSlugFromLookKey(k, wikiOutfits)
+    if (ck) out.add(ck)
+  }
+  return [...out]
+}
+
+const OUTFIT_EXACT_SLUG_RE = /^(.+)\.e\.([0-3])$/
+
+/** Parse catalog slug `primary.e.rawType` (`rawType` = Tibia addon `type` 0–3). */
+export function parseOutfitExactAddonCatalogSlug(
+  slug: string,
+): { primary: string; rawAddon: number } | null {
+  const m = slug.trim().match(OUTFIT_EXACT_SLUG_RE)
+  if (!m) return null
+  return { primary: m[1], rawAddon: Number(m[2]) }
+}
+
+/**
+ * Canonical **exact-addon** slug for listing `lookTypeId:rawType` (same shape as `auction_outfits`).
+ */
+export function outfitRarityExactCatalogSlugFromLookKey(
+  displayKey: string,
+  wikiOutfits: readonly OutfitCatalogEntry[],
+): string | null {
+  const p = parseOutfitRaritySlug(displayKey)
+  if (!p) return null
+  const rawAddon = p.tier
+  if (
+    !Number.isInteger(rawAddon) ||
+    rawAddon < 0 ||
+    rawAddon > 3
+  ) {
+    return null
+  }
+  if (p.lookTypeIds.length === 1) {
+    const row = outfitRarityWikiRowForLookTypeId(p.lookTypeIds[0], wikiOutfits)
+    if (!row) return null
+    const primary = outfitRarityPrimaryLookIdForRow(row)
+    if (!primary) return null
+    return `${primary}.e.${rawAddon}`
+  }
+  const want = new Set(p.lookTypeIds)
+  const row = wikiOutfits.find((o) => {
+    const m = o.male_id?.trim()
+    const f = o.female_id?.trim()
+    if (!m || !f) return false
+    return want.has(m) && want.has(f) && want.size === 2
+  })
+  if (!row) return null
+  const primary = outfitRarityPrimaryLookIdForRow(row)
+  if (!primary) return null
+  return `${primary}.e.${rawAddon}`
+}
+
+/**
+ * DB pairs for **`primary.e.rawType`** slugs: union across wiki look ids, **single** `type` each.
+ */
+export function outfitRarityUnionDbPairsForExactAddonSlug(
+  slug: string,
+  wikiOutfits: readonly OutfitCatalogEntry[],
+): { lookTypeId: string; type: number }[] {
+  const p = parseOutfitExactAddonCatalogSlug(slug)
+  if (!p) return []
+  const row = outfitRarityWikiRowForLookTypeId(p.primary, wikiOutfits)
+  if (!row) return []
+  const lookIds = outfitRarityAllLookIdsForRow(row)
+  return lookIds.map((lookTypeId) => ({ lookTypeId, type: p.rawAddon }))
+}
+
+/**
+ * `(look_type_id, type)` pairs for SQL: character counts as holding the outfit filter if **any** pair
+ * matches a row in `auction_outfits` (union across male/female look ids for that wiki outfit row).
+ */
+export function outfitRarityUnionDbPairsForFilterKey(
+  filterKey: string,
+  wikiOutfits: readonly OutfitCatalogEntry[],
+): { lookTypeId: string; type: number }[] {
+  const p = parseOutfitRaritySlug(filterKey)
+  if (!p) return []
+  const tier = p.tier
+  const types = auctionOutfitDbTypesForTierFilter(tier)
+  const row =
+    p.lookTypeIds.length === 1
+      ? outfitRarityWikiRowForLookTypeId(p.lookTypeIds[0], wikiOutfits)
+      : wikiOutfits.find((o) => {
+          const m = o.male_id?.trim()
+          const f = o.female_id?.trim()
+          if (!m || !f) return false
+          const want = new Set(p.lookTypeIds)
+          return want.has(m) && want.has(f) && want.size === 2
+        })
+  const lookIds: string[] =
+    row != null
+      ? outfitRarityAllLookIdsForRow(row)
+      : p.lookTypeIds.length === 1
+        ? [p.lookTypeIds[0]]
+        : [...p.lookTypeIds]
+  const out: { lookTypeId: string; type: number }[] = []
+  const seen = new Set<string>()
+  for (const id of lookIds) {
+    for (const t of types) {
+      const pk = `${id}\0${t}`
+      if (seen.has(pk)) continue
+      seen.add(pk)
+      out.push({ lookTypeId: id, type: t })
+    }
+  }
+  return out
+}
+
+/**
+ * `(look_type_id, type)` pairs for any outfit `rarity_catalog` slug: exact-addon `primary.e.raw` or
+ * filter-tier `lookKey:tier` / `male|female:tier`.
+ */
+export function outfitRarityUnionDbPairsForCatalogSlug(
+  slug: string,
+  wikiOutfits: readonly OutfitCatalogEntry[],
+): { lookTypeId: string; type: number }[] {
+  return parseOutfitExactAddonCatalogSlug(slug)
+    ? outfitRarityUnionDbPairsForExactAddonSlug(slug, wikiOutfits)
+    : outfitRarityUnionDbPairsForFilterKey(slug, wikiOutfits)
+}
+
+/**
+ * Which primary male look id’s population % to use for **tint** (female: swap only Mage vs Summoner).
+ */
+export function outfitRarityTintPrimaryMaleLookId(
+  primaryMaleLookId: string,
+  tintGender: 'male' | 'female',
+): string {
+  if (tintGender !== 'female') return primaryMaleLookId
+  if (primaryMaleLookId === OUTFIT_RARITY_MAGE_PRIMARY_ID) return OUTFIT_RARITY_SUMMONER_PRIMARY_ID
+  if (primaryMaleLookId === OUTFIT_RARITY_SUMMONER_PRIMARY_ID) return OUTFIT_RARITY_MAGE_PRIMARY_ID
+  return primaryMaleLookId
+}
 
 /**
  * Raw `auction_outfits.type` values that satisfy a **filter tier** slug segment (0–3).
@@ -116,7 +351,7 @@ export function lookTypeIdSexFromWikiOutfits(
 }
 
 /**
- * Split `auction_outfits`-style counts (`lookTypeId:tier` → holders) into male vs female metrics
+ * Split `auction_outfits`-style counts (`lookTypeId:tier` → holders) into male vs female maps
  * using TibiaWiki ids. Rows whose look type is missing from the wiki are **dropped** (until wiki sync).
  */
 export function splitRawOutfitHolderCountsBySex(
@@ -141,18 +376,36 @@ export function splitRawOutfitHolderCountsBySex(
   return { male, female }
 }
 
-/** Wiki keys for `outfit_male` / `outfit_female` rarity merge (trade outfits only when `bought === true` skipped by caller). */
-export function wikiOutfitSexRaritySlugs(
+/** Distinct canonical `primary:tier` keys for metric `outfit` (trade rows only). */
+export function wikiTradeOutfitRaritySlugs(outfits: readonly OutfitCatalogEntry[]): string[] {
+  const seen = new Set<string>()
+  const rows: string[] = []
+  for (const o of outfits) {
+    if (o.bought === true) continue
+    const primary = outfitRarityPrimaryLookIdForRow(o)
+    if (!primary) continue
+    for (let tier = 0; tier <= 3; tier++) {
+      const slug = `${primary}:${tier}`
+      if (seen.has(slug)) continue
+      seen.add(slug)
+      rows.push(slug)
+    }
+  }
+  return rows
+}
+
+/** Exact-addon slugs `primary.e.0` … `primary.e.3` for trade wiki rows (listing / profile %). */
+export function wikiTradeOutfitExactAddonRaritySlugs(
   outfits: readonly OutfitCatalogEntry[],
-  sex: 'male' | 'female',
 ): string[] {
   const seen = new Set<string>()
   const rows: string[] = []
   for (const o of outfits) {
-    const id = sex === 'male' ? o.male_id?.trim() : o.female_id?.trim()
-    if (!id) continue
-    for (let tier = 0; tier <= 3; tier++) {
-      const slug = `${id}:${tier}`
+    if (o.bought === true) continue
+    const primary = outfitRarityPrimaryLookIdForRow(o)
+    if (!primary) continue
+    for (let raw = 0; raw <= 3; raw++) {
+      const slug = `${primary}.e.${raw}`
       if (seen.has(slug)) continue
       seen.add(slug)
       rows.push(slug)
@@ -162,45 +415,42 @@ export function wikiOutfitSexRaritySlugs(
 }
 
 /**
- * Rarity % tint for **combined** bazaar outfit filter slug: average of male- and female-line
- * population % from the matching wiki row.
+ * Population % used for bazaar outfit picker tint. Uses canonical male-key data in `outfitPcts`;
+ * `tintGender === 'female'` swaps Mage vs Summoner only.
  */
 export function outfitFilterCombinedRarityPct(
   combinedSlug: string,
-  malePcts: Readonly<Record<string, number>>,
-  femalePcts: Readonly<Record<string, number>>,
+  outfitPcts: Readonly<Record<string, number>>,
   wikiOutfits: readonly OutfitCatalogEntry[],
+  tintGender: 'male' | 'female' = 'male',
 ): number {
   const p = parseOutfitRaritySlug(combinedSlug)
   if (!p) return 0
   const tier = p.tier
-  if (p.lookTypeIds.length === 1) {
-    const k = `${p.lookTypeIds[0]}:${tier}`
-    return Math.max(malePcts[k] ?? 0, femalePcts[k] ?? 0)
-  }
-  const want = new Set(p.lookTypeIds)
-  const row = wikiOutfits.find((o) => {
-    const m = o.male_id?.trim()
-    const f = o.female_id?.trim()
-    if (!m || !f) return false
-    return want.has(m) && want.has(f) && want.size === 2
-  })
-  if (!row?.male_id?.trim() || !row?.female_id?.trim()) return 0
-  const mk = `${row.male_id.trim()}:${tier}`
-  const fk = `${row.female_id.trim()}:${tier}`
-  const mPct = malePcts[mk] ?? 0
-  const fPct = femalePcts[fk] ?? 0
-  return (mPct + fPct) / 2
+  const row =
+    p.lookTypeIds.length === 1
+      ? outfitRarityWikiRowForLookTypeId(p.lookTypeIds[0], wikiOutfits)
+      : wikiOutfits.find((o) => {
+          const m = o.male_id?.trim()
+          const f = o.female_id?.trim()
+          if (!m || !f) return false
+          const want = new Set(p.lookTypeIds)
+          return want.has(m) && want.has(f) && want.size === 2
+        })
+  if (!row) return 0
+  const primary = outfitRarityPrimaryLookIdForRow(row)
+  if (!primary) return 0
+  const tintPrimary = outfitRarityTintPrimaryMaleLookId(primary, tintGender)
+  return outfitPcts[`${tintPrimary}:${tier}`] ?? 0
 }
 
 /**
- * Trade (non-store) wiki outfits whose combined tier **0** population % is at most {@link maxPopulationPct}.
- * Used to filter bazaar auctions by “at least N rare outfits” using the same combined % as outfit picker tinting.
+ * Trade outfits whose combined tier-0 population % is at most {@link maxPopulationPct}.
+ * Uses unified male-key data (no Mage/Summoner tint swap).
  */
 export function tradeWikiOutfitsAtMostCombinedTier0Pct(
   outfits: readonly OutfitCatalogEntry[],
-  malePcts: Readonly<Record<string, number>>,
-  femalePcts: Readonly<Record<string, number>>,
+  outfitPcts: Readonly<Record<string, number>>,
   maxPopulationPct: number,
 ): { maleId: string | null; femaleId: string | null }[] {
   const out: { maleId: string | null; femaleId: string | null }[] = []
@@ -208,12 +458,7 @@ export function tradeWikiOutfitsAtMostCombinedTier0Pct(
     if (o.bought === true) continue
     const key = canonicalLookKeyFromOutfitRow(o)
     if (!key) continue
-    const pct = outfitFilterCombinedRarityPct(
-      `${key}:0`,
-      malePcts,
-      femalePcts,
-      outfits,
-    )
+    const pct = outfitFilterCombinedRarityPct(`${key}:0`, outfitPcts, outfits, 'male')
     if (pct <= maxPopulationPct) {
       out.push({
         maleId: o.male_id?.trim() || null,

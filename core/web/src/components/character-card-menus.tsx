@@ -7,6 +7,7 @@ import { MeatballMenu } from '@/components/meatball-menu'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import {
   accountCharacterEditPath,
+  compareCharactersPath,
   publicCharacterPath,
   tibiaOfficialBazaarAuctionUrl,
 } from '@/lib/routes'
@@ -18,7 +19,7 @@ export function CharacterCardAccountMenu({
 }) {
   const t = useTranslations('menus')
   const router = useRouter()
-  const comparePath = `/compare?a=${encodeURIComponent(character.id)}`
+  const comparePath = compareCharactersPath(character.id)
   return (
     <MeatballMenu aria-label={t('actionsFor', { name: character.name })}>
       <DropdownMenuItem
@@ -42,7 +43,7 @@ export function CharacterCardPublicMenu({
 }) {
   const t = useTranslations('menus')
   const router = useRouter()
-  const comparePath = `/compare?a=${encodeURIComponent(character.id)}`
+  const comparePath = compareCharactersPath(character.id)
   return (
     <MeatballMenu aria-label={t('actionsFor', { name: character.name })}>
       {canEdit ? (
@@ -72,9 +73,7 @@ export function CharacterCardBazaarMenu({
   const t = useTranslations('menus')
   const router = useRouter()
   const comparePath =
-    linkedCharacterId != null
-      ? `/compare?a=${encodeURIComponent(linkedCharacterId)}`
-      : null
+    linkedCharacterId != null ? compareCharactersPath(linkedCharacterId) : null
   return (
     <MeatballMenu aria-label={t('actionsFor', { name: character.name })}>
       {linkedCharacterId ? (

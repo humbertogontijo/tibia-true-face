@@ -35,11 +35,13 @@ import {
   BAZAAR_AUCTION_SORT_VALUES,
   bazaarCatalogRarityBandMaxPopulationPct,
   bazaarVocationDbValues,
+  expandCommaSeparatedMountClientIds,
   isBazaarSkillFilterKey,
   isBazaarVocationSlug,
   parseBazaarCatalogRarityBand,
   parseBazaarKeyFilterList,
   parseBazaarSlugFilterList,
+  toPublicPointStatSnapshot,
   tradeWikiOutfitsAtMostCombinedTier0Pct,
   type BazaarSkillFilterKey,
 } from '@tibia-true-face/shared'
@@ -53,7 +55,6 @@ import {
   worldNamesMatchingPredicates,
 } from '@tibia-true-face/tibia-data'
 import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
-import { toPublicPointStatSnapshot } from '@tibia-true-face/shared'
 import { db } from '../lib/db'
 import { firstInvalidFiniteOptional } from '../lib/finite-query'
 import { sqlLikeFragment } from '../lib/sql-strings'
@@ -352,6 +353,15 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     const vals = bazaarVocationDbValues(vocationRaw)
     conditions.push(inArray(auction.vocation, [...vals]))
   }
+  const outfitGenderRaw = (
+    c.req.query('outfit_gender') ??
+    c.req.query('outfitGender')
+  )
+    ?.trim()
+    .toLowerCase()
+  if (outfitGenderRaw === 'female' || outfitGenderRaw === 'male') {
+    conditions.push(eq(auction.sex, outfitGenderRaw))
+  }
   if (minLevel != null) conditions.push(gte(auction.level, minLevel))
   if (maxLevel != null) conditions.push(lte(auction.level, maxLevel))
   if (minBid != null) conditions.push(gte(auction.bidValue, minBid))
@@ -457,7 +467,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
       )`,
     )
   }
-  for (const mid of mountIds) {
+  for (const mid of expandCommaSeparatedMountClientIds(mountIds)) {
     conditions.push(
       sql`EXISTS (
         SELECT 1 FROM auction_mounts m
@@ -465,7 +475,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
       )`,
     )
   }
-  for (const mid of storeMountIds) {
+  for (const mid of expandCommaSeparatedMountClientIds(storeMountIds)) {
     conditions.push(
       sql`EXISTS (
         SELECT 1 FROM auction_store_mounts sm
@@ -550,21 +560,17 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
           holderCount: rarityCatalog.holderCount,
         })
         .from(rarityCatalog)
-        .where(inArray(rarityCatalog.metric, ['outfit_male', 'outfit_female']))
+        .where(eq(rarityCatalog.metric, 'outfit'))
       const denom = Math.max(totalCharactersForRarity, 1)
-      const malePcts: Record<string, number> = Object.create(null)
-      const femalePcts: Record<string, number> = Object.create(null)
+      const outfitPcts: Record<string, number> = Object.create(null)
       for (const r of outfitMetricRows) {
-        const pct = (100 * Number(r.holderCount)) / denom
-        if (r.metric === 'outfit_male') malePcts[r.slug] = pct
-        else femalePcts[r.slug] = pct
+        outfitPcts[r.slug] = (100 * Number(r.holderCount)) / denom
       }
       const wiki = getPublicWikiCatalog()
       const maxPct = bazaarCatalogRarityBandMaxPopulationPct(outfitRarityBand)
       const pairs = tradeWikiOutfitsAtMostCombinedTier0Pct(
         wiki.outfits,
-        malePcts,
-        femalePcts,
+        outfitPcts,
         maxPct,
       )
       conditions.push(sqlMinRareTradeOutfitsCount(auction.id, minRareOutfits, pairs))

@@ -119,7 +119,7 @@ export function BazaarView(props: {
     questPickItems,
     featuredItemPickItems,
     itemTradeRarityPopulationPct,
-  } = useBazaarWikiPicks(tierLabel)
+  } = useBazaarWikiPicks(tierLabel, filters.outfitGender)
 
   const worldOptions = useTibiaWorldOptions(props.worldOptions)
   const worldNameSet = useMemo(() => new Set(worldOptions), [worldOptions])
@@ -399,7 +399,7 @@ export function BazaarView(props: {
 
           <details
             className="group overflow-hidden  border-2 border-border/70 bg-muted/10"
-            open={advancedFiltersOpen ? true : undefined}
+            open={advancedFiltersOpen}
             onToggle={(e) => setAdvancedFiltersOpen(e.currentTarget.open)}
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2.5 py-2.5 text-sm font-semibold text-foreground marker:content-none md:px-3 md:py-3 [&::-webkit-details-marker]:hidden">

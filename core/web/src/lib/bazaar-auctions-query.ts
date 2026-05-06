@@ -68,6 +68,9 @@ export type BazaarViewTab = 'current' | 'historical'
 /** Tibia Data `battleye_date`: `release` (green) vs dated worlds (yellow). */
 export type BazaarBattleyeFilter = 'any' | 'release' | 'dated'
 
+/** Gender for bazaar UI: filters `/bazaar/auctions` by `auction.sex` and Mage/Summoner trade-outfit ring tint. */
+export type BazaarOutfitGender = 'male' | 'female'
+
 export type BazaarListFilters = {
   sort: string
   world: string
@@ -131,6 +134,8 @@ export type BazaarListFilters = {
   minRareOutfits: string
   /** Rarity band for {@link minRareOutfits} (`mythic` / `rare` / `uncommon`). */
   outfitRarity: string
+  /** Limits auction results by character sex; also swaps Mage vs Summoner trade-outfit ring tint when female. */
+  outfitGender: BazaarOutfitGender
   minRareMounts: string
   mountRarity: string
   minRareAchievements: string
@@ -249,6 +254,7 @@ export const defaultBazaarListFilters: BazaarListFilters = {
   storeMountIds: [],
   minRareOutfits: '',
   outfitRarity: '',
+  outfitGender: 'male',
   minRareMounts: '',
   mountRarity: '',
   minRareAchievements: '',
@@ -306,6 +312,10 @@ function parseBazaarTransferTypesFromSearchParams(
 function sanitizeBazaarCatalogRarityBandParam(raw: string): string {
   const p = parseBazaarCatalogRarityBand(raw.trim())
   return p ?? ''
+}
+
+function parseBazaarOutfitGenderParam(raw: string): BazaarOutfitGender {
+  return raw.trim().toLowerCase() === 'female' ? 'female' : 'male'
 }
 
 function parseBazaarPageFromSearchParams(
@@ -412,6 +422,9 @@ export function bazaarStateFromSearchParams(
     outfitRarity: sanitizeBazaarCatalogRarityBandParam(
       getSearchParamPref(sp, 'outfit_rarity', 'outfitRarity'),
     ),
+    outfitGender: parseBazaarOutfitGenderParam(
+      getSearchParamPref(sp, 'outfit_gender', 'outfitGender'),
+    ),
     minRareMounts: getSearchParamPref(sp, 'min_rare_mounts', 'minRareMounts'),
     mountRarity: sanitizeBazaarCatalogRarityBandParam(
       getSearchParamPref(sp, 'mount_rarity', 'mountRarity'),
@@ -492,6 +505,7 @@ export function toBazaarAuctionsApiQuery(
     p.set('outfit_rarity', f.outfitRarity.trim())
     appendNumeric(p, 'min_rare_outfits', f.minRareOutfits)
   }
+  p.set('outfit_gender', f.outfitGender)
   if (f.mountRarity.trim()) {
     p.set('mount_rarity', f.mountRarity.trim())
     appendNumeric(p, 'min_rare_mounts', f.minRareMounts)
@@ -546,6 +560,7 @@ export function filtersToPathQuery(
     p.set('outfit_rarity', f.outfitRarity.trim())
     appendNumeric(p, 'min_rare_outfits', f.minRareOutfits)
   }
+  p.set('outfit_gender', f.outfitGender)
   if (f.mountRarity.trim()) {
     p.set('mount_rarity', f.mountRarity.trim())
     appendNumeric(p, 'min_rare_mounts', f.minRareMounts)

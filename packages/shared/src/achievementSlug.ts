@@ -1,3 +1,16 @@
+/**
+ * TibiaWiki achievement `name` sometimes includes a trailing ` (Achievement)`.
+ * Strip for catalog display and pass the result to {@link achievementSlugForStorage} — the slug
+ * helpers themselves do not apply this rule.
+ */
+export function normalizeAchievementTitleForSlug(raw: string): string {
+  return raw
+    .replace(/\u00a0/g, ' ')
+    .trim()
+    .replace(/\s+\(achievement\)$/i, '')
+    .trim()
+}
+
 /** Human-readable achievement title → URL-ish slug (before storage normalization). */
 export function achievementTextToSlug(text: string): string {
   return text

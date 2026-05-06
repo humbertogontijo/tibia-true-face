@@ -55,8 +55,8 @@ describe('parseBazaarKeyFilterList', () => {
 
 describe('parseRarityCuratedFilterList', () => {
   test('splits domain:key with extra colons in key', () => {
-    expect(parseRarityCuratedFilterList('outfit_male:128:3')).toEqual([
-      { domain: 'outfit_male', key: '128:3' },
+    expect(parseRarityCuratedFilterList('outfit:128:3')).toEqual([
+      { domain: 'outfit', key: '128:3' },
     ])
   })
 

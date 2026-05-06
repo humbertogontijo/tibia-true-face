@@ -48,7 +48,13 @@ export type OutfitCatalogEntry = {
 export type MountCatalogEntry = {
   slug: string
   name: string
+  /** First client mount id from TibiaWiki (`mount_id`, first when comma-separated). */
   mount_id: string | null
+  /**
+   * All client mount ids for this wiki row (comma-separated `mount_id` in source data
+   * — e.g. rented horse variants).
+   */
+  mount_client_ids: string[]
   speed: number | null
   achievement: string | null
   bought: boolean | null
@@ -74,7 +80,10 @@ export type QuestCatalogEntry = {
   implemented: string | null
 }
 
-/** TibiaWiki object (`Object` template); bazaar item list uses tier 3+ `upgradeclass` only; keys via {@link bazaarTradeItemKey}. */
+/**
+ * TibiaWiki object (`Object` template); bazaar item list uses tier 3+ `upgradeclass` only; keys via
+ * {@link bazaarTradeItemKey}. Trade rarity tint uses {@link bazaarItemTradeRarityEligible} (tier 4).
+ */
 export type ItemCatalogEntry = {
   slug: string
   name: string
@@ -89,6 +98,45 @@ export type ItemCatalogEntry = {
   primarytype: string | null
   objectclass: string | null
   slot: string | null
+}
+
+/** Tier 4 wiki objects only — population % for bazaar item rarity / compare tint. */
+export const BAZAAR_ITEM_TRADE_RARITY_UPGRADE_CLASS = 4 as const
+
+export function bazaarItemTradeRarityEligible(
+  entry: Pick<ItemCatalogEntry, 'upgradeclass'>,
+): boolean {
+  return entry.upgradeclass === BAZAAR_ITEM_TRADE_RARITY_UPGRADE_CLASS
+}
+
+/**
+ * Slug for `rarity_catalog` metric `mount` and bazaar mount pick values. Single-id mounts use that id;
+ * multi-id wiki rows use comma-joined ids sorted numerically for a stable key.
+ */
+export function bazaarMountRaritySlug(
+  entry: Pick<MountCatalogEntry, 'mount_client_ids'>,
+): string | null {
+  if (entry.mount_client_ids.length === 0) return null
+  if (entry.mount_client_ids.length === 1) return entry.mount_client_ids[0]!
+  const sorted = [...entry.mount_client_ids].sort(
+    (a, b) => Number(a) - Number(b) || a.localeCompare(b),
+  )
+  return sorted.join(',')
+}
+
+/** Split comma-separated mount tokens from filter/query lists into distinct client ids. */
+export function expandCommaSeparatedMountClientIds(tokens: string[]): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const t of tokens) {
+    for (const part of t.split(',')) {
+      const id = part.trim()
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      out.push(id)
+    }
+  }
+  return out
 }
 
 /** Key stored in `auction_featured_items.item_key` / `rarity_catalog` `item` metric (client object id). */

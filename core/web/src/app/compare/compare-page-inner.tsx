@@ -1,9 +1,28 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useRouter } from '@/i18n/navigation'
+import { usePathname, useRouter } from '@/i18n/navigation'
+import {
+  comparePathWithQuery,
+  compareStateFromSearchParams,
+  compareUrlHasSortParams,
+  compareUrlQuerySignature,
+  EMPTY_COMPARE_FILTERS,
+  filtersDeepEqual,
+  serializeCompareUrlState,
+  type ComparePageUrlState,
+} from './compare-url-state'
+import {
+  bestiarySideToken,
+  boolToYn,
+  bosstiarySideToken,
+  populationPctToken,
+  ynNo,
+  ynYes,
+} from './compare-filter-keys'
+import { CompareColumnFilter } from './compare-column-filter'
 import { LONG_HTTP_REQUEST_TIMEOUT_MS, type AchievementCategory } from '@tibia-true-face/shared'
 import { api } from '@/lib/api'
 import type { CompareCompendiumResponse } from '@/lib/compareTypes'
@@ -24,7 +43,6 @@ import {
   FieldGroup,
   FieldTitle,
 } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import {
   Table,
   TableBody,
@@ -46,6 +64,28 @@ import {
   type SortDir,
 } from './compare-helpers'
 
+function passesIncluded(allow: string[] | undefined, token: string): boolean {
+  if (allow === undefined) return true
+  return allow.includes(token)
+}
+
+function bestiarySideLabel(
+  side: CompareCompendiumResponse['bestiary']['rows'][number]['a'],
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  if (!side) return t('columnFilterNoProgress')
+  const base = t('stepKills', { step: side.step, kills: side.kills.toLocaleString() })
+  return side.masteryUnlocked ? `${base} · ${t('mastery')}` : base
+}
+
+function bosstiarySideLabel(
+  side: CompareCompendiumResponse['bosstiary']['rows'][number]['a'],
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  if (!side) return t('columnFilterNoProgress')
+  return t('stepKills', { step: side.step, kills: side.kills.toLocaleString() })
+}
+
 function useCatalogLabels() {
   const catalog = useTibiaWikiCatalog()
   const bestiaryName = useMemo(() => {
@@ -61,13 +101,15 @@ function useCatalogLabels() {
   return { bestiaryName, bosstiaryName }
 }
 
-const COMPARE_START_HERE_KEY = 'tibiaTrueFace:compareStartHereDismissed:v1'
-
 export function ComparePageInner() {
   const t = useTranslations('comparePage')
   const tc = useTranslations('charSearch')
   const router = useRouter()
+  const pathname = usePathname()
   const searchParams = useSearchParams()
+  const params = useParams<{ a?: string; b?: string }>()
+  const routeA = typeof params.a === 'string' && params.a.trim() ? params.a.trim() : null
+  const routeB = typeof params.b === 'string' && params.b.trim() ? params.b.trim() : null
   const { bestiaryName, bosstiaryName } = useCatalogLabels()
   const [aId, setAId] = useState<string | null>(null)
   const [bId, setBId] = useState<string | null>(null)
@@ -76,7 +118,7 @@ export function ComparePageInner() {
   const [result, setResult] = useState<CompareCompendiumResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<CompareTab>('achievements')
-  const [filter, setFilter] = useState('')
+  const [filters, setFilters] = useState<ComparePageUrlState['filters']>(EMPTY_COMPARE_FILTERS)
   const [achievementSort, setAchievementSort] = useState<{
     column: AchievementSortKey
     direction: SortDir
@@ -93,8 +135,18 @@ export function ComparePageInner() {
     column: AchievementSortKey
     direction: SortDir
   }>({ column: 'name', direction: 'asc' })
-  const [startHereVisible, setStartHereVisible] = useState(false)
   const [shareCopied, setShareCopied] = useState(false)
+  const lastSuccessfulFetchKeyRef = useRef<string | null>(null)
+  const compareUiRef = useRef<ComparePageUrlState | null>(null)
+  const lastComparePairRef = useRef<string | null>(null)
+  compareUiRef.current = {
+    tab,
+    achievementSort,
+    bestiarySort,
+    bosstiarySort,
+    questSort,
+    filters,
+  }
 
   /** Previous table order for stable tie-breaks when the primary sort key ties (sequential sorts compose like multi-sort). */
   const achievementSlugKeyRef = useRef<string>('')
@@ -112,24 +164,22 @@ export function ComparePageInner() {
   )
 
   useEffect(() => {
-    const qa = searchParams.get('a')
-    const qb = searchParams.get('b')
-    setAId(qa?.trim() ? qa : null)
-    setBId(qb?.trim() ? qb : null)
-  }, [searchParams])
+    setAId(routeA)
+    setBId(routeB)
+  }, [routeA, routeB])
 
   useEffect(() => {
-    let show = true
-    try {
-      show = localStorage.getItem(COMPARE_START_HERE_KEY) !== '1'
-    } catch {
-      /* private mode */
-    }
-    setStartHereVisible(show)
-  }, [])
+    if (routeA != null) return
+    setResult(null)
+    setError(null)
+    setNameA(null)
+    setNameB(null)
+    lastSuccessfulFetchKeyRef.current = null
+  }, [routeA])
 
   const run = useCallback(async () => {
     if (!aId) return
+    const fetchKey = `${aId}\0${bId ?? ''}`
     setError(null)
     if (bId) {
       const [cmp, ca, cb] = await Promise.all([
@@ -150,9 +200,11 @@ export function ComparePageInner() {
       setResult(cmp.data ?? null)
       setNameA(ca.data?.name ?? null)
       setNameB(cb.data?.name ?? null)
-      router.replace(`/compare?a=${encodeURIComponent(aId)}&b=${encodeURIComponent(bId)}`, {
-        scroll: false,
-      })
+      lastSuccessfulFetchKeyRef.current = fetchKey
+      const urlState = compareUiRef.current
+      if (urlState) {
+        router.replace(comparePathWithQuery(aId, bId, urlState), { scroll: false })
+      }
     } else {
       const [cmp, ca] = await Promise.all([
         api<CompareCompendiumResponse>(`/characters/${encodeURIComponent(aId)}/compare`, {
@@ -170,16 +222,92 @@ export function ComparePageInner() {
       setResult(cmp.data ?? null)
       setNameA(ca.data?.name ?? null)
       setNameB(null)
-      router.replace(`/compare?a=${encodeURIComponent(aId)}`, { scroll: false })
+      lastSuccessfulFetchKeyRef.current = fetchKey
+      const urlState = compareUiRef.current
+      if (urlState) {
+        router.replace(comparePathWithQuery(aId, null, urlState), { scroll: false })
+      }
     }
   }, [aId, bId, router])
 
+  /** Load from API when the page URL already encodes the selection (no Compare click). */
   useEffect(() => {
-    setFilter('')
-  }, [tab, result])
+    if (!routeA || aId !== routeA) return
+    if (routeB != null) {
+      if (bId !== routeB) return
+    } else if (bId) {
+      return
+    }
+    const key = `${aId}\0${bId ?? ''}`
+    if (lastSuccessfulFetchKeyRef.current === key) return
+    void run()
+  }, [routeA, routeB, aId, bId, run])
+
+  useEffect(() => {
+    const next = compareStateFromSearchParams(Object.fromEntries(searchParams.entries()))
+    setTab((p) => (p === next.tab ? p : next.tab))
+    setAchievementSort((p) =>
+      p.column === next.achievementSort.column && p.direction === next.achievementSort.direction
+        ? p
+        : next.achievementSort,
+    )
+    setBestiarySort((p) =>
+      p.column === next.bestiarySort.column && p.direction === next.bestiarySort.direction
+        ? p
+        : next.bestiarySort,
+    )
+    setBosstiarySort((p) =>
+      p.column === next.bosstiarySort.column && p.direction === next.bosstiarySort.direction
+        ? p
+        : next.bosstiarySort,
+    )
+    setQuestSort((p) =>
+      p.column === next.questSort.column && p.direction === next.questSort.direction
+        ? p
+        : next.questSort,
+    )
+    setFilters((p) => (filtersDeepEqual(p, next.filters) ? p : next.filters))
+  }, [searchParams])
+
+  const compareUrlBundle = useMemo(
+    (): ComparePageUrlState => ({
+      tab,
+      achievementSort,
+      bestiarySort,
+      bosstiarySort,
+      questSort,
+      filters,
+    }),
+    [tab, achievementSort, bestiarySort, bosstiarySort, questSort, filters],
+  )
+
+  useEffect(() => {
+    const nextSig = compareUrlQuerySignature(serializeCompareUrlState(compareUrlBundle))
+    const curSig = compareUrlQuerySignature(new URLSearchParams(searchParams.toString()))
+    if (nextSig === curSig) return
+    const qs = serializeCompareUrlState(compareUrlBundle).toString()
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+  }, [compareUrlBundle, pathname, router, searchParams])
+
+  useEffect(() => {
+    if (!aId) {
+      lastComparePairRef.current = null
+      return
+    }
+    const pairKey = `${aId}\0${bId ?? ''}`
+    if (lastComparePairRef.current === null) {
+      lastComparePairRef.current = pairKey
+      return
+    }
+    if (lastComparePairRef.current === pairKey) return
+    lastComparePairRef.current = pairKey
+    setFilters(EMPTY_COMPARE_FILTERS)
+  }, [aId, bId])
 
   useEffect(() => {
     if (!result) return
+    const sp = Object.fromEntries(searchParams.entries())
+    if (compareUrlHasSortParams(sp)) return
     if (result.mode === 'solo') {
       setAchievementSort({ column: 'populationPct', direction: 'desc' })
       setBestiarySort({ column: 'populationPct', direction: 'desc' })
@@ -191,74 +319,230 @@ export function ComparePageInner() {
       setBosstiarySort({ column: 'name', direction: 'asc' })
       setQuestSort({ column: 'name', direction: 'asc' })
     }
+  }, [result, searchParams])
+
+  const ynFilterOptions = useMemo(
+    () => [
+      { value: ynYes, label: t('filterYes') },
+      { value: ynNo, label: t('filterNo') },
+    ],
+    [t],
+  )
+
+  const achievementNameFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.achievements.rows) {
+      if (!m.has(r.slug)) m.set(r.slug, r.displayName)
+    }
+    return [...m.entries()]
+      .sort((a, b) => sortByLocale(a[1], b[1]))
+      .map(([value, label]) => ({ value, label }))
   }, [result])
 
-  const q = filter.trim().toLowerCase()
-
-  const filteredAchievementRows = useMemo(() => {
+  const achievementCategoryFilterOptions = useMemo(() => {
     if (!result) return []
-    return result.achievements.rows.filter((r) => {
-      if (!q) return true
-      const label = r.displayName.toLowerCase()
-      const catLabel = achievementCategoryLabel(r.category).toLowerCase()
-      return (
-        r.slug.toLowerCase().includes(q) ||
-        label.includes(q) ||
-        catLabel.includes(q)
-      )
-    })
-  }, [result, q, achievementCategoryLabel])
+    const cats = [...new Set(result.achievements.rows.map((r) => r.category))]
+    cats.sort((a, b) =>
+      sortByLocale(achievementCategoryLabel(a), achievementCategoryLabel(b)),
+    )
+    return cats.map((c) => ({
+      value: c,
+      label: achievementCategoryLabel(c),
+    }))
+  }, [result, achievementCategoryLabel])
 
-  const filteredBestiaryRows = useMemo(() => {
+  const achievementPopFilterOptions = useMemo(() => {
     if (!result) return []
-    return result.bestiary.rows.filter((r) => {
-      if (!q) return true
-      const title = compendiumEntryDisplayName(
+    const m = new Map<string, string>()
+    for (const r of result.achievements.rows) {
+      const tok = populationPctToken(r.populationPct)
+      if (!m.has(tok)) m.set(tok, formatPopulationPercent(r.populationPct))
+    }
+    return [...m.entries()]
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result])
+
+  const questNameFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.quests.rows) {
+      if (!m.has(r.slug)) m.set(r.slug, r.displayName)
+    }
+    return [...m.entries()]
+      .sort((a, b) => sortByLocale(a[1], b[1]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result])
+
+  const questPopFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.quests.rows) {
+      const tok = populationPctToken(r.populationPct)
+      if (!m.has(tok)) m.set(tok, formatPopulationPercent(r.populationPct))
+    }
+    return [...m.entries()]
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result])
+
+  const bestiaryNameFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.bestiary.rows) {
+      const label = compendiumEntryDisplayName(
         r.slug,
         bestiaryName,
         r.displayNameA,
         r.displayNameB,
-      ).toLowerCase()
-      const da = (r.displayNameA ?? '').toLowerCase()
-      const db = (r.displayNameB ?? '').toLowerCase()
-      return (
-        r.slug.toLowerCase().includes(q) ||
-        title.includes(q) ||
-        da.includes(q) ||
-        db.includes(q)
       )
-    })
-  }, [result, q, bestiaryName])
+      if (!m.has(r.slug)) m.set(r.slug, label)
+    }
+    return [...m.entries()]
+      .sort((a, b) => sortByLocale(a[1], b[1]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result, bestiaryName])
 
-  const filteredBosstiaryRows = useMemo(() => {
+  const bestiarySideAFilterOptions = useMemo(() => {
     if (!result) return []
-    return result.bosstiary.rows.filter((r) => {
-      if (!q) return true
-      const title = compendiumEntryDisplayName(
+    const m = new Map<string, string>()
+    for (const r of result.bestiary.rows) {
+      const tok = bestiarySideToken(r.a)
+      if (!m.has(tok)) m.set(tok, bestiarySideLabel(r.a, t))
+    }
+    return [...m.entries()]
+      .sort((a, b) => sortByLocale(a[1], b[1]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result, t])
+
+  const bestiarySideBFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.bestiary.rows) {
+      const tok = bestiarySideToken(r.b)
+      if (!m.has(tok)) m.set(tok, bestiarySideLabel(r.b, t))
+    }
+    return [...m.entries()]
+      .sort((a, b) => sortByLocale(a[1], b[1]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result, t])
+
+  const bestiaryPopFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.bestiary.rows) {
+      const tok = populationPctToken(r.populationPct)
+      if (!m.has(tok)) m.set(tok, formatPopulationPercent(r.populationPct))
+    }
+    return [...m.entries()]
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result])
+
+  const bosstiaryNameFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.bosstiary.rows) {
+      const label = compendiumEntryDisplayName(
         r.slug,
         bosstiaryName,
         r.displayNameA,
         r.displayNameB,
-      ).toLowerCase()
-      const da = (r.displayNameA ?? '').toLowerCase()
-      const db = (r.displayNameB ?? '').toLowerCase()
-      return (
-        r.slug.toLowerCase().includes(q) ||
-        title.includes(q) ||
-        da.includes(q) ||
-        db.includes(q)
       )
+      if (!m.has(r.slug)) m.set(r.slug, label)
+    }
+    return [...m.entries()]
+      .sort((a, b) => sortByLocale(a[1], b[1]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result, bosstiaryName])
+
+  const bosstiarySideAFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.bosstiary.rows) {
+      const tok = bosstiarySideToken(r.a)
+      if (!m.has(tok)) m.set(tok, bosstiarySideLabel(r.a, t))
+    }
+    return [...m.entries()]
+      .sort((a, b) => sortByLocale(a[1], b[1]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result, t])
+
+  const bosstiarySideBFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.bosstiary.rows) {
+      const tok = bosstiarySideToken(r.b)
+      if (!m.has(tok)) m.set(tok, bosstiarySideLabel(r.b, t))
+    }
+    return [...m.entries()]
+      .sort((a, b) => sortByLocale(a[1], b[1]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result, t])
+
+  const bosstiaryPopFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.bosstiary.rows) {
+      const tok = populationPctToken(r.populationPct)
+      if (!m.has(tok)) m.set(tok, formatPopulationPercent(r.populationPct))
+    }
+    return [...m.entries()]
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result])
+
+  const filteredAchievementRows = useMemo(() => {
+    if (!result) return []
+    const fa = filters.achievements
+    return result.achievements.rows.filter((r) => {
+      if (!passesIncluded(fa.slug, r.slug)) return false
+      if (!passesIncluded(fa.category, r.category)) return false
+      if (!passesIncluded(fa.onA, boolToYn(r.onA))) return false
+      if (!passesIncluded(fa.onB, boolToYn(r.onB))) return false
+      if (!passesIncluded(fa.populationPct, populationPctToken(r.populationPct))) return false
+      return true
     })
-  }, [result, q, bosstiaryName])
+  }, [result, filters.achievements])
+
+  const filteredBestiaryRows = useMemo(() => {
+    if (!result) return []
+    const fb = filters.bestiary
+    return result.bestiary.rows.filter((r) => {
+      if (!passesIncluded(fb.slug, r.slug)) return false
+      if (!passesIncluded(fb.sideA, bestiarySideToken(r.a))) return false
+      if (!passesIncluded(fb.sideB, bestiarySideToken(r.b))) return false
+      if (!passesIncluded(fb.populationPct, populationPctToken(r.populationPct)))
+        return false
+      return true
+    })
+  }, [result, filters.bestiary])
+
+  const filteredBosstiaryRows = useMemo(() => {
+    if (!result) return []
+    const fs = filters.bosstiary
+    return result.bosstiary.rows.filter((r) => {
+      if (!passesIncluded(fs.slug, r.slug)) return false
+      if (!passesIncluded(fs.sideA, bosstiarySideToken(r.a))) return false
+      if (!passesIncluded(fs.sideB, bosstiarySideToken(r.b))) return false
+      if (!passesIncluded(fs.populationPct, populationPctToken(r.populationPct)))
+        return false
+      return true
+    })
+  }, [result, filters.bosstiary])
 
   const filteredQuestRows = useMemo(() => {
     if (!result) return []
+    const fq = filters.quests
     return result.quests.rows.filter((r) => {
-      if (!q) return true
-      const label = r.displayName.toLowerCase()
-      return r.slug.toLowerCase().includes(q) || label.includes(q)
+      if (!passesIncluded(fq.slug, r.slug)) return false
+      if (!passesIncluded(fq.onA, boolToYn(r.onA))) return false
+      if (!passesIncluded(fq.onB, boolToYn(r.onB))) return false
+      if (!passesIncluded(fq.populationPct, populationPctToken(r.populationPct))) return false
+      return true
     })
-  }, [result, q])
+  }, [result, filters.quests])
 
   const sortedAchievementRows = useMemo(() => {
     const rows = [...filteredAchievementRows]
@@ -486,33 +770,6 @@ export function ComparePageInner() {
         ) : null}
       </PageHeader>
 
-      {startHereVisible ? (
-        <Card className="border-2 border-dashed border-border bg-muted/15">
-          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <FieldGroup className="gap-1 text-sm">
-              <FieldTitle className="text-sm font-semibold">{t('startHereTitle')}</FieldTitle>
-              <FieldDescription>{t('startHereBody')}</FieldDescription>
-            </FieldGroup>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="shrink-0"
-              onClick={() => {
-                try {
-                  localStorage.setItem(COMPARE_START_HERE_KEY, '1')
-                } catch {
-                  /* ignore */
-                }
-                setStartHereVisible(false)
-              }}
-            >
-              {t('startHereDismiss')}
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
-
       <Card className="relative z-30 overflow-visible">
         <CardHeader>
           <CardTitle className="text-xl font-bold">{t('cardTitle')}</CardTitle>
@@ -582,7 +839,7 @@ export function ComparePageInner() {
             </CardContent>
           </Card>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
             <Card
               className="inline-flex min-w-0 max-w-full gap-0 py-0 sm:gap-0 sm:py-0"
               role="tablist"
@@ -609,13 +866,6 @@ export function ComparePageInner() {
               ))}
               </CardContent>
             </Card>
-            <Input
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder={t('filterPlaceholder')}
-              className="max-w-md"
-              aria-label={t('filterPlaceholder')}
-            />
           </div>
 
           {tab === 'achievements' ? (
@@ -646,6 +896,21 @@ export function ComparePageInner() {
                         onSort={toggleAchievementSort}
                         label={t('colName')}
                         className="min-w-[12rem]"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={t('colName')}
+                            options={achievementNameFilterOptions}
+                            included={filters.achievements.slug}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const achievements = { ...f.achievements }
+                                if (next === undefined) delete achievements.slug
+                                else achievements.slug = next
+                                return { ...f, achievements }
+                              })
+                            }
+                          />
+                        }
                       />
                       <CompareSortableHead
                         column="category"
@@ -654,6 +919,21 @@ export function ComparePageInner() {
                         onSort={toggleAchievementSort}
                         label={t('colCategory')}
                         className="min-w-[9rem]"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={t('colCategory')}
+                            options={achievementCategoryFilterOptions}
+                            included={filters.achievements.category}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const achievements = { ...f.achievements }
+                                if (next === undefined) delete achievements.category
+                                else achievements.category = next
+                                return { ...f, achievements }
+                              })
+                            }
+                          />
+                        }
                       />
                       <CompareSortableHead
                         column="onA"
@@ -663,6 +943,22 @@ export function ComparePageInner() {
                         label={labelA}
                         className="w-24"
                         align="center"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={labelA}
+                            options={ynFilterOptions}
+                            included={filters.achievements.onA}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const achievements = { ...f.achievements }
+                                if (next === undefined) delete achievements.onA
+                                else achievements.onA = next
+                                return { ...f, achievements }
+                              })
+                            }
+                            align="center"
+                          />
+                        }
                       />
                       {!soloMode ? (
                         <CompareSortableHead
@@ -673,6 +969,22 @@ export function ComparePageInner() {
                           label={labelB}
                           className="w-24"
                           align="center"
+                          columnFilter={
+                            <CompareColumnFilter
+                              columnLabel={labelB}
+                              options={ynFilterOptions}
+                              included={filters.achievements.onB}
+                              onIncludedChange={(next) =>
+                                setFilters((f) => {
+                                  const achievements = { ...f.achievements }
+                                  if (next === undefined) delete achievements.onB
+                                  else achievements.onB = next
+                                  return { ...f, achievements }
+                                })
+                              }
+                              align="center"
+                            />
+                          }
                         />
                       ) : null}
                       <CompareSortableHead
@@ -683,6 +995,22 @@ export function ComparePageInner() {
                         label={t('colGlobalPct')}
                         className="w-28"
                         align="end"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={t('colGlobalPct')}
+                            options={achievementPopFilterOptions}
+                            included={filters.achievements.populationPct}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const achievements = { ...f.achievements }
+                                if (next === undefined) delete achievements.populationPct
+                                else achievements.populationPct = next
+                                return { ...f, achievements }
+                              })
+                            }
+                            align="end"
+                          />
+                        }
                       />
                     </TableRow>
                   </TableHeader>
@@ -747,6 +1075,21 @@ export function ComparePageInner() {
                         onSort={toggleBestiarySort}
                         label={t('colName')}
                         className="min-w-[10rem]"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={t('colName')}
+                            options={bestiaryNameFilterOptions}
+                            included={filters.bestiary.slug}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const bestiary = { ...f.bestiary }
+                                if (next === undefined) delete bestiary.slug
+                                else bestiary.slug = next
+                                return { ...f, bestiary }
+                              })
+                            }
+                          />
+                        }
                       />
                       <CompareSortableHead
                         column="sideA"
@@ -755,6 +1098,21 @@ export function ComparePageInner() {
                         onSort={toggleBestiarySort}
                         label={labelA}
                         className="min-w-[8rem]"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={labelA}
+                            options={bestiarySideAFilterOptions}
+                            included={filters.bestiary.sideA}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const bestiary = { ...f.bestiary }
+                                if (next === undefined) delete bestiary.sideA
+                                else bestiary.sideA = next
+                                return { ...f, bestiary }
+                              })
+                            }
+                          />
+                        }
                       />
                       {!soloMode ? (
                         <CompareSortableHead
@@ -764,6 +1122,21 @@ export function ComparePageInner() {
                           onSort={toggleBestiarySort}
                           label={labelB}
                           className="min-w-[8rem]"
+                          columnFilter={
+                            <CompareColumnFilter
+                              columnLabel={labelB}
+                              options={bestiarySideBFilterOptions}
+                              included={filters.bestiary.sideB}
+                              onIncludedChange={(next) =>
+                                setFilters((f) => {
+                                  const bestiary = { ...f.bestiary }
+                                  if (next === undefined) delete bestiary.sideB
+                                  else bestiary.sideB = next
+                                  return { ...f, bestiary }
+                                })
+                              }
+                            />
+                          }
                         />
                       ) : null}
                       <CompareSortableHead
@@ -774,6 +1147,22 @@ export function ComparePageInner() {
                         label={t('colGlobalPct')}
                         className="w-28"
                         align="end"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={t('colGlobalPct')}
+                            options={bestiaryPopFilterOptions}
+                            included={filters.bestiary.populationPct}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const bestiary = { ...f.bestiary }
+                                if (next === undefined) delete bestiary.populationPct
+                                else bestiary.populationPct = next
+                                return { ...f, bestiary }
+                              })
+                            }
+                            align="end"
+                          />
+                        }
                       />
                     </TableRow>
                   </TableHeader>
@@ -857,6 +1246,21 @@ export function ComparePageInner() {
                         onSort={toggleBosstiarySort}
                         label={t('colName')}
                         className="min-w-[10rem]"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={t('colName')}
+                            options={bosstiaryNameFilterOptions}
+                            included={filters.bosstiary.slug}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const bosstiary = { ...f.bosstiary }
+                                if (next === undefined) delete bosstiary.slug
+                                else bosstiary.slug = next
+                                return { ...f, bosstiary }
+                              })
+                            }
+                          />
+                        }
                       />
                       <CompareSortableHead
                         column="sideA"
@@ -865,6 +1269,21 @@ export function ComparePageInner() {
                         onSort={toggleBosstiarySort}
                         label={labelA}
                         className="min-w-[8rem]"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={labelA}
+                            options={bosstiarySideAFilterOptions}
+                            included={filters.bosstiary.sideA}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const bosstiary = { ...f.bosstiary }
+                                if (next === undefined) delete bosstiary.sideA
+                                else bosstiary.sideA = next
+                                return { ...f, bosstiary }
+                              })
+                            }
+                          />
+                        }
                       />
                       {!soloMode ? (
                         <CompareSortableHead
@@ -874,6 +1293,21 @@ export function ComparePageInner() {
                           onSort={toggleBosstiarySort}
                           label={labelB}
                           className="min-w-[8rem]"
+                          columnFilter={
+                            <CompareColumnFilter
+                              columnLabel={labelB}
+                              options={bosstiarySideBFilterOptions}
+                              included={filters.bosstiary.sideB}
+                              onIncludedChange={(next) =>
+                                setFilters((f) => {
+                                  const bosstiary = { ...f.bosstiary }
+                                  if (next === undefined) delete bosstiary.sideB
+                                  else bosstiary.sideB = next
+                                  return { ...f, bosstiary }
+                                })
+                              }
+                            />
+                          }
                         />
                       ) : null}
                       <CompareSortableHead
@@ -884,6 +1318,22 @@ export function ComparePageInner() {
                         label={t('colGlobalPct')}
                         className="w-28"
                         align="end"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={t('colGlobalPct')}
+                            options={bosstiaryPopFilterOptions}
+                            included={filters.bosstiary.populationPct}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const bosstiary = { ...f.bosstiary }
+                                if (next === undefined) delete bosstiary.populationPct
+                                else bosstiary.populationPct = next
+                                return { ...f, bosstiary }
+                              })
+                            }
+                            align="end"
+                          />
+                        }
                       />
                     </TableRow>
                   </TableHeader>
@@ -955,6 +1405,21 @@ export function ComparePageInner() {
                         onSort={toggleQuestSort}
                         label={t('colName')}
                         className="min-w-[12rem]"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={t('colName')}
+                            options={questNameFilterOptions}
+                            included={filters.quests.slug}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const quests = { ...f.quests }
+                                if (next === undefined) delete quests.slug
+                                else quests.slug = next
+                                return { ...f, quests }
+                              })
+                            }
+                          />
+                        }
                       />
                       <CompareSortableHead
                         column="onA"
@@ -964,6 +1429,22 @@ export function ComparePageInner() {
                         label={labelA}
                         className="w-24"
                         align="center"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={labelA}
+                            options={ynFilterOptions}
+                            included={filters.quests.onA}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const quests = { ...f.quests }
+                                if (next === undefined) delete quests.onA
+                                else quests.onA = next
+                                return { ...f, quests }
+                              })
+                            }
+                            align="center"
+                          />
+                        }
                       />
                       {!soloMode ? (
                         <CompareSortableHead
@@ -974,6 +1455,22 @@ export function ComparePageInner() {
                           label={labelB}
                           className="w-24"
                           align="center"
+                          columnFilter={
+                            <CompareColumnFilter
+                              columnLabel={labelB}
+                              options={ynFilterOptions}
+                              included={filters.quests.onB}
+                              onIncludedChange={(next) =>
+                                setFilters((f) => {
+                                  const quests = { ...f.quests }
+                                  if (next === undefined) delete quests.onB
+                                  else quests.onB = next
+                                  return { ...f, quests }
+                                })
+                              }
+                              align="center"
+                            />
+                          }
                         />
                       ) : null}
                       <CompareSortableHead
@@ -984,6 +1481,22 @@ export function ComparePageInner() {
                         label={t('colGlobalPct')}
                         className="w-28"
                         align="end"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={t('colGlobalPct')}
+                            options={questPopFilterOptions}
+                            included={filters.quests.populationPct}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const quests = { ...f.quests }
+                                if (next === undefined) delete quests.populationPct
+                                else quests.populationPct = next
+                                return { ...f, quests }
+                              })
+                            }
+                            align="end"
+                          />
+                        }
                       />
                     </TableRow>
                   </TableHeader>

@@ -1,10 +1,10 @@
 'use client'
 
-import { useMemo } from 'react'
 import { useTranslations } from 'next-intl'
 import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
-import { lookTypeIdSexFromWikiOutfits, type RarityCatalogMetric } from '@tibia-true-face/shared'
+import type { OutfitCatalogEntry, RarityCatalogMetric } from '@tibia-true-face/shared'
 import type { BazaarOutfitEntry, PublicCharacter } from '@/lib/characterProfileTypes'
+import { bazaarOutfitListingPopulationPct } from '@/lib/bazaarOutfitListingRarity'
 import { useMergedPopulationPctGetter } from '@/components/domain-rarity-population-provider'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -42,56 +42,16 @@ function bazaarOutfitEntryPopulationPct(
   entry: BazaarOutfitEntry,
   rarity: PublicCharacter['rarityPopulationPcts'],
   mergePopulationPct: ReturnType<typeof useMergedPopulationPctGetter>,
-  idSex: ReturnType<typeof lookTypeIdSexFromWikiOutfits>,
+  wikiOutfits: readonly OutfitCatalogEntry[],
+  sex: string | null,
 ): number {
-  const k = `${entry.lookTypeId.trim()}:${entry.type}`
-  const lookId = entry.lookTypeId.trim()
-  const sex = idSex.get(lookId)
-  if (sex === 'male') {
-    return mergedMetricPopulationPct(
-      mergePopulationPct,
-      'outfit_male',
-      k,
-      rarity?.outfit_male?.[k],
-    )
-  }
-  if (sex === 'female') {
-    return mergedMetricPopulationPct(
-      mergePopulationPct,
-      'outfit_female',
-      k,
-      rarity?.outfit_female?.[k],
-    )
-  }
-  if (sex === 'both') {
-    return Math.max(
-      mergedMetricPopulationPct(
-        mergePopulationPct,
-        'outfit_male',
-        k,
-        rarity?.outfit_male?.[k],
-      ),
-      mergedMetricPopulationPct(
-        mergePopulationPct,
-        'outfit_female',
-        k,
-        rarity?.outfit_female?.[k],
-      ),
-    )
-  }
-  return Math.max(
-    mergedMetricPopulationPct(
-      mergePopulationPct,
-      'outfit_male',
-      k,
-      rarity?.outfit_male?.[k],
-    ),
-    mergedMetricPopulationPct(
-      mergePopulationPct,
-      'outfit_female',
-      k,
-      rarity?.outfit_female?.[k],
-    ),
+  return bazaarOutfitListingPopulationPct(
+    entry.lookTypeId,
+    entry.type,
+    rarity,
+    mergePopulationPct,
+    wikiOutfits,
+    sex,
   )
 }
 
@@ -102,7 +62,7 @@ function numericLookTypeForSprites(lookTypeId: string): number | null {
 
 function mountTitleFromCatalog(mountId: string, catalog: PublicWikiCatalog | null): string {
   const sid = mountId.trim()
-  const row = catalog?.mounts.find((m) => m.mount_id === sid)
+  const row = catalog?.mounts.find((m) => m.mount_client_ids.includes(sid))
   return row?.name ?? `Mount ${sid}`
 }
 
@@ -248,10 +208,6 @@ export function CharacterListingStoreExtrasContent({ c }: { c: PublicCharacter }
   const t = useTranslations('snapshot')
   const catalog = useTibiaWikiCatalog()
   const mergePopulationPct = useMergedPopulationPctGetter()
-  const idSex = useMemo(
-    () => lookTypeIdSexFromWikiOutfits(catalog?.outfits ?? []),
-    [catalog?.outfits],
-  )
   const rarity = c.rarityPopulationPcts
   const storeItems = c.storeItems ?? []
   const greaterGems = c.greaterGems ?? []
@@ -336,7 +292,8 @@ export function CharacterListingStoreExtrasContent({ c }: { c: PublicCharacter }
                   entry,
                   rarity,
                   mergePopulationPct,
-                  idSex,
+                  catalog?.outfits ?? [],
+                  c.sex,
                 )}
               />
             ))}

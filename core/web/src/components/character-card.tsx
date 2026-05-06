@@ -43,6 +43,7 @@ import {
 } from '@/lib/characterCardStatGifs'
 import { publicCharacterPath } from '@/lib/routes'
 import { toneForPointStatFromSnapshot } from '@/lib/pointStatRarity'
+import { bazaarRaritySlotClass } from '@/lib/bazaarRarityStyle'
 import { cn } from '@/lib/utils'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
@@ -71,6 +72,7 @@ export function CharacterCardCompactLayout({
   omitOuterPadding = false,
   outfitPreview = 'colorized',
   wrapLongLabels = false,
+  outfitRarityPopulationPct = null,
 }: CharacterCardCompactLayoutProps) {
   const tProfile = useTranslations('profile')
   const preview = resolveCharacterOutfitPreview(character.outfit)
@@ -126,7 +128,15 @@ export function CharacterCardCompactLayout({
               flexShrink: 0,
             }}
           >
-            <VisualSlot className="box-border aspect-square h-full w-full pt-0 pl-0 pr-2 pb-2">
+            <VisualSlot
+              className={cn(
+                'box-border aspect-square h-full w-full pt-0 pl-0 pr-2 pb-2',
+                outfitRarityPopulationPct != null &&
+                  Number.isFinite(outfitRarityPopulationPct)
+                  ? bazaarRaritySlotClass(outfitRarityPopulationPct)
+                  : '',
+              )}
+            >
               {preview ? (
                 outfitPreview === 'staticTrade' ? (
                   <Image

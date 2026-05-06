@@ -54,6 +54,11 @@ export type CharacterCardCompactLayoutProps = {
    * Default `colorized` for account / profile cards.
    */
   outfitPreview?: CharacterCardOutfitPreviewMode
+  /**
+   * Bazaar / modal: rarity ring around trade outfit preview (exact-addon population %).
+   * When omitted, no ring.
+   */
+  outfitRarityPopulationPct?: number | null
   /** Bazaar list: wrap name/world/vocation/gems instead of truncating narrow columns. */
   wrapLongLabels?: boolean
 }

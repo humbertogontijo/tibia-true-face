@@ -40,6 +40,7 @@ import { enrichAchievementRowsFromCatalog } from '@/lib/enrichAchievementRows'
 import { compareOrdinal } from '@/lib/ordinalStringCompare'
 import { cn } from '@/lib/utils'
 import { publicCharacterToCardModel } from '@/lib/publicCharacterToCardModel'
+import { bazaarOutfitListingPopulationPct } from '@/lib/bazaarOutfitListingRarity'
 import type {
   AchievementSlugSourceRow,
   CharacterAchievementRow,
@@ -212,9 +213,28 @@ export function CharacterView({
   const mountLabel = useMemo(() => {
     const id = character.outfit?.mountId?.trim()
     if (!id) return null
-    const m = catalog?.mounts.find((x) => x.mount_id === id)
+    const m = catalog?.mounts.find((x) => x.mount_client_ids.includes(id))
     return m?.name ?? t('mountFallback', { id })
   }, [catalog, character.outfit?.mountId, t])
+  const equippedTradeOutfitRarityPct = useMemo(() => {
+    if (outfitPreview !== 'staticTrade' || !preview) return null
+    return bazaarOutfitListingPopulationPct(
+      String(preview.lookTypeId),
+      preview.addons,
+      rarity,
+      mergePopulationPct,
+      catalog?.outfits ?? [],
+      character.sex ?? null,
+    )
+  }, [
+    outfitPreview,
+    preview?.lookTypeId,
+    preview?.addons,
+    character.sex,
+    rarity,
+    mergePopulationPct,
+    catalog?.outfits,
+  ])
   const skills = character.skills
   const skillEntries = skills
     ? Object.entries(skills).sort(([a], [b]) => a.localeCompare(b))
@@ -244,6 +264,7 @@ export function CharacterView({
               transpose
               previewSize={CHARACTER_CARD_OUTFIT_PREVIEW_PX}
               outfitPreview={outfitPreview}
+              outfitRarityPopulationPct={equippedTradeOutfitRarityPct}
             />
           </CardContent>
         </Card>
@@ -343,6 +364,7 @@ export function CharacterView({
               previewSize={CHARACTER_CARD_OUTFIT_PREVIEW_PX}
               omitOuterPadding={Boolean(overviewMenu)}
               outfitPreview={outfitPreview}
+              outfitRarityPopulationPct={equippedTradeOutfitRarityPct}
             />
           </CardContent>
         </Card>

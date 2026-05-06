@@ -289,7 +289,7 @@ export const compendiumBosstiary = pgTable(
 
 /**
  * Rarity catalog: holder counts per metric + slug (rebuilt offline; compare reads + fills gaps live).
- * Metrics include achievement, bestiary, bosstiary, quest, item, outfit_male, outfit_female, mount.
+ * Metrics include achievement, bestiary, bosstiary, quest, item, outfit, mount.
  */
 export const rarityCatalog = pgTable(
   'rarity_catalog',

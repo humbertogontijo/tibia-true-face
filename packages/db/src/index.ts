@@ -30,7 +30,7 @@ export {
   liveBosstiaryHolderCountsBySlug,
   liveItemHolderCountsBySlug,
   liveQuestHolderCountsBySlug,
-  liveOutfitSexHolderCountsBySlug,
+  liveOutfitHolderCountsBySlug,
   liveMountHolderCountsBySlug,
   type RarityCatalogMetric,
   type RarityCatalogPctMetric,

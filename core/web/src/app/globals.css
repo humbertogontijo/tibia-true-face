@@ -290,6 +290,15 @@
     letter-spacing: 0.0625rem;
     word-spacing: -0.1875rem;
   }
+
+  /**
+   * Tibia / low-res GIF sprites: avoid bilinear blur when scaling.
+   * Declarations stack so browsers that omit `pixelated` still get `crisp-edges`.
+   */
+  .pixelated {
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
+  }
 }
 
 /* Heavier Tailwind weights: same as Bestiary — no synthetic bold; slight outline read as “strong” */

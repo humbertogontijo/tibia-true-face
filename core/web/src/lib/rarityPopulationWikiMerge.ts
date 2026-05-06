@@ -1,6 +1,12 @@
 import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import type { RarityCatalogMetric } from '@tibia-true-face/shared'
-import { bazaarTradeItemKey, wikiOutfitSexRaritySlugs } from '@tibia-true-face/shared'
+import {
+  bazaarItemTradeRarityEligible,
+  bazaarMountRaritySlug,
+  bazaarTradeItemKey,
+  wikiTradeOutfitExactAddonRaritySlugs,
+  wikiTradeOutfitRaritySlugs,
+} from '@tibia-true-face/shared'
 import type { DomainRarityPopulationSnapshot } from '@/lib/domain-rarity-population-types'
 
 function tradeOutfits(catalog: PublicWikiCatalog) {
@@ -25,6 +31,7 @@ export function collectWikiKeysForRarityMetric(
     case 'item': {
       const keys = new Set<string>()
       for (const i of catalog.items) {
+        if (!bazaarItemTradeRarityEligible(i)) continue
         const k = bazaarTradeItemKey(i)
         if (k) keys.add(k)
       }
@@ -33,12 +40,13 @@ export function collectWikiKeysForRarityMetric(
     case 'mount':
       return catalog.mounts
         .filter((m) => m.bought !== true)
-        .map((m) => m.mount_id)
+        .map((m) => bazaarMountRaritySlug(m))
         .filter((x): x is string => Boolean(x))
-    case 'outfit_male':
-      return wikiOutfitSexRaritySlugs(tradeOutfits(catalog), 'male')
-    case 'outfit_female':
-      return wikiOutfitSexRaritySlugs(tradeOutfits(catalog), 'female')
+    case 'outfit':
+      return [
+        ...wikiTradeOutfitRaritySlugs(tradeOutfits(catalog)),
+        ...wikiTradeOutfitExactAddonRaritySlugs(tradeOutfits(catalog)),
+      ]
     default: {
       const _x: never = metric
       return _x
@@ -56,7 +64,10 @@ export function mergeRarityPopulationWithWikiZeros(
 ): Record<string, number> {
   const base = snapshot.byMetric[metric] ?? {}
   const wikiKeys = collectWikiKeysForRarityMetric(metric, wikiCatalog)
-  const keys = new Set([...Object.keys(base), ...wikiKeys])
+  const keys =
+    metric === 'item'
+      ? new Set(wikiKeys)
+      : new Set([...Object.keys(base), ...wikiKeys])
   const out: Record<string, number> = {}
   for (const k of keys) {
     const v = base[k]

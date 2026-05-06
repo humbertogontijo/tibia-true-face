@@ -72,8 +72,7 @@ export const characterRarityPopulationPctsSchema = z
     bosstiary: z.record(z.string(), z.number()).optional(),
     item: z.record(z.string(), z.number()).optional(),
     quest: z.record(z.string(), z.number()).optional(),
-    outfit_male: z.record(z.string(), z.number()).optional(),
-    outfit_female: z.record(z.string(), z.number()).optional(),
+    outfit: z.record(z.string(), z.number()).optional(),
     mount: z.record(z.string(), z.number()).optional(),
   })
   .partial()

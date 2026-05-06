@@ -13,7 +13,13 @@ export * from './achievementTypes'
 export * from './catalog/types'
 export * from './catalog/creatureSlug'
 export type { PublicWikiCatalog } from './catalog/wikiCatalogTypes'
-export { bazaarTradeItemKey } from './catalog/wikiCatalogTypes'
+export {
+  BAZAAR_ITEM_TRADE_RARITY_UPGRADE_CLASS,
+  bazaarItemTradeRarityEligible,
+  bazaarMountRaritySlug,
+  bazaarTradeItemKey,
+  expandCommaSeparatedMountClientIds,
+} from './catalog/wikiCatalogTypes'
 export {
   ACHIEVEMENT_CATEGORIES,
   inferAchievementCategory,
@@ -24,12 +30,27 @@ export {
   auctionOutfitDbTypesForTierFilter,
   buildOutfitTierHolderMapFromAuctionRawCounts,
   canonicalLookKeyFromOutfitRow,
+  expandOutfitRarityQueryKeys,
   lookTypeIdSexFromWikiOutfits,
+  OUTFIT_RARITY_MAGE_PRIMARY_ID,
+  OUTFIT_RARITY_SUMMONER_PRIMARY_ID,
   outfitFilterCombinedRarityPct,
+  outfitRarityAllLookIdsForRow,
+  outfitRarityCatalogSlugFromAnyLookKey,
+  outfitRarityExactCatalogSlugFromLookKey,
+  outfitRarityPrimaryLookIdForRow,
+  outfitRarityTintPrimaryMaleLookId,
+  outfitRarityUnionDbPairsForCatalogSlug,
+  outfitRarityUnionDbPairsForExactAddonSlug,
+  outfitRarityUnionDbPairsForFilterKey,
+  normalizeOutfitLookTypeIdForWikiMatch,
+  outfitRarityWikiRowForLookTypeId,
+  parseOutfitExactAddonCatalogSlug,
   parseOutfitRaritySlug,
   splitRawOutfitHolderCountsBySex,
   tradeWikiOutfitsAtMostCombinedTier0Pct,
-  wikiOutfitSexRaritySlugs,
+  wikiTradeOutfitExactAddonRaritySlugs,
+  wikiTradeOutfitRaritySlugs,
   type LookTypeWikiSex,
 } from './catalog/outfitRaritySlug'
 export * from './bestiaryBosstiary'

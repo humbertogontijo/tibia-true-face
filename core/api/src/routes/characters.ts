@@ -10,7 +10,17 @@ import {
   getRarityCatalogPctsForMetric,
   loadCharacterInputCompendium,
 } from '@tibia-true-face/db'
-import { toPublicPointStatSnapshot } from '@tibia-true-face/shared'
+import {
+  bazaarItemTradeRarityEligible,
+  bazaarTradeItemKey,
+  expandOutfitRarityQueryKeys,
+  normalizeSnowflakeInput,
+  parseCharacterName,
+  toPublicPointStatSnapshot,
+  type BestiaryProgress,
+  type BosstiaryProgress,
+  type CharacterOutfit,
+} from '@tibia-true-face/shared'
 import {
   auction,
   characterData,
@@ -19,7 +29,6 @@ import {
   compendiumOwner,
   userCharacters,
 } from '@tibia-true-face/db/schema'
-import { lookTypeIdSexFromWikiOutfits } from '@tibia-true-face/shared'
 import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import {
   applyAchievementPaste,
@@ -34,13 +43,6 @@ import { db } from '../lib/db'
 import { requireUser } from '../lib/require-user'
 import { mergeAuctionAndTibiaProfile } from '../lib/mergeCharacterProfile'
 import { sqlLikeFragment } from '../lib/sql-strings'
-import {
-  normalizeSnowflakeInput,
-  parseCharacterName,
-  type BestiaryProgress,
-  type BosstiaryProgress,
-  type CharacterOutfit,
-} from '@tibia-true-face/shared'
 import {
   auctionListingFieldsForPublicResponse,
   loadAuctionListingCatalogExtras,
@@ -561,22 +563,31 @@ charactersRoutes.get('/characters/:id', async (c) => {
     const itemKeys = Array.isArray(listing?.items)
       ? listing.items.filter((q): q is string => typeof q === 'string' && q.trim() !== '')
       : []
-    const outfitKeys = [
-      ...(listingCatalog?.outfits ?? []).map((o) => `${o.lookTypeId}:${o.type}`),
-      ...(listingCatalog?.storeOutfits ?? []).map((o) => `${o.lookTypeId}:${o.type}`),
-    ]
     const wikiCatalog = getPublicWikiCatalog()
-    const idSex = lookTypeIdSexFromWikiOutfits(wikiCatalog.outfits)
-    const outfitMaleKeys: string[] = []
-    const outfitFemaleKeys: string[] = []
-    for (const k of outfitKeys) {
-      const lastColon = k.lastIndexOf(':')
-      if (lastColon <= 0) continue
-      const id = k.slice(0, lastColon)
-      const s = idSex.get(id)
-      if (s === 'male' || s === 'both') outfitMaleKeys.push(k)
-      if (s === 'female' || s === 'both') outfitFemaleKeys.push(k)
+    const outfitKeysRaw = [
+      ...new Set(
+        [
+          ...(listingCatalog?.outfits ?? []).map((o) => `${o.lookTypeId}:${o.type}`),
+          ...(listingCatalog?.storeOutfits ?? []).map((o) => `${o.lookTypeId}:${o.type}`),
+        ].filter((k) => k.includes(':') && k.slice(0, k.lastIndexOf(':')).trim() !== ''),
+      ),
+    ]
+    const outfitKeysForFetch = expandOutfitRarityQueryKeys(
+      outfitKeysRaw,
+      wikiCatalog.outfits,
+    )
+    const itemByTradeKey = new Map<
+      string,
+      (typeof wikiCatalog.items)[number]
+    >()
+    for (const it of wikiCatalog.items) {
+      const k = bazaarTradeItemKey(it)
+      if (k) itemByTradeKey.set(k, it)
     }
+    const itemKeysForRarity = itemKeys.filter((k) => {
+      const it = itemByTradeKey.get(k)
+      return it != null && bazaarItemTradeRarityEligible(it)
+    })
     const mountKeys = [
       ...(listingCatalog?.mounts ?? []),
       ...(listingCatalog?.storeMounts ?? []),
@@ -590,8 +601,7 @@ charactersRoutes.get('/characters/:id', async (c) => {
       bossP,
       itemP,
       questP,
-      outfitMaleP,
-      outfitFemaleP,
+      outfitP,
       mountP,
     ] = await Promise.all([
       achSlugs.length > 0
@@ -603,17 +613,14 @@ charactersRoutes.get('/characters/:id', async (c) => {
       bossSlugs.length > 0
         ? getRarityCatalogPctsForMetric(db, 'bosstiary', bossSlugs, totalCharacters)
         : Promise.resolve(new Map<string, number>()),
-      itemKeys.length > 0
-        ? getRarityCatalogPctsForMetric(db, 'item', itemKeys, totalCharacters)
+      itemKeysForRarity.length > 0
+        ? getRarityCatalogPctsForMetric(db, 'item', itemKeysForRarity, totalCharacters)
         : Promise.resolve(new Map<string, number>()),
       questKeys.length > 0
         ? getRarityCatalogPctsForMetric(db, 'quest', questKeys, totalCharacters)
         : Promise.resolve(new Map<string, number>()),
-      outfitMaleKeys.length > 0
-        ? getRarityCatalogPctsForMetric(db, 'outfit_male', outfitMaleKeys, totalCharacters)
-        : Promise.resolve(new Map<string, number>()),
-      outfitFemaleKeys.length > 0
-        ? getRarityCatalogPctsForMetric(db, 'outfit_female', outfitFemaleKeys, totalCharacters)
+      outfitKeysForFetch.length > 0
+        ? getRarityCatalogPctsForMetric(db, 'outfit', outfitKeysForFetch, totalCharacters)
         : Promise.resolve(new Map<string, number>()),
       mountKeys.length > 0
         ? getRarityCatalogPctsForMetric(db, 'mount', mountKeys, totalCharacters)
@@ -626,8 +633,7 @@ charactersRoutes.get('/characters/:id', async (c) => {
       ...(bossP.size > 0 ? { bosstiary: toRecord(bossP) } : {}),
       ...(itemP.size > 0 ? { item: toRecord(itemP) } : {}),
       ...(questP.size > 0 ? { quest: toRecord(questP) } : {}),
-      ...(outfitMaleP.size > 0 ? { outfit_male: toRecord(outfitMaleP) } : {}),
-      ...(outfitFemaleP.size > 0 ? { outfit_female: toRecord(outfitFemaleP) } : {}),
+      ...(outfitP.size > 0 ? { outfit: toRecord(outfitP) } : {}),
       ...(mountP.size > 0 ? { mount: toRecord(mountP) } : {}),
     }
     if (Object.keys(rarityPopulationPcts).length === 0) rarityPopulationPcts = undefined

@@ -1,11 +1,20 @@
 import { useMemo } from 'react'
+import type { BazaarOutfitGender } from '@/lib/bazaar-auctions-query'
 import { useDomainRarityMetricMap } from '@/components/domain-rarity-population-provider'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
 import { effectiveBazaarItemPopulationPctForTint } from '@/lib/bazaarRarityStyle'
-import { bazaarTradeItemKey, outfitFilterCombinedRarityPct } from '@tibia-true-face/shared'
+import {
+  bazaarItemTradeRarityEligible,
+  bazaarMountRaritySlug,
+  bazaarTradeItemKey,
+  outfitFilterCombinedRarityPct,
+} from '@tibia-true-face/shared'
 import { buildOutfitPickItems } from './bazaar-view-model'
 
-export function useBazaarWikiPicks(tierLabel: (tier: number) => string) {
+export function useBazaarWikiPicks(
+  tierLabel: (tier: number) => string,
+  outfitGender: BazaarOutfitGender = 'male',
+) {
   const wikiCatalog = useTibiaWikiCatalog()
 
   const achievementPickItems = useMemo(
@@ -39,23 +48,22 @@ export function useBazaarWikiPicks(tierLabel: (tier: number) => string) {
     [wikiCatalog, tierLabel],
   )
 
-  const outfitMaleRarityMap = useDomainRarityMetricMap('outfit_male')
-  const outfitFemaleRarityMap = useDomainRarityMetricMap('outfit_female')
+  const outfitRarityMap = useDomainRarityMetricMap('outfit')
   const itemRarityMetricMap = useDomainRarityMetricMap('item')
 
   const outfitTradeRarityPopulationPct = useMemo(() => {
-    if (!outfitMaleRarityMap || !outfitFemaleRarityMap || !wikiCatalog) return undefined
+    if (!outfitRarityMap || !wikiCatalog) return undefined
     const out: Record<string, number> = Object.create(null)
     for (const row of outfitPickItems) {
       out[row.slug] = outfitFilterCombinedRarityPct(
         row.slug,
-        outfitMaleRarityMap,
-        outfitFemaleRarityMap,
+        outfitRarityMap,
         wikiCatalog.outfits,
+        outfitGender,
       )
     }
     return out
-  }, [outfitMaleRarityMap, outfitFemaleRarityMap, wikiCatalog, outfitPickItems])
+  }, [outfitRarityMap, wikiCatalog, outfitPickItems, outfitGender])
 
   const storeOutfitPickItems = useMemo(
     () =>
@@ -69,8 +77,12 @@ export function useBazaarWikiPicks(tierLabel: (tier: number) => string) {
   const mountPickItems = useMemo(
     () =>
       [...(wikiCatalog?.mounts ?? [])]
-        .filter((m) => m.mount_id && m.bought !== true)
-        .map((m) => ({ slug: m.mount_id!, name: m.name }))
+        .filter((m) => m.bought !== true)
+        .map((m) => {
+          const slug = bazaarMountRaritySlug(m)
+          return slug ? { slug, name: m.name } : null
+        })
+        .filter((row): row is { slug: string; name: string } => row != null)
         .sort((a, b) => a.name.localeCompare(b.name)),
     [wikiCatalog],
   )
@@ -78,8 +90,12 @@ export function useBazaarWikiPicks(tierLabel: (tier: number) => string) {
   const storeMountPickItems = useMemo(
     () =>
       [...(wikiCatalog?.mounts ?? [])]
-        .filter((m) => m.mount_id && m.bought === true)
-        .map((m) => ({ slug: m.mount_id!, name: m.name }))
+        .filter((m) => m.bought === true)
+        .map((m) => {
+          const slug = bazaarMountRaritySlug(m)
+          return slug ? { slug, name: m.name } : null
+        })
+        .filter((row): row is { slug: string; name: string } => row != null)
         .sort((a, b) => a.name.localeCompare(b.name)),
     [wikiCatalog],
   )
@@ -109,6 +125,7 @@ export function useBazaarWikiPicks(tierLabel: (tier: number) => string) {
     if (!itemRarityMetricMap || !wikiCatalog) return undefined
     const out: Record<string, number> = Object.create(null)
     for (const i of wikiCatalog.items) {
+      if (!bazaarItemTradeRarityEligible(i)) continue
       const k = bazaarTradeItemKey(i)
       if (!k) continue
       const raw = itemRarityMetricMap[k] ?? 0

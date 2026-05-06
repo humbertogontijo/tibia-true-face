@@ -131,6 +131,12 @@ export function BazaarCatalogMultiSelect(props: {
                 const checked = selectedSet.has(row.slug)
                 const rowId = `${id}-${row.slug}`
                 const locked = lockedSlugs.has(row.slug)
+                const populationPctForClass =
+                  rarityPopulationMap != null
+                    ? rarityPopulationMap[row.slug]
+                    : rarityMap != null
+                      ? (rarityMap[row.slug] ?? 0)
+                      : undefined
                 return (
                   <div
                     key={row.slug}
@@ -152,7 +158,7 @@ export function BazaarCatalogMultiSelect(props: {
                         'min-w-0 leading-snug font-medium text-foreground',
                         locked && checked ? 'cursor-default' : 'cursor-pointer',
                         rarityMap != null &&
-                          bazaarRarityTextClass(rarityMap[row.slug] ?? 0),
+                          bazaarRarityTextClass(populationPctForClass),
                       )}
                     >
                       {row.name}

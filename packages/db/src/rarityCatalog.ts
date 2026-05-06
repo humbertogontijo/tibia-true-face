@@ -1,9 +1,11 @@
 import {
   type RarityCatalogMetric,
   type RarityCatalogPctMetric,
-  auctionOutfitDbTypesForTierFilter,
-  buildOutfitTierHolderMapFromAuctionRawCounts,
-  splitRawOutfitHolderCountsBySex,
+  bazaarMountRaritySlug,
+  expandCommaSeparatedMountClientIds,
+  outfitRarityUnionDbPairsForCatalogSlug,
+  wikiTradeOutfitExactAddonRaritySlugs,
+  wikiTradeOutfitRaritySlugs,
 } from '@tibia-true-face/shared'
 import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
@@ -12,7 +14,6 @@ import { unionAll } from 'drizzle-orm/pg-core'
 import {
   auctionFeaturedItems,
   auctionMounts,
-  auctionOutfits,
   auctionQuests,
   auction,
   characters,
@@ -63,38 +64,6 @@ function rowsFromExecute(res: unknown): { slug: string; n: number }[] {
           ? rawN
           : Number(rawN ?? 0)
     if (slug) out.push({ slug, n })
-  }
-  return out
-}
-
-function rowsFromExecuteRaw(res: unknown): { lookTypeId: string; type: number; n: number }[] {
-  let list: unknown[] = []
-  if (
-    res &&
-    typeof res === 'object' &&
-    'rows' in res &&
-    Array.isArray((res as { rows: unknown }).rows)
-  ) {
-    list = (res as { rows: unknown[] }).rows
-  } else if (Array.isArray(res)) {
-    list = res
-  } else if (res && typeof res === 'object' && Symbol.iterator in Object(res)) {
-    list = [...(res as Iterable<unknown>)]
-  }
-  const out: { lookTypeId: string; type: number; n: number }[] = []
-  for (const row of list) {
-    if (!row || typeof row !== 'object') continue
-    const r = row as Record<string, unknown>
-    const lookTypeId = String(r.look_type_id ?? '')
-    const type = Number(r.typ ?? r.type ?? 0)
-    const rawN = r.n ?? r.count
-    const n =
-      typeof rawN === 'bigint'
-        ? Number(rawN)
-        : typeof rawN === 'number'
-          ? Number(rawN)
-          : Number(rawN ?? 0)
-    if (lookTypeId) out.push({ lookTypeId, type, n })
   }
   return out
 }
@@ -217,75 +186,87 @@ export async function liveQuestHolderCountsBySlug(
 }
 
 /**
- * `look_type_id:tier` filter slugs — tier matches Tibia addon rules (tier 0 = any state 0–3; type 3
- * counts for tier 1 and 2).
+ * Outfit `rarity_catalog` slugs: filter tiers `lookKey:tier` (**at-least** addon semantics) or exact
+ * `primary.e.rawType` (single Tibia `auction_outfits.type`). Pair expansion matches `rebuildRarityCatalog`.
  */
-export async function liveOutfitSexHolderCountsBySlug(
+export async function liveOutfitHolderCountsBySlug(
   db: Db,
   outfitKeys: string[],
 ): Promise<Map<string, number>> {
   if (outfitKeys.length === 0) return new Map()
 
-  const pairList: { lookTypeId: string; type: number }[] = []
-  const seenPair = new Set<string>()
-  for (const k of outfitKeys) {
-    const lastColon = k.lastIndexOf(':')
-    const lookTypeId = k.slice(0, lastColon)
-    const tier = Number(k.slice(lastColon + 1))
-    for (const t of auctionOutfitDbTypesForTierFilter(tier)) {
-      const pk = `${lookTypeId}\0${t}`
-      if (seenPair.has(pk)) continue
-      seenPair.add(pk)
-      pairList.push({ lookTypeId, type: t })
-    }
-  }
-
-  const res = await db.execute(sql`
-    SELECT o.look_type_id::text AS look_type_id, o.type::int AS typ, COUNT(DISTINCT c.id)::int AS n
-    FROM auction_outfits o
-    INNER JOIN auction a ON a.id = o.auction_row_id
-    INNER JOIN characters c ON c.name = a.character_name
-    WHERE (o.look_type_id, o.type) IN (${sql.join(
-      pairList.map((p) => sql`(${p.lookTypeId}, ${p.type})`),
-      sql`, `,
-    )})
-    GROUP BY o.look_type_id, o.type
-  `)
-
-  const rawMap = new Map<string, number>()
-  for (const row of rowsFromExecuteRaw(res)) {
-    rawMap.set(`${row.lookTypeId}:${row.type}`, row.n)
-  }
-
+  const wikiOutfits = getPublicWikiCatalog().outfits
   const out = new Map<string, number>()
+
   for (const slug of outfitKeys) {
-    const lastColon = slug.lastIndexOf(':')
-    const lookTypeId = slug.slice(0, lastColon)
-    const tier = Number(slug.slice(lastColon + 1))
-    let n = 0
-    for (const t of auctionOutfitDbTypesForTierFilter(tier)) {
-      n += rawMap.get(`${lookTypeId}:${t}`) ?? 0
+    const pairs = outfitRarityUnionDbPairsForCatalogSlug(slug, wikiOutfits)
+    if (pairs.length === 0) {
+      out.set(slug, 0)
+      continue
     }
-    out.set(slug, n)
+    const res = await db.execute(sql`
+      SELECT COUNT(DISTINCT c.id)::int AS n
+      FROM auction_outfits o
+      INNER JOIN auction a ON a.id = o.auction_row_id
+      INNER JOIN characters c ON c.name = a.character_name
+      WHERE (o.look_type_id, o.type) IN (${sql.join(
+        pairs.map((p) => sql`(${p.lookTypeId}, ${p.type})`),
+        sql`, `,
+      )})
+    `)
+    out.set(slug, firstScalarIntFromExecute(res))
   }
   return out
+}
+
+function firstScalarIntFromExecute(res: unknown): number {
+  let list: unknown[] = []
+  if (
+    res &&
+    typeof res === 'object' &&
+    'rows' in res &&
+    Array.isArray((res as { rows: unknown[] }).rows)
+  ) {
+    list = (res as { rows: unknown[] }).rows
+  } else if (Array.isArray(res)) {
+    list = res
+  } else if (res && typeof res === 'object' && Symbol.iterator in Object(res)) {
+    list = [...(res as Iterable<unknown>)]
+  }
+  if (list.length === 0) return 0
+  const row = list[0]
+  if (!row || typeof row !== 'object') return 0
+  const r = row as Record<string, unknown>
+  const rawN = r.n ?? r.count
+  const n =
+    typeof rawN === 'bigint'
+      ? Number(rawN)
+      : typeof rawN === 'number'
+        ? rawN
+        : Number(rawN ?? 0)
+  return Number.isFinite(n) ? n : 0
 }
 
 /** Regular mounts only (same scope as `rebuildRarityCatalog` mount metric). */
 export async function liveMountHolderCountsBySlug(
   db: Db,
-  mountIds: string[],
+  mountSlugs: string[],
 ): Promise<Map<string, number>> {
-  if (mountIds.length === 0) return new Map()
-  const res = await db.execute(sql`
-    SELECT m.mount_id::text AS slug, COUNT(DISTINCT c.id)::int AS n
-    FROM auction_mounts m
-    INNER JOIN auction a ON a.id = m.auction_row_id
-    INNER JOIN characters c ON c.name = a.character_name
-    WHERE ${sqlWhereSlugIn(sql`m.mount_id`, mountIds)}
-    GROUP BY m.mount_id
-  `)
-  return holderMapFromRows(rowsFromExecute(res))
+  if (mountSlugs.length === 0) return new Map()
+  const out = new Map<string, number>()
+  for (const slug of mountSlugs) {
+    const ids = expandCommaSeparatedMountClientIds([slug])
+    if (ids.length === 0) continue
+    const res = await db.execute(sql`
+      SELECT COUNT(DISTINCT c.id)::int AS n
+      FROM auction_mounts m
+      INNER JOIN auction a ON a.id = m.auction_row_id
+      INNER JOIN characters c ON c.name = a.character_name
+      WHERE ${sqlWhereSlugIn(sql`m.mount_id`, ids)}
+    `)
+    out.set(slug, firstScalarIntFromExecute(res))
+  }
+  return out
 }
 
 /** Population % (0–100, fractional) per slug; no rounding — format in UI. */
@@ -319,9 +300,8 @@ async function liveHolderCountsForPctMetric(
       return liveItemHolderCountsBySlug(db, slugs)
     case 'quest':
       return liveQuestHolderCountsBySlug(db, slugs)
-    case 'outfit_male':
-    case 'outfit_female':
-      return liveOutfitSexHolderCountsBySlug(db, slugs)
+    case 'outfit':
+      return liveOutfitHolderCountsBySlug(db, slugs)
     case 'mount':
       return liveMountHolderCountsBySlug(db, slugs)
     default: {
@@ -403,8 +383,7 @@ export async function getRarityPopulationSnapshot(db: Db): Promise<RarityPopulat
     bosstiary: emptyMetricRecord(),
     quest: emptyMetricRecord(),
     item: emptyMetricRecord(),
-    outfit_male: emptyMetricRecord(),
-    outfit_female: emptyMetricRecord(),
+    outfit: emptyMetricRecord(),
     mount: emptyMetricRecord(),
   }
 
@@ -502,7 +481,7 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
       .innerJoin(characters, eq(characters.name, auction.characterName))
       .as('mu')
 
-    const [, outfitGrouped] = await Promise.all([
+    await Promise.all([
       Promise.all([
         q.insert(rarityCatalog).select(
           q
@@ -575,47 +554,60 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
             .groupBy(mountSource.mountId),
         ),
       ]),
-      q
-        .select({
-          lookTypeId: auctionOutfits.lookTypeId,
-          type: auctionOutfits.type,
-          holderCount: sql`count(distinct ${characters.id})::int`.mapWith(Number).as('holderCount'),
-        })
-        .from(auctionOutfits)
-        .innerJoin(auction, eq(auctionOutfits.auctionRowId, auction.id))
-        .innerJoin(characters, eq(characters.name, auction.characterName))
-        .groupBy(auctionOutfits.lookTypeId, auctionOutfits.type),
     ])
 
-    const rawOutfitMap = new Map<string, number>()
-    for (const row of outfitGrouped) {
-      rawOutfitMap.set(`${row.lookTypeId}:${row.type}`, row.holderCount)
-    }
-
     const wiki = getPublicWikiCatalog()
-    const tierHolderMap = buildOutfitTierHolderMapFromAuctionRawCounts(rawOutfitMap)
-    const { male: maleOutfits, female: femaleOutfits } = splitRawOutfitHolderCountsBySex(
-      tierHolderMap,
-      wiki.outfits,
-    )
-
-    if (maleOutfits.size > 0) {
-      await q.insert(rarityCatalog).values(
-        [...maleOutfits.entries()].map(([slug, holderCount]) => ({
-          metric: 'outfit_male' as const,
-          slug,
-          holderCount,
-        })),
-      )
+    const outfitSlugs = [
+      ...wikiTradeOutfitRaritySlugs(wiki.outfits),
+      ...wikiTradeOutfitExactAddonRaritySlugs(wiki.outfits),
+    ]
+    const expanded: { slug: string; lookTypeId: string; type: number }[] = []
+    for (const slug of outfitSlugs) {
+      const pairs = outfitRarityUnionDbPairsForCatalogSlug(slug, wiki.outfits)
+      for (const pair of pairs) {
+        expanded.push({ slug, ...pair })
+      }
     }
-    if (femaleOutfits.size > 0) {
-      await q.insert(rarityCatalog).values(
-        [...femaleOutfits.entries()].map(([slug, holderCount]) => ({
-          metric: 'outfit_female' as const,
-          slug,
-          holderCount,
-        })),
-      )
+    if (expanded.length > 0) {
+      await (tx as Db).execute(sql`
+        INSERT INTO rarity_catalog (metric, slug, holder_count)
+        SELECT 'outfit', u.slug, COUNT(DISTINCT u.cid)::int
+        FROM (
+          SELECT e.slug, c.id AS cid
+          FROM (
+            VALUES ${sql.join(
+              expanded.map(
+                (r) =>
+                  sql`(${r.slug}::text, ${r.lookTypeId}::text, ${r.type}::int)`,
+              ),
+              sql`, `,
+            )}
+          ) AS e(slug, look_type_id, typ)
+          INNER JOIN auction_outfits o
+            ON o.look_type_id = e.look_type_id AND o.type = e.typ
+          INNER JOIN auction a ON a.id = o.auction_row_id
+          INNER JOIN characters c ON c.name = a.character_name
+        ) u
+        GROUP BY u.slug
+      `)
+    }
+
+    for (const m of wiki.mounts) {
+      if (m.bought === true) continue
+      if (m.mount_client_ids.length <= 1) continue
+      const slug = bazaarMountRaritySlug(m)
+      if (!slug) continue
+      await (tx as Db).execute(sql`
+        INSERT INTO rarity_catalog (metric, slug, holder_count)
+        SELECT 'mount', ${slug}, COUNT(DISTINCT c.id)::int
+        FROM auction_mounts am
+        INNER JOIN auction a ON a.id = am.auction_row_id
+        INNER JOIN characters c ON c.name = a.character_name
+        WHERE am.mount_id IN (${sql.join(
+          m.mount_client_ids.map((id) => sql`${id}`),
+          sql`, `,
+        )})
+      `)
     }
   })
 }

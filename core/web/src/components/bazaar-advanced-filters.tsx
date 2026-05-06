@@ -824,6 +824,31 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>
               <div className={blockGap}>
+                <Field orientation="vertical" className="min-w-0 gap-1.5">
+                  <FieldLabel htmlFor="bazaar-outfit-rarity-gender">
+                    {t('outfitGender')}
+                  </FieldLabel>
+                  <Select
+                    value={filters.outfitGender}
+                    onValueChange={(v) =>
+                      setFilters((f) => ({
+                        ...f,
+                        outfitGender: v === 'female' ? 'female' : 'male',
+                      }))
+                    }
+                  >
+                    <SelectTrigger id="bazaar-outfit-rarity-gender" className={triggerFull}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="male">{t('outfitGenderMale')}</SelectItem>
+                      <SelectItem value="female">{t('outfitGenderFemale')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription className="text-xs">
+                    {t('outfitGenderHint')}
+                  </FieldDescription>
+                </Field>
                 <div className={metricsGrid}>
                   <BazaarCatalogMultiSelect
                     className="min-w-0 max-w-full"

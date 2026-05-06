@@ -1,3 +1,5 @@
+import { creatureDisplayNameToSlug } from '@tibia-true-face/shared/catalog/creatureSlug'
+
 /** Mirrors `achievementSlugForStorage` in `@tibia-true-face/shared` (avoid circular imports). */
 const ACHIEVEMENT_SLUG_MAX_LEN = 200
 
@@ -28,8 +30,6 @@ function normalizeStorageSlug(slug: string): string {
 export function achievementSlugForStorage(title: string): string {
   return normalizeStorageSlug(achievementTextToSlug(title))
 }
-
-import { creatureDisplayNameToSlug } from '@tibia-true-face/shared/catalog/creatureSlug'
 
 export function creatureSlugFromWiki(j: {
   bestiaryname?: string | null

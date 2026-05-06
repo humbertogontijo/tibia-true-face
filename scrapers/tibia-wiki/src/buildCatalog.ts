@@ -1,4 +1,8 @@
-import { decodeHtmlEntities, inferAchievementCategory } from '@tibia-true-face/shared'
+import {
+  decodeHtmlEntities,
+  inferAchievementCategory,
+  normalizeAchievementTitleForSlug,
+} from '@tibia-true-face/shared'
 import { BAZAAR_ITEM_MIN_UPGRADE_CLASS } from './bazaarItemWikiThreshold'
 import { achievementSlugForStorage } from './slug'
 import type {
@@ -25,7 +29,7 @@ function strOrNull(v: unknown): string | null {
 
 function parseAchievement(raw: Record<string, unknown>): AchievementCatalogEntry | null {
   if (raw.templateType !== 'Achievement') return null
-  const name = String(raw.name ?? '').trim()
+  const name = normalizeAchievementTitleForSlug(String(raw.name ?? ''))
   if (!name) return null
   const gradeRaw = raw.grade
   const pointsRaw = raw.points
@@ -155,10 +159,19 @@ function parseMount(raw: Record<string, unknown>): MountCatalogEntry | null {
     speed = Number.isNaN(n) ? null : n
   }
   const bought = raw.bought
+  const mountIdRaw =
+    raw.mount_id != null && String(raw.mount_id).trim() !== ''
+      ? String(raw.mount_id).trim()
+      : ''
+  const mount_client_ids = mountIdRaw
+    ? mountIdRaw.split(',').map((s) => s.trim()).filter((s) => s.length > 0)
+    : []
+  const mount_id = mount_client_ids.length > 0 ? mount_client_ids[0]! : null
   return {
     slug: achievementSlugForStorage(name),
     name,
-    mount_id: raw.mount_id != null ? String(raw.mount_id) : null,
+    mount_id,
+    mount_client_ids,
     speed,
     achievement:
       raw.achievement != null && String(raw.achievement).trim() !== ''

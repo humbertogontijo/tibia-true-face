@@ -124,9 +124,11 @@ export function OutfitEditor({
   const catalog = useTibiaWikiCatalog()
   const mountChoices = useMemo(() => {
     if (!catalog?.mounts.length) return []
-    return catalog.mounts
-      .filter((m) => m.mount_id && /^\d+$/.test(m.mount_id))
-      .map((m) => ({ id: m.mount_id!, label: m.name }))
+    return catalog.mounts.flatMap((m) =>
+      m.mount_client_ids
+        .filter((cid) => /^\d+$/.test(cid))
+        .map((cid) => ({ id: cid, label: m.name })),
+    )
       .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }))
   }, [catalog])
   const mountSelectValue = useMemo(() => {
