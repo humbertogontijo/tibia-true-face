@@ -4,29 +4,35 @@ import {
   bazaarDetailRequestDelayMs,
   bazaarListPageDelayMs,
   bazaarScrapeFastHour,
-  onBazaarTibiaHttpBlockedError,
-  waitForBazaarTibiaHttpCooldown,
 } from '@tibia-true-face/shared'
-import { Queue, Worker, type Job, type Processor } from 'elephantmq'
+import { logTibiaOfficialBazaarHttpBlocked } from '@tibia-true-face/tibia-official'
+import { Queue, RateLimitError, Worker, type Job, type Processor } from 'elephantmq'
 import type { EnqueueJobFunction } from '../emq/enqueue-job'
+import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS, workerAppConfig } from '../emq/config'
 import { emqConnectionOpts } from '../emq/emq'
 import {
   bazaarQueueName,
   bazaarTaskIdentifiers,
   type BazaarParseJobPayload,
 } from '@tibia-true-face/emq-enqueue'
-import { bazaarWorkerConfig } from '../emq/config'
 import type { WorkerJobContext } from '../emq/context'
 import { logWorkerStart, withJobLogs } from '../emq/worker-log'
-import { workerTibiaOfficialPoolConcurrency } from '../emq/pool-concurrency'
+import { buildBazaarPollSchedulerTemplate } from '../emq/job-scheduler-templates'
+import { registerJobSchedulers } from '../emq/register-job-schedulers'
+import { bazaarWorkerConcurrency } from '../emq/worker-concurrency'
 import { superviseWorker } from '../worker-supervisor'
 import { runPastPollJob } from './jobs/past-poll'
 import { runParseJob } from './jobs/parse'
 import { runPollJob } from './jobs/poll'
-import { registerEmqCronSchedulers } from '../emq/register-cron-schedulers'
-import { buildBazaarPollCronItem } from '../emq/scraper-cron-items'
 
-const SCRAPER_LOCK_MS = 900_000
+const TIBIA_BAZAAR_BLOCKED_STATUS_RE = /\bbad status (403|429)\b/
+
+function rethrowEmqRateLimitWhenTibiaBazaarBlocked(err: unknown): never {
+  if (!(err instanceof Error)) throw err
+  if (!TIBIA_BAZAAR_BLOCKED_STATUS_RE.test(err.message)) throw err
+  logTibiaOfficialBazaarHttpBlocked(err)
+  throw new RateLimitError()
+}
 
 /**
  * Tibia.com character trade (list/detail) via `@tibia-true-face/tibia-official`. Concurrency 1 by default
@@ -39,75 +45,71 @@ export async function startTibiaOfficialWorkerPool(args: {
   addJob: EnqueueJobFunction
 }): Promise<{ worker: Worker; promise: Promise<void> }> {
   const { db, sharedPgPool, addJob } = args
-  const conc = workerTibiaOfficialPoolConcurrency()
+  const concurrency = bazaarWorkerConcurrency()
+  const wOpts = workerAppConfig.bazaar.worker
+
   logWorkerStart({
     worker: 'tibia-official',
     queue: bazaarQueueName,
-    concurrency: conc,
+    concurrency,
     tasks: [
       bazaarTaskIdentifiers.POLL,
       bazaarTaskIdentifiers.PAST_POLL,
       bazaarTaskIdentifiers.PARSE,
     ].join('|'),
     extra: {
-      poll_interval_min: bazaarWorkerConfig.poll.intervalMinutes,
-      skip_past: bazaarWorkerConfig.poll.skipPastBackfill,
+      poll_repeat_every_ms: workerAppConfig.bazaar.poll.repeatEveryMs,
+      skip_past_backfill: workerAppConfig.bazaar.poll.skipPastBackfill,
       bazaar_list_delay_ms: bazaarListPageDelayMs(),
       bazaar_detail_delay_ms: bazaarDetailRequestDelayMs(),
       bazaar_fast_hour: bazaarScrapeFastHour(),
+      worker_limiter_max: wOpts.limiter.max,
+      worker_limiter_duration_ms: wOpts.limiter.duration,
+      worker_maximum_rate_limit_delay_ms: wOpts.maximumRateLimitDelay,
     },
   })
 
   const clientOpts = emqConnectionOpts(sharedPgPool)
   const q = new Queue(bazaarQueueName, clientOpts)
   await q.waitUntilReady()
-  await registerEmqCronSchedulers(q, [
-    buildBazaarPollCronItem(bazaarWorkerConfig.poll.intervalMinutes),
+  await registerJobSchedulers(q, [
+    buildBazaarPollSchedulerTemplate(workerAppConfig.bazaar.poll.repeatEveryMs),
   ])
 
   const processor: Processor = async (job: Job) => {
     const name = job.name
-    const ctx: WorkerJobContext = { db, config: bazaarWorkerConfig, addJob }
+    const ctx: WorkerJobContext = { db, config: workerAppConfig, addJob }
 
     if (name === bazaarTaskIdentifiers.POLL) {
-      await withJobLogs(
-        'tibia-official',
-        name,
-        job,
-        async () => {
-          await waitForBazaarTibiaHttpCooldown()
+      await withJobLogs('tibia-official', name, job, async () => {
+        try {
           return await runPollJob(ctx)
-        },
-        { afterJobError: onBazaarTibiaHttpBlockedError },
-      )
+        } catch (e) {
+          rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
+        }
+      })
       return
     }
 
     if (name === bazaarTaskIdentifiers.PAST_POLL) {
-      await withJobLogs(
-        'tibia-official',
-        name,
-        job,
-        async () => {
-          await waitForBazaarTibiaHttpCooldown()
+      await withJobLogs('tibia-official', name, job, async () => {
+        try {
           return await runPastPollJob(ctx)
-        },
-        { afterJobError: onBazaarTibiaHttpBlockedError },
-      )
+        } catch (e) {
+          rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
+        }
+      })
       return
     }
 
     if (name === bazaarTaskIdentifiers.PARSE) {
-      await withJobLogs(
-        'tibia-official',
-        name,
-        job,
-        async () => {
-          await waitForBazaarTibiaHttpCooldown()
+      await withJobLogs('tibia-official', name, job, async () => {
+        try {
           return await runParseJob(ctx, job.data as BazaarParseJobPayload)
-        },
-        { afterJobError: onBazaarTibiaHttpBlockedError },
-      )
+        } catch (e) {
+          rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
+        }
+      })
       return
     }
 
@@ -116,9 +118,11 @@ export async function startTibiaOfficialWorkerPool(args: {
 
   const w = new Worker(bazaarQueueName, processor, {
     ...clientOpts,
-    concurrency: conc,
-    lockDuration: SCRAPER_LOCK_MS,
+    concurrency,
+    lockDuration: EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS,
     maxStalledCount: 5,
+    limiter: wOpts.limiter,
+    maximumRateLimitDelay: wOpts.maximumRateLimitDelay,
   })
   await w.waitUntilReady()
 

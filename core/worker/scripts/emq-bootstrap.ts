@@ -4,7 +4,7 @@
  *
  * Domain / wiki jobs: immediate `add` with the same deduplication keys as repeatable schedulers
  * (`replace`) so each `db:migrate` triggers an immediate run. **Recurring** scheduling comes from
- * `JobScheduler` in each worker pool (see `emq/register-cron-schedulers.ts`), including bazaar poll (`every`).
+ * `JobScheduler` in each worker pool (see `emq/register-job-schedulers.ts`), including bazaar POLL (`repeat.every`).
  */
 import { getDatabaseUrl } from '@tibia-true-face/db'
 import { TIBIA_DATA_DOMAIN_IDS, TIBIA_WIKI_DOMAIN_IDS } from '@tibia-true-face/shared'
@@ -23,7 +23,7 @@ import {
   bazaarSharedJobOpts,
   bazaarTaskIdentifiers,
 } from '@tibia-true-face/emq-enqueue'
-import { bazaarWorkerConfig } from '../src/emq/config'
+import { workerAppConfig } from '../src/emq/config'
 import { readEmqSchema } from '../src/emq/emq'
 import { enqueueOnQueues } from '../src/emq/enqueue-job'
 import {
@@ -74,7 +74,7 @@ try {
     maxAttempts: bazaarSharedJobOpts.maxAttempts,
   })
 
-  if (!bazaarWorkerConfig.rarityCatalog.skip) {
+  if (!workerAppConfig.rarityCatalog.skip) {
     await enqueueOnQueues(queues, rarityCatalogTaskIdentifiers.REBUILD, {}, {
       queueName: aggregationQueueName,
       jobKey: 'rarity_catalog_rebuild_scheduler',
@@ -84,7 +84,7 @@ try {
     })
   }
 
-  if (!bazaarWorkerConfig.pointStats.skip) {
+  if (!workerAppConfig.pointStats.skip) {
     await enqueueOnQueues(queues, pointStatsTaskIdentifiers.REBUILD, {}, {
       queueName: aggregationQueueName,
       jobKey: 'point_stats_rebuild_scheduler',
@@ -95,7 +95,7 @@ try {
   }
 
   for (const d of TIBIA_DATA_DOMAIN_IDS) {
-    if (d === 'killstatistics' && bazaarWorkerConfig.bossChances.skipBootstrap) {
+    if (d === 'killstatistics' && workerAppConfig.bossChances.skipBootstrap) {
       continue
     }
     await enqueueOnQueues(queues, tibiaDataTaskId(d), {}, {

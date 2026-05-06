@@ -5,8 +5,6 @@ import {
   feedBossAppearanceState,
   generateBossDistributionsFromStates,
   computeBossChancesForWorld,
-  onBazaarTibiaHttpBlockedError,
-  waitForBazaarTibiaHttpCooldown,
 } from '@tibia-true-face/shared'
 import { createDb } from '@tibia-true-face/db'
 import { bossAppearanceState, bossChances } from '@tibia-true-face/db/schema'
@@ -16,7 +14,7 @@ import {
   fetchWorldsFromTibiaData,
   parseLastDayBossKills,
 } from '@tibia-true-face/tibia-data'
-import { bazaarWorkerConfig } from '../../emq/config'
+import { workerAppConfig } from '../../emq/config'
 
 type Db = ReturnType<typeof createDb>
 
@@ -55,7 +53,7 @@ export async function runBossChancesRebuildJob(
 ): Promise<{ worlds: number; appearances: number; chances: number }> {
   const response = await fetchWorldsForBossPipeline()
   const worldNames = collectWorldNamesFromWorldsResponse(response)
-  const httpDelay = bazaarWorkerConfig.bossChances.httpDelayMs
+  const httpDelay = workerAppConfig.bossChances.httpDelayMs
   const now = Date.now()
   const ts = new Date()
 
@@ -72,12 +70,10 @@ export async function runBossChancesRebuildJob(
   }
 
   for (const w of worldNames) {
-    await waitForBazaarTibiaHttpCooldown()
     let rawHtml: string
     try {
       rawHtml = await fetchKillStatisticsPage(w)
-    } catch (e) {
-      onBazaarTibiaHttpBlockedError(e)
+    } catch {
       await sleep(httpDelay)
       continue
     }

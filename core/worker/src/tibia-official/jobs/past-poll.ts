@@ -10,7 +10,7 @@ import { collectNewAuctionIdsFromList } from '../collect-new-auction-ids'
 export async function runPastPollJob(
   ctx: WorkerJobContext,
 ): Promise<{ enqueued: number } | { enqueued: 0; skip: string }> {
-  if (ctx.config.poll.skipPastBackfill) {
+  if (ctx.config.bazaar.poll.skipPastBackfill) {
     return { enqueued: 0, skip: 'past_backfill_disabled' }
   }
 

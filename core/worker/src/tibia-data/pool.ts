@@ -2,17 +2,15 @@ import type { createDb } from '@tibia-true-face/db'
 import type { Pool } from 'pg'
 import { TIBIA_DATA_DOMAIN_IDS, type TibiaDataDomainId } from '@tibia-true-face/shared'
 import { Queue, Worker, type Job, type Processor } from 'elephantmq'
-import { buildTibiaDataCronItems } from '../emq/scraper-cron-items'
-import { workerTibiaDataPoolConcurrency } from '../emq/pool-concurrency'
-import { logWorkerStart, withJobLogs } from '../emq/worker-log'
-import { bazaarWorkerConfig } from '../emq/config'
+import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS, workerAppConfig } from '../emq/config'
 import { emqConnectionOpts } from '../emq/emq'
-import { registerEmqCronSchedulers } from '../emq/register-cron-schedulers'
+import { buildTibiaDataSchedulerTemplates } from '../emq/job-scheduler-templates'
+import { registerJobSchedulers } from '../emq/register-job-schedulers'
+import { logWorkerStart, withJobLogs } from '../emq/worker-log'
+import { tibiaDataWorkerConcurrency } from '../emq/worker-concurrency'
 import { tibiaDataQueueName, tibiaDataTaskId } from '../tibia-scraper-queues'
 import { runTibiaDataDomainJob } from './jobs/run-tibia-data-domain'
 import { superviseWorker } from '../worker-supervisor'
-
-const SCRAPER_LOCK_MS = 900_000
 
 /**
  * Tibia **Data API** domain jobs (elephantmq queue: `tibia_data`).
@@ -23,12 +21,12 @@ export async function startTibiaDataWorkerPool(args: {
   sharedPgPool: Pool
 }): Promise<{ worker: Worker; promise: Promise<void> }> {
   const { db, sharedPgPool } = args
-  const conc = workerTibiaDataPoolConcurrency()
+  const concurrency = tibiaDataWorkerConcurrency()
   const taskNames = TIBIA_DATA_DOMAIN_IDS.map(tibiaDataTaskId).join('|')
   logWorkerStart({
     worker: 'tibia-data',
     queue: tibiaDataQueueName,
-    concurrency: conc,
+    concurrency,
     tasks: taskNames,
     extra: {
       domain_count: TIBIA_DATA_DOMAIN_IDS.length,
@@ -39,10 +37,12 @@ export async function startTibiaDataWorkerPool(args: {
   const q = new Queue(tibiaDataQueueName, clientOpts)
   await q.waitUntilReady()
 
-  const cronItems = buildTibiaDataCronItems({
-    skipKillstatistics: bazaarWorkerConfig.bossChances.skipBootstrap,
-  })
-  await registerEmqCronSchedulers(q, cronItems)
+  await registerJobSchedulers(
+    q,
+    buildTibiaDataSchedulerTemplates({
+      skipKillstatistics: workerAppConfig.bossChances.skipBootstrap,
+    }),
+  )
 
   const processor: Processor = async (job: Job) => {
     const name = job.name
@@ -65,8 +65,8 @@ export async function startTibiaDataWorkerPool(args: {
 
   const w = new Worker(tibiaDataQueueName, processor, {
     ...clientOpts,
-    concurrency: conc,
-    lockDuration: SCRAPER_LOCK_MS,
+    concurrency,
+    lockDuration: EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS,
     maxStalledCount: 5,
   })
   await w.waitUntilReady()

@@ -1,20 +1,20 @@
 import type { Queue } from 'elephantmq'
-import type { ScraperCronItem } from './scraper-cron-items'
+import type { EmqJobSchedulerTemplate } from './job-scheduler-templates'
 
 /**
- * Registers elephantmq repeatable schedules for cron rows targeting {@link Queue.name}.
+ * Registers elephantmq repeatable rows via {@link import('elephantmq').JobScheduler}.
  */
-export async function registerEmqCronSchedulers(
+export async function registerJobSchedulers(
   queue: Queue,
-  items: readonly ScraperCronItem[],
+  templates: readonly EmqJobSchedulerTemplate[],
 ): Promise<void> {
   const scheduler = await queue.jobScheduler
-  for (const item of items) {
+  for (const item of templates) {
     if (item.options.queueName !== queue.name) continue
     const repeatOpts =
-      'repeatEveryMs' in item
-        ? { every: item.repeatEveryMs, tz: 'UTC' as const }
-        : { pattern: item.match, tz: 'UTC' as const }
+      'every' in item
+        ? { every: item.every, tz: 'UTC' as const }
+        : { pattern: item.pattern, tz: 'UTC' as const }
     await scheduler.upsertJobScheduler(
       item.identifier,
       repeatOpts,
@@ -25,7 +25,7 @@ export async function registerEmqCronSchedulers(
         ...(item.options.priority !== undefined
           ? { priority: item.options.priority }
           : {}),
-        ...('repeatEveryMs' in item && item.options.jobKey
+        ...('every' in item && item.options.jobKey
           ? {
               deduplication: {
                 id: item.options.jobKey,

@@ -1,4 +1,4 @@
-import type { Job } from 'elephantmq'
+import { RateLimitError, type Job } from 'elephantmq'
 
 const LOG_PREFIX = '[tibia-true-face-worker]' as const
 
@@ -137,7 +137,7 @@ export function logBazaarPollGuardFailure(args: {
 }
 
 type WrapOptions = {
-  /** Runs after `logJobError` and before the error is rethrown (e.g. HTTP cooldown side effects). */
+  /** Runs after `logJobError` and before the error is rethrown. */
   afterJobError?: (error: unknown) => void
 }
 
@@ -159,6 +159,12 @@ export async function withJobLogs(
     const out = await work()
     logJobResult({ worker, task, jobId, result: out })
   } catch (error) {
+    if (error instanceof RateLimitError) {
+      console.warn(
+        `${LOG_PREFIX} event=job_rate_limit worker=${worker} task=${task} job_id=${String(jobId)}`,
+      )
+      throw error
+    }
     logJobError({ worker, task, jobId, error })
     options?.afterJobError?.(error)
     throw error

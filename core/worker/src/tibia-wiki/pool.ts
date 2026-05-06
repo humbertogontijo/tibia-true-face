@@ -1,16 +1,15 @@
 import type { Pool } from 'pg'
 import { TIBIA_WIKI_DOMAIN_IDS, type TibiaWikiDomainId } from '@tibia-true-face/shared'
 import { Queue, Worker, type Job, type Processor } from 'elephantmq'
-import { buildTibiaWikiCronItems } from '../emq/scraper-cron-items'
-import { workerTibiaWikiPoolConcurrency } from '../emq/pool-concurrency'
-import { logWorkerStart, withJobLogs } from '../emq/worker-log'
+import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS } from '../emq/config'
 import { emqConnectionOpts } from '../emq/emq'
-import { registerEmqCronSchedulers } from '../emq/register-cron-schedulers'
+import { buildTibiaWikiSchedulerTemplates } from '../emq/job-scheduler-templates'
+import { registerJobSchedulers } from '../emq/register-job-schedulers'
+import { logWorkerStart, withJobLogs } from '../emq/worker-log'
+import { tibiaWikiWorkerConcurrency } from '../emq/worker-concurrency'
 import { tibiaWikiQueueName, tibiaWikiTaskId } from '../tibia-scraper-queues'
 import { runTibiaWikiDomainJob } from './jobs/run-tibia-wiki-domain'
 import { superviseWorker } from '../worker-supervisor'
-
-const SCRAPER_LOCK_MS = 900_000
 
 /**
  * TibiaWiki package domains: load/warm bundled wiki catalog (`generated/v1/*`) via {@link getPublicWikiCatalog}.
@@ -19,12 +18,12 @@ export async function startTibiaWikiWorkerPool(args: {
   sharedPgPool: Pool
 }): Promise<{ worker: Worker; promise: Promise<void> }> {
   const { sharedPgPool } = args
-  const conc = workerTibiaWikiPoolConcurrency()
+  const concurrency = tibiaWikiWorkerConcurrency()
   const taskNames = TIBIA_WIKI_DOMAIN_IDS.map(tibiaWikiTaskId).join('|')
   logWorkerStart({
     worker: 'tibia-wiki',
     queue: tibiaWikiQueueName,
-    concurrency: conc,
+    concurrency,
     tasks: taskNames,
     extra: { domain_count: TIBIA_WIKI_DOMAIN_IDS.length },
   })
@@ -32,7 +31,7 @@ export async function startTibiaWikiWorkerPool(args: {
   const clientOpts = emqConnectionOpts(sharedPgPool)
   const q = new Queue(tibiaWikiQueueName, clientOpts)
   await q.waitUntilReady()
-  await registerEmqCronSchedulers(q, buildTibiaWikiCronItems())
+  await registerJobSchedulers(q, buildTibiaWikiSchedulerTemplates())
 
   const processor: Processor = async (job: Job) => {
     const name = job.name
@@ -52,8 +51,8 @@ export async function startTibiaWikiWorkerPool(args: {
 
   const w = new Worker(tibiaWikiQueueName, processor, {
     ...clientOpts,
-    concurrency: conc,
-    lockDuration: SCRAPER_LOCK_MS,
+    concurrency,
+    lockDuration: EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS,
     maxStalledCount: 5,
   })
   await w.waitUntilReady()

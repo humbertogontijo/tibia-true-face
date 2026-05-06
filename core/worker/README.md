@@ -8,7 +8,7 @@ ElephantMQ **workers** (consumers) and EMQ-related helpers for Tibia.com bazaar,
 
 - **Root** — `aggregation-queue.ts`, `tibia-scraper-queues.ts`; producer helpers live in `@tibia-true-face/emq-enqueue` (shared bazaar queue + `enqueueBazaarAuctionIngest` for the HTTP API).
 
-- **`emq/`** — shared connection options, cron schedulers, enqueue helpers, per-pool concurrency.
+- **`emq/`** — shared connection options, repeatable `JobScheduler` templates (elephantmq `RepeatOptions`: `every` / `pattern`), enqueue helpers, per-queue `Worker` concurrency.
 
 - **`tibia-official/`** — character trade poll + parse workers, poll scheduling.
 

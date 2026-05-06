@@ -11,13 +11,13 @@ export async function assertPollGuardsOk(
   ctx: WorkerJobContext,
 ): Promise<{ ok: true } | { ok: false; skip: string }> {
   if (
-    !ctx.config.poll.skipServerSaveGuard &&
+    !ctx.config.bazaar.poll.skipServerSaveGuard &&
     isWithinBazaarServerSaveBlockout()
   ) {
     return { ok: false, skip: 'server_save_blockout' }
   }
 
-  if (!ctx.config.poll.skipWorldsGuard) {
+  if (!ctx.config.bazaar.poll.skipWorldsGuard) {
     try {
       const worldsHtml = await fetchWorldsListHtml()
       const worldRows = parseWorldsOnlineRows(worldsHtml)

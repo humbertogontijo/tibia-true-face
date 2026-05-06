@@ -12,7 +12,7 @@ export async function enqueueParseJobsInChunks(
   ctx: WorkerJobContext,
   payloads: BazaarParseJobPayload[],
 ): Promise<void> {
-  const chunk = ctx.config.worker.flowBulkChunkSize
+  const chunk = ctx.config.bazaar.flowProducer.bulkChunkSize
   for (let i = 0; i < payloads.length; i += chunk) {
     for (const payload of payloads.slice(i, i + chunk)) {
       await ctx.addJob(bazaarTaskIdentifiers.PARSE, payload, {

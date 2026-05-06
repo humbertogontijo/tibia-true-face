@@ -6,19 +6,17 @@ import {
   pointStatsTaskIdentifiers,
   rarityCatalogTaskIdentifiers,
 } from '../aggregation-queue'
-import { bazaarWorkerConfig } from '../emq/config'
+import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS, workerAppConfig } from '../emq/config'
 import type { WorkerJobContext } from '../emq/context'
 import type { EnqueueJobFunction } from '../emq/enqueue-job'
 import { emqConnectionOpts } from '../emq/emq'
-import { registerEmqCronSchedulers } from '../emq/register-cron-schedulers'
-import { buildAggregationMaintenanceCronItems } from '../emq/scraper-cron-items'
+import { buildAggregationSchedulerTemplates } from '../emq/job-scheduler-templates'
+import { registerJobSchedulers } from '../emq/register-job-schedulers'
 import { logWorkerStart, withJobLogs } from '../emq/worker-log'
-import { workerAggregationPoolConcurrency } from '../emq/pool-concurrency'
+import { aggregationWorkerConcurrency } from '../emq/worker-concurrency'
 import { superviseWorker } from '../worker-supervisor'
 import { runPointStatsRebuildJob } from './jobs/point-stats-rebuild'
 import { runRarityCatalogRebuildJob } from './jobs/rarity-catalog-rebuild'
-
-const SCRAPER_LOCK_MS = 900_000
 
 /**
  * DB aggregation jobs (rarity %, point-stats, …) — not tied to a single scraper package.
@@ -30,11 +28,11 @@ export async function startAggregationWorkerPool(args: {
   addJob: EnqueueJobFunction
 }): Promise<{ worker: Worker; promise: Promise<void> }> {
   const { db, sharedPgPool, addJob } = args
-  const conc = workerAggregationPoolConcurrency()
+  const concurrency = aggregationWorkerConcurrency()
   logWorkerStart({
     worker: 'aggregation',
     queue: aggregationQueueName,
-    concurrency: conc,
+    concurrency,
     tasks: [rarityCatalogTaskIdentifiers.REBUILD, pointStatsTaskIdentifiers.REBUILD].join(
       '|',
     ),
@@ -44,15 +42,17 @@ export async function startAggregationWorkerPool(args: {
   const q = new Queue(aggregationQueueName, clientOpts)
   await q.waitUntilReady()
 
-  const cronItems = buildAggregationMaintenanceCronItems({
-    rarityCatalog: bazaarWorkerConfig.rarityCatalog,
-    pointStats: bazaarWorkerConfig.pointStats,
-  })
-  await registerEmqCronSchedulers(q, cronItems)
+  await registerJobSchedulers(
+    q,
+    buildAggregationSchedulerTemplates({
+      rarityCatalog: workerAppConfig.rarityCatalog,
+      pointStats: workerAppConfig.pointStats,
+    }),
+  )
 
   const processor: Processor = async (job: Job) => {
     const name = job.name
-    const ctx: WorkerJobContext = { db, config: bazaarWorkerConfig, addJob }
+    const ctx: WorkerJobContext = { db, config: workerAppConfig, addJob }
 
     if (name === rarityCatalogTaskIdentifiers.REBUILD) {
       await withJobLogs('aggregation', name, job, () => runRarityCatalogRebuildJob(ctx))
@@ -68,8 +68,8 @@ export async function startAggregationWorkerPool(args: {
 
   const w = new Worker(aggregationQueueName, processor, {
     ...clientOpts,
-    concurrency: conc,
-    lockDuration: SCRAPER_LOCK_MS,
+    concurrency,
+    lockDuration: EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS,
     maxStalledCount: 5,
   })
   await w.waitUntilReady()

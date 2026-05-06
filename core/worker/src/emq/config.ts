@@ -1,9 +1,6 @@
 /**
- * Shared worker runtime config. Used by tibia-official (poll), aggregation (rarity / point stats),
- * and tibia-data (boss-chances delay). List/detail delays: `@tibia-true-face/shared` bazaar list/detail ms.
- *
- * `DATABASE_URL`, optional `BAZAAR_SKIP_PAST_BACKFILL`, `BAZAAR_SKIP_RARITY_CATALOG_REBUILD`, `BAZAAR_RARITY_CATALOG_INTERVAL_HOURS`,
- * `BAZAAR_SKIP_POINT_STATS_REBUILD`, `BAZAAR_POINT_STATS_INTERVAL_HOURS`, `BOSS_CHANCES_*`, etc.
+ * Application settings consumed by elephantmq workers ({@link WorkerOptions}, {@link Job} repeat / scheduler).
+ * Env flags: `BAZAAR_SKIP_*`, `BAZAAR_POLL_REPEAT_EVERY_MS`, `BAZAAR_EMQ_*`, `BOSS_CHANCES_*`, `API_WORKER_*_CONCURRENCY`.
  */
 
 function optionalEnvFlag(name: string): boolean {
@@ -17,14 +14,54 @@ function optionalEnvPositiveInt(name: string, defaultValue: number): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : defaultValue
 }
 
-export const BAZAAR_POLL_INTERVAL_MINUTES = 5
+function optionalEnvIntAtLeast(name: string, defaultValue: number, min: number): number {
+  const v = process.env[name]
+  if (v == null || v === '') return defaultValue
+  const n = Number(v)
+  return Number.isFinite(n) ? Math.max(min, Math.floor(n)) : defaultValue
+}
 
-export const bazaarWorkerConfig = {
-  poll: {
-    intervalMinutes: BAZAAR_POLL_INTERVAL_MINUTES,
-    skipServerSaveGuard: false,
-    skipWorldsGuard: false,
-    skipPastBackfill: optionalEnvFlag('BAZAAR_SKIP_PAST_BACKFILL'),
+/** Default bazaar POLL row: `RepeatOptions.every` / JobScheduler `every` (milliseconds). */
+export const BAZAAR_POLL_DEFAULT_REPEAT_EVERY_MS = 5 * 60 * 1000
+
+/**
+ * Default {@link import('elephantmq').WorkerOptions.lockDuration} for long-running scraper handlers
+ * (character trade, wiki, data domains, aggregation).
+ */
+export const EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS = 900_000
+
+export const workerAppConfig = {
+  bazaar: {
+    poll: {
+      /**
+       * JobScheduler repeat interval; passed as elephantmq `RepeatOptions.every` (`BAZAAR_POLL_REPEAT_EVERY_MS`, min 60s).
+       */
+      repeatEveryMs: optionalEnvIntAtLeast(
+        'BAZAAR_POLL_REPEAT_EVERY_MS',
+        BAZAAR_POLL_DEFAULT_REPEAT_EVERY_MS,
+        60_000,
+      ),
+      skipPastBackfill: optionalEnvFlag('BAZAAR_SKIP_PAST_BACKFILL'),
+      skipServerSaveGuard: false,
+      skipWorldsGuard: false,
+    },
+    /** Chunk size when enqueueing many parse jobs (Flow-style bulk adds). */
+    flowProducer: {
+      bulkChunkSize: 100,
+    },
+    /** Subset of elephantmq {@link import('elephantmq').WorkerOptions} for the `bazaar` queue worker. */
+    worker: {
+      limiter: {
+        max: optionalEnvPositiveInt('BAZAAR_EMQ_RATE_LIMIT_MAX', 5),
+        duration: optionalEnvPositiveInt('BAZAAR_EMQ_RATE_LIMIT_DURATION_MS', 10_000),
+      },
+      /** `WorkerOptions.maximumRateLimitDelay`; must cover longest post-403/429 rate-limit sleep (default 120s). */
+      maximumRateLimitDelay: optionalEnvIntAtLeast(
+        'BAZAAR_EMQ_MAX_RATE_LIMIT_DELAY_MS',
+        120_000,
+        1000,
+      ),
+    },
   },
 
   rarityCatalog: {
@@ -37,17 +74,9 @@ export const bazaarWorkerConfig = {
     skip: optionalEnvFlag('BAZAAR_SKIP_POINT_STATS_REBUILD'),
   },
 
-  worker: {
-    /**
-     * Chunk size when enqueueing many parse jobs after a list page (many small `add_job` calls).
-     */
-    flowBulkChunkSize: 100,
-  },
-
   /**
-   * Boss chances: full pipeline from kill statistics + `BOSS_CHANCES_HTTP_DELAY_MS` between GETs.
-   * Scheduling uses {@link nextBossChancesFetchUtcMs} in `@tibia-true-face/shared` (15 min after daily
-   * kill-stat update), not a fixed hours interval.
+   * Boss chances: Tibia Data kill statistics crawl + `BOSS_CHANCES_HTTP_DELAY_MS` between GETs.
+   * Schedule uses cron in `@tibia-true-face/shared`, not `JobScheduler.every`.
    */
   bossChances: {
     skipBootstrap: optionalEnvFlag('BOSS_CHANCES_SKIP_BOOTSTRAP'),

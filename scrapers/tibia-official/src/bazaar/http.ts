@@ -119,6 +119,27 @@ function tibiaFetchOptions(base: RequestInit): TibiaFetchOptions {
   return { ...base, dispatcher: socksDispatcher(socksUrl) }
 }
 
+/** True when `TIBIA_FETCH_PROXY` is non-empty (no scheme validation — avoids throwing while logging). */
+function isTibiaFetchProxyEnvSet(): boolean {
+  const raw = process.env.TIBIA_FETCH_PROXY?.trim()
+  return typeof raw === 'string' && raw.length > 0
+}
+
+/**
+ * Log when Tibia character-trade HTTP fails with 403 or 429 (messages from {@link fetchHtmlIso8859} / {@link postAuctionHtml}).
+ * Includes whether {@link TIBIA_FETCH_PROXY} is configured — does not log the proxy URL.
+ */
+export function logTibiaOfficialBazaarHttpBlocked(err: unknown): void {
+  if (!(err instanceof Error)) return
+  const m = err.message
+  if (!/\bbad status (403|429)\b/.test(m)) return
+  const code = /\b403\b/.test(m) ? '403' : '429'
+  const proxy = isTibiaFetchProxyEnvSet() ? 'on' : 'off'
+  console.warn(
+    `[bazaar] Tibia returned HTTP ${code} (tibia_fetch_proxy=${proxy}) — elephantmq worker will rate-limit backoff`,
+  )
+}
+
 export async function fetchHtmlIso8859(
   url: string,
   options?: FetchHtmlIso8859Options,
