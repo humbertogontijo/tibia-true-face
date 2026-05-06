@@ -1,6 +1,11 @@
 # Tailscale outbound HTTP proxy (Railway / Docker)
 
-This image wraps [`tailscale/tailscale`](https://hub.docker.com/r/tailscale/tailscale) so your containers get an **HTTP proxy on port 3128** whose outbound connections go **through Tailscale**, including via an **[exit node](https://tailscale.com/kb/1103/exit-nodes)** (for example your home Raspberry Pi).
+This image wraps [`tailscale/tailscale`](https://hub.docker.com/r/tailscale/tailscale) so your containers get:
+
+- **HTTP proxy** on **3128** (`TS_OUTBOUND_HTTP_PROXY_LISTEN`)
+- **SOCKS5** on **1080** (`TS_SOCKS5_SERVER`)
+
+Both use the same userspace egress path (including your **[exit node](https://tailscale.com/kb/1103/exit-nodes)**).
 
 Typical layout:
 
@@ -9,6 +14,18 @@ Typical layout:
 3. **Railway private networking**: point the worker at `http://<this-service-hostname>.railway.internal:3128`.
 
 The worker sets `TIBIA_FETCH_PROXY` to that URL (see root `.env.example` and `scrapers/tibia-official/src/bazaar/http.ts`).
+
+### SOCKS5 vs HTTP proxy (debugging)
+
+If **`curl --proxy http://127.0.0.1:3128 https://…`** hangs after TLS Client Hello but **`curl http://…`** works, compare:
+
+```sh
+curl --max-time 15 -vk --socks5-hostname 127.0.0.1:1080 https://example.com/
+```
+
+`Connection refused` on 1080 means **`TS_SOCKS5_SERVER` is not set** in that deployment; this image sets `:1080` by default. Ensure Railway exposes **no accidental override** that clears it.
+
+If SOCKS HTTPS works but HTTP CONNECT does not, prefer SOCKS for the app **only if** your runtime supports `socks5://…` on `fetch` (check Bun docs).
 
 ## Build
 
