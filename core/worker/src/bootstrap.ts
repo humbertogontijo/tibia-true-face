@@ -5,6 +5,7 @@ import { startAggregationWorkerPool } from './aggregation/pool'
 import { bazaarQueueName } from '@tibia-true-face/emq-enqueue'
 import { createEnqueueJob } from './emq/enqueue-job'
 import { emqConnectionOpts } from './emq/emq'
+import { logEmqRuntimeQueueSnapshot } from './emq/emq-startup-log'
 import { createSharedWorkerPgPool } from './emq/shared-pg-pool'
 import { aggregationQueueName } from './aggregation-queue'
 import {
@@ -60,6 +61,11 @@ export async function bootstrapWorkers(
   })
   const tibiaWiki = await startTibiaWikiWorkerPool({
     sharedPgPool,
+  })
+
+  await logEmqRuntimeQueueSnapshot({
+    databaseUrl,
+    queues: producerQueues,
   })
 
   return [
