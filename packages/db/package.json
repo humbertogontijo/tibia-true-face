@@ -9,10 +9,9 @@
     "./schema/*": "./src/schema.ts"
   },
   "scripts": {
-    "backfill-compendium": "bun ./scripts/backfill-compendium.ts",
-    "refresh-rarity-catalog": "bun ./scripts/refresh-rarity-catalog.ts",
     "generate": "drizzle-kit generate",
-    "migrate": "bun --env-file=../../.env ./scripts/repair-drizzle-squash-timestamp.ts && bun --env-file=../../.env ./scripts/run-drizzle-migrate.ts && bun --env-file=../../.env ../../core/worker/scripts/emq-bootstrap.ts",
+    "migrate": "bun --env-file=../../.env ./scripts/run-drizzle-migrate.ts && bun --env-file=../../.env ../../core/worker/scripts/emq-bootstrap.ts",
+    "rebuild:rarity-catalog": "bun --env-file=../../.env ./scripts/rebuild-rarity-catalog.ts",
     "push": "drizzle-kit push",
     "studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit"

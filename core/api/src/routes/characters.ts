@@ -575,6 +575,7 @@ charactersRoutes.get('/characters/:id', async (c) => {
     const outfitKeysForFetch = expandOutfitRarityQueryKeys(
       outfitKeysRaw,
       wikiCatalog.outfits,
+      merged.sex ?? null,
     )
     const itemByTradeKey = new Map<
       string,

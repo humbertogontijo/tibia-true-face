@@ -1,11 +1,13 @@
 import {
   type RarityCatalogMetric,
   type RarityCatalogPctMetric,
+  BAZAAR_CATALOG_RARITY,
+  RARITY_CURATED_DOMAINS,
+  bazaarCatalogDiscreteRarityFromPopulationPct,
   bazaarMountRaritySlug,
   expandCommaSeparatedMountClientIds,
   outfitRarityUnionDbPairsForCatalogSlug,
-  wikiTradeOutfitExactAddonRaritySlugs,
-  wikiTradeOutfitRaritySlugs,
+  wikiTradeOutfitRarityCatalogStorageSlugs,
 } from '@tibia-true-face/shared'
 import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
@@ -186,8 +188,9 @@ export async function liveQuestHolderCountsBySlug(
 }
 
 /**
- * Outfit `rarity_catalog` slugs: filter tiers `lookKey:tier` (**at-least** addon semantics) or exact
- * `primary.e.rawType` (single Tibia `auction_outfits.type`). Pair expansion matches `rebuildRarityCatalog`.
+ * Outfit `rarity_catalog` slugs: filter tiers `id|id:tier` (**at-least** addon semantics) plus exact
+ * `primary:0` only (base look). `primary:1` / `primary:2` are omitted — same holders as `filterLookKey:1` / `:2`.
+ * Legacy `primary.e.raw` still expands via {@link outfitRarityUnionDbPairsForCatalogSlug}.
  */
 export async function liveOutfitHolderCountsBySlug(
   db: Db,
@@ -396,6 +399,192 @@ export async function getRarityPopulationSnapshot(db: Db): Promise<RarityPopulat
   return { totalCharacters, byMetric }
 }
 
+export type RarityCatalogBandCounts = {
+  mythic: number
+  rare: number
+  uncommon: number
+  wider: number
+}
+
+export type RarityCatalogMetricStats = {
+  entries: number
+  bands: RarityCatalogBandCounts
+}
+
+/** Aggregate row counts and bazaar-catalog population-% band histogram per metric (for statistics UI). */
+export type RarityCatalogStats = {
+  totalCharacters: number
+  totalEntries: number
+  byMetric: Record<RarityCatalogMetric, RarityCatalogMetricStats>
+}
+
+function rarityStatsRowsFromExecute(res: unknown): {
+  metric: string
+  entries: number
+  mythic: number
+  rare: number
+  uncommon: number
+  wider: number
+}[] {
+  let list: unknown[] = []
+  if (
+    res &&
+    typeof res === 'object' &&
+    'rows' in res &&
+    Array.isArray((res as { rows: unknown }).rows)
+  ) {
+    list = (res as { rows: unknown[] }).rows
+  } else if (Array.isArray(res)) {
+    list = res
+  } else if (res && typeof res === 'object' && Symbol.iterator in Object(res)) {
+    list = [...(res as Iterable<unknown>)]
+  }
+  const out: {
+    metric: string
+    entries: number
+    mythic: number
+    rare: number
+    uncommon: number
+    wider: number
+  }[] = []
+  for (const row of list) {
+    if (!row || typeof row !== 'object') continue
+    const r = row as Record<string, unknown>
+    const metric = String(r.metric ?? '')
+    const num = (k: string) => {
+      const v = r[k]
+      if (typeof v === 'bigint') return Number(v)
+      if (typeof v === 'number') return v
+      return Number(v ?? 0)
+    }
+    if (!metric) continue
+    out.push({
+      metric,
+      entries: num('entries'),
+      mythic: num('mythic'),
+      rare: num('rare'),
+      uncommon: num('uncommon'),
+      wider: num('wider'),
+    })
+  }
+  return out
+}
+
+/**
+ * Snapshot of `rarity_catalog`: per-metric slug counts and how those slugs split by
+ * {@link BAZAAR_CATALOG_RARITY} bands (same `pct` rule as `getRarityPopulationSnapshot`).
+ */
+export async function getRarityCatalogStats(db: Db): Promise<RarityCatalogStats> {
+  const [totRow] = await db.select({ n: count() }).from(characters)
+  const totalCharacters = Number(totRow?.n ?? 0)
+  const denom = totalCharacters > 0 ? totalCharacters : 1
+
+  const m0 = BAZAAR_CATALOG_RARITY.mythicMaxPopulationPct
+  const m1 = BAZAAR_CATALOG_RARITY.rareMaxPopulationPct
+  const m2 = BAZAAR_CATALOG_RARITY.uncommonMaxPopulationPct
+
+  const res = await db.execute(sql`
+    WITH denom AS (SELECT ${denom}::numeric AS n)
+    SELECT
+      rc.metric::text AS metric,
+      count(*)::int AS entries,
+      count(*) FILTER (
+        WHERE (100.0 * rc.holder_count / (SELECT n FROM denom)) <= ${m0}
+      )::int AS mythic,
+      count(*) FILTER (
+        WHERE (100.0 * rc.holder_count / (SELECT n FROM denom)) > ${m0}
+          AND (100.0 * rc.holder_count / (SELECT n FROM denom)) <= ${m1}
+      )::int AS rare,
+      count(*) FILTER (
+        WHERE (100.0 * rc.holder_count / (SELECT n FROM denom)) > ${m1}
+          AND (100.0 * rc.holder_count / (SELECT n FROM denom)) <= ${m2}
+      )::int AS uncommon,
+      count(*) FILTER (
+        WHERE (100.0 * rc.holder_count / (SELECT n FROM denom)) > ${m2}
+      )::int AS wider
+    FROM rarity_catalog rc
+    GROUP BY rc.metric
+  `)
+
+  const emptyBands = (): RarityCatalogBandCounts => ({
+    mythic: 0,
+    rare: 0,
+    uncommon: 0,
+    wider: 0,
+  })
+
+  const byMetric = Object.create(null) as Record<RarityCatalogMetric, RarityCatalogMetricStats>
+  for (const m of RARITY_CURATED_DOMAINS) {
+    byMetric[m] = { entries: 0, bands: emptyBands() }
+  }
+
+  let totalEntries = 0
+  for (const row of rarityStatsRowsFromExecute(res)) {
+    const m = row.metric as RarityCatalogMetric
+    if (!(m in byMetric)) continue
+    totalEntries += row.entries
+    byMetric[m] = {
+      entries: row.entries,
+      bands: {
+        mythic: row.mythic,
+        rare: row.rare,
+        uncommon: row.uncommon,
+        wider: row.wider,
+      },
+    }
+  }
+
+  return { totalCharacters, totalEntries, byMetric }
+}
+
+export type RarityCatalogItemRow = {
+  slug: string
+  populationPct: number
+  band: ReturnType<typeof bazaarCatalogDiscreteRarityFromPopulationPct>
+}
+
+/** Every `rarity_catalog` row with global % and discrete bazaar band (rarest-first per metric). */
+export type RarityCatalogItemsPayload = {
+  totalCharacters: number
+  byMetric: Record<RarityCatalogMetric, RarityCatalogItemRow[]>
+}
+
+export async function getRarityCatalogItems(db: Db): Promise<RarityCatalogItemsPayload> {
+  const [totRow] = await db.select({ n: count() }).from(characters)
+  const totalCharacters = Number(totRow?.n ?? 0)
+  const denom = totalCharacters > 0 ? totalCharacters : 1
+
+  const rows = await db
+    .select({
+      metric: rarityCatalog.metric,
+      slug: rarityCatalog.slug,
+      holderCount: rarityCatalog.holderCount,
+    })
+    .from(rarityCatalog)
+
+  const byMetric = Object.create(null) as Record<RarityCatalogMetric, RarityCatalogItemRow[]>
+  for (const m of RARITY_CURATED_DOMAINS) {
+    byMetric[m] = []
+  }
+
+  for (const r of rows) {
+    const m = r.metric as RarityCatalogMetric
+    if (!(m in byMetric)) continue
+    const populationPct = (100 * Number(r.holderCount)) / denom
+    byMetric[m].push({
+      slug: r.slug,
+      populationPct,
+      band: bazaarCatalogDiscreteRarityFromPopulationPct(populationPct),
+    })
+  }
+
+  for (const m of RARITY_CURATED_DOMAINS) {
+    byMetric[m].sort((a, b) => a.populationPct - b.populationPct || a.slug.localeCompare(b.slug))
+  }
+
+  return { totalCharacters, byMetric }
+}
+
 /** Client shape used inside `transaction` (same query API as {@link Db}). */
 type RarityCatalogRebuildTx = {
   delete: Db['delete']
@@ -557,10 +746,7 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
     ])
 
     const wiki = getPublicWikiCatalog()
-    const outfitSlugs = [
-      ...wikiTradeOutfitRaritySlugs(wiki.outfits),
-      ...wikiTradeOutfitExactAddonRaritySlugs(wiki.outfits),
-    ]
+    const outfitSlugs = wikiTradeOutfitRarityCatalogStorageSlugs(wiki.outfits)
     const expanded: { slug: string; lookTypeId: string; type: number }[] = []
     for (const slug of outfitSlugs) {
       const pairs = outfitRarityUnionDbPairsForCatalogSlug(slug, wiki.outfits)

@@ -36,6 +36,13 @@ export {
   type RarityCatalogPctMetric,
   getRarityPopulationSnapshot,
   type RarityPopulationSnapshot,
+  getRarityCatalogStats,
+  getRarityCatalogItems,
+  type RarityCatalogStats,
+  type RarityCatalogBandCounts,
+  type RarityCatalogMetricStats,
+  type RarityCatalogItemsPayload,
+  type RarityCatalogItemRow,
 } from './rarityCatalog'
 export { hashAuctionHtml } from './auctionHtml'
 export { rebuildPointStats } from './pointStatsRebuild'

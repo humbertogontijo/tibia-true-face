@@ -26,6 +26,10 @@ export {
   type AchievementCategoryInput,
 } from './catalog/achievementCategory'
 export {
+  displayNameForRarityCatalogEntry,
+} from './catalog/rarityCatalogDisplayName'
+export {
+  auctionOutfitDbTypesForExactAddonCatalog,
   auctionOutfitDbTypesForTierFilter,
   buildOutfitTierHolderMapFromAuctionRawCounts,
   canonicalLookKeyFromOutfitRow,
@@ -37,6 +41,7 @@ export {
   outfitRarityAllLookIdsForRow,
   outfitRarityCatalogSlugFromAnyLookKey,
   outfitRarityExactCatalogSlugFromLookKey,
+  outfitRarityFilterLookKeyFromWikiRow,
   outfitRarityPrimaryLookIdForRow,
   outfitRarityTintPrimaryMaleLookId,
   outfitRarityUnionDbPairsForCatalogSlug,
@@ -48,6 +53,7 @@ export {
   parseOutfitRaritySlug,
   splitRawOutfitHolderCountsBySex,
   tradeWikiOutfitsAtMostCombinedTier0Pct,
+  wikiTradeOutfitRarityCatalogStorageSlugs,
   wikiTradeOutfitExactAddonRaritySlugs,
   wikiTradeOutfitRaritySlugs,
   type LookTypeWikiSex,
@@ -67,4 +73,5 @@ export * from './bossTracker'
 export * from './characterProvenance'
 export * from './api/publicCharacter'
 export * from './api/pointStatsSnapshot'
+export * from './api/rarityCatalogStats'
 export * from './pointStats'

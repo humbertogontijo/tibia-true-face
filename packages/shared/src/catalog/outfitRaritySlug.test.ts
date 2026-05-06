@@ -7,6 +7,7 @@ import {
   normalizeOutfitLookTypeIdForWikiMatch,
   outfitFilterCombinedRarityPct,
   outfitRarityExactCatalogSlugFromLookKey,
+  outfitRarityFilterLookKeyFromWikiRow,
   outfitRarityUnionDbPairsForCatalogSlug,
   outfitRarityUnionDbPairsForExactAddonSlug,
   outfitRarityUnionDbPairsForFilterKey,
@@ -67,6 +68,26 @@ describe('normalizeOutfitLookTypeIdForWikiMatch', () => {
   })
 })
 
+describe('outfitRarityFilterLookKeyFromWikiRow', () => {
+  test('duplicates single look id for filter slug base', () => {
+    const row: OutfitCatalogEntry = {
+      name: 'Solo',
+      male_id: '900',
+      female_id: '',
+      primarytype: null,
+      premium: null,
+      achievement: null,
+      bought: null,
+    }
+    expect(outfitRarityFilterLookKeyFromWikiRow(row)).toBe('900|900')
+  })
+
+  test('joins two distinct ids', () => {
+    const row = mageSummonerWiki[0]!
+    expect(outfitRarityFilterLookKeyFromWikiRow(row)).toBe('130|138')
+  })
+})
+
 describe('outfitRarityWikiRowForLookTypeId', () => {
   test('matches wiki female_id when input has leading zeros', () => {
     const row = outfitRarityWikiRowForLookTypeId('0141', mageSummonerWiki)
@@ -77,8 +98,12 @@ describe('outfitRarityWikiRowForLookTypeId', () => {
 describe('outfitRarityExactCatalogSlugFromLookKey', () => {
   test('resolves leading-zero listing key to exact slug', () => {
     expect(outfitRarityExactCatalogSlugFromLookKey('0141:2', mageSummonerWiki)).toBe(
-      '133.e.2',
+      '133:2',
     )
+  })
+
+  test('addon 3 has no exact slug', () => {
+    expect(outfitRarityExactCatalogSlugFromLookKey('130:3', mageSummonerWiki)).toBeNull()
   })
 })
 
@@ -94,6 +119,13 @@ describe('parseOutfitRaritySlug', () => {
     expect(parseOutfitRaritySlug('430|431:2')).toEqual({
       lookTypeIds: ['430', '431'],
       tier: 2,
+    })
+  })
+
+  test('duplicate id filter key', () => {
+    expect(parseOutfitRaritySlug('900|900:1')).toEqual({
+      lookTypeIds: ['900', '900'],
+      tier: 1,
     })
   })
 })
@@ -113,15 +145,24 @@ describe('splitRawOutfitHolderCountsBySex', () => {
 })
 
 describe('outfitRarityUnionDbPairsForCatalogSlug', () => {
-  test('dispatches exact-addon slugs', () => {
-    expect(outfitRarityUnionDbPairsForCatalogSlug('130.e.2', mageSummonerWiki)).toEqual([
-      { lookTypeId: '130', type: 2 },
-      { lookTypeId: '138', type: 2 },
-    ])
+  test('dispatches legacy exact-addon slugs with type fold for addon 2', () => {
+    const pairs = outfitRarityUnionDbPairsForCatalogSlug('130.e.2', mageSummonerWiki)
+    const keys = new Set(pairs.map((p) => `${p.lookTypeId}:${p.type}`))
+    expect(keys.has('130:2')).toBe(true)
+    expect(keys.has('130:3')).toBe(true)
+    expect(keys.has('138:2')).toBe(true)
+    expect(keys.has('138:3')).toBe(true)
   })
 
-  test('dispatches filter-tier slugs', () => {
-    const pairs = outfitRarityUnionDbPairsForCatalogSlug('130:0', mageSummonerWiki)
+  test('dispatches colon exact slugs', () => {
+    const pairs = outfitRarityUnionDbPairsForCatalogSlug('130:2', mageSummonerWiki)
+    const keys = new Set(pairs.map((p) => `${p.lookTypeId}:${p.type}`))
+    expect(keys.has('130:2')).toBe(true)
+    expect(keys.has('130:3')).toBe(true)
+  })
+
+  test('dispatches filter-tier slugs with pipe look key', () => {
+    const pairs = outfitRarityUnionDbPairsForCatalogSlug('130|138:0', mageSummonerWiki)
     const keys = new Set(pairs.map((p) => `${p.lookTypeId}:${p.type}`))
     expect(keys.has('130:0')).toBe(true)
     expect(keys.has('138:0')).toBe(true)
@@ -129,18 +170,34 @@ describe('outfitRarityUnionDbPairsForCatalogSlug', () => {
 })
 
 describe('outfitRarityUnionDbPairsForExactAddonSlug', () => {
-  test('uses single addon type per look id', () => {
+  test('folds type 3 into addon 2 (legacy .e.2)', () => {
     const pairs = outfitRarityUnionDbPairsForExactAddonSlug('130.e.2', mageSummonerWiki)
+    const keys = new Set(pairs.map((p) => `${p.lookTypeId}:${p.type}`))
+    expect(keys.has('130:2')).toBe(true)
+    expect(keys.has('130:3')).toBe(true)
+    expect(keys.has('138:2')).toBe(true)
+    expect(keys.has('138:3')).toBe(true)
+  })
+
+  test('folds type 3 into addon 1', () => {
+    const pairs = outfitRarityUnionDbPairsForExactAddonSlug('130:1', mageSummonerWiki)
+    const keys = new Set(pairs.map((p) => `${p.lookTypeId}:${p.type}`))
+    expect(keys.has('130:1')).toBe(true)
+    expect(keys.has('130:3')).toBe(true)
+  })
+
+  test('addon 0 is type 0 only', () => {
+    const pairs = outfitRarityUnionDbPairsForExactAddonSlug('130:0', mageSummonerWiki)
     expect(pairs).toEqual([
-      { lookTypeId: '130', type: 2 },
-      { lookTypeId: '138', type: 2 },
+      { lookTypeId: '130', type: 0 },
+      { lookTypeId: '138', type: 0 },
     ])
   })
 })
 
 describe('outfitRarityUnionDbPairsForFilterKey', () => {
   test('unions male and female look ids for tier filter', () => {
-    const pairs = outfitRarityUnionDbPairsForFilterKey('130:0', mageSummonerWiki)
+    const pairs = outfitRarityUnionDbPairsForFilterKey('130|138:0', mageSummonerWiki)
     const keys = new Set(pairs.map((p) => `${p.lookTypeId}:${p.type}`))
     expect(keys.has('130:0')).toBe(true)
     expect(keys.has('138:0')).toBe(true)
@@ -149,19 +206,51 @@ describe('outfitRarityUnionDbPairsForFilterKey', () => {
   })
 
   test('tier 2 includes raw types 2 and 3', () => {
-    const pairs = outfitRarityUnionDbPairsForFilterKey('130:2', mageSummonerWiki)
+    const pairs = outfitRarityUnionDbPairsForFilterKey('130|138:2', mageSummonerWiki)
     const typeSet = new Set(pairs.map((p) => `${p.lookTypeId}:${p.type}`))
     expect(typeSet.has('130:2')).toBe(true)
     expect(typeSet.has('130:3')).toBe(true)
     expect(typeSet.has('138:2')).toBe(true)
     expect(typeSet.has('138:3')).toBe(true)
   })
+
+  test('dedupes id|id single-look filter key', () => {
+    const wiki: OutfitCatalogEntry[] = [
+      {
+        name: 'Solo',
+        male_id: '900',
+        female_id: '',
+        primarytype: null,
+        premium: null,
+        achievement: null,
+        bought: null,
+      },
+    ]
+    const pairs = outfitRarityUnionDbPairsForFilterKey('900|900:1', wiki)
+    const ids = new Set(pairs.map((p) => p.lookTypeId))
+    expect(ids.size).toBe(1)
+    expect(pairs.some((p) => p.lookTypeId === '900' && p.type === 1)).toBe(true)
+  })
 })
 
 describe('expandOutfitRarityQueryKeys', () => {
-  test('maps listing look+raw type to exact-addon catalog slugs', () => {
+  test('maps listing look+raw type to catalog slugs (filter 1/2, exact 0)', () => {
     const keys = expandOutfitRarityQueryKeys(['138:0', '130:1'], mageSummonerWiki)
-    expect(keys.sort()).toEqual(['130.e.0', '130.e.1'].sort())
+    expect(keys.sort()).toEqual(['130:0', '130|138:1'].sort())
+  })
+
+  test('listing type 3 expands to filter-tier :1 and :2', () => {
+    const keys = expandOutfitRarityQueryKeys(['138:3'], mageSummonerWiki)
+    expect(keys.sort()).toEqual(['130|138:1', '130|138:2'].sort())
+  })
+
+  test('female Mage/Summoner tint uses paired outfit filter keys', () => {
+    expect(expandOutfitRarityQueryKeys(['138:1'], mageSummonerWiki, 'female').sort()).toEqual(
+      ['133|141:1'].sort(),
+    )
+    expect(expandOutfitRarityQueryKeys(['138:1'], mageSummonerWiki, 'male').sort()).toEqual(
+      ['130|138:1'].sort(),
+    )
   })
 })
 
@@ -171,13 +260,21 @@ describe('parseOutfitExactAddonCatalogSlug', () => {
       primary: '130',
       rawAddon: 2,
     })
-    expect(parseOutfitExactAddonCatalogSlug('430:2')).toBeNull()
+  })
+
+  test('parses primary:addon', () => {
+    expect(parseOutfitExactAddonCatalogSlug('430:2')).toEqual({
+      primary: '430',
+      rawAddon: 2,
+    })
+    expect(parseOutfitExactAddonCatalogSlug('130|138:2')).toBeNull()
+    expect(parseOutfitExactAddonCatalogSlug('130:3')).toBeNull()
   })
 })
 
 describe('outfitFilterCombinedRarityPct', () => {
-  test('combined slug reads unified male-key population', () => {
-    const outfit = { '430:0': 8 }
+  test('combined slug reads filter-key population', () => {
+    const outfit = { '430|431:0': 8 }
     const wiki: OutfitCatalogEntry[] = [
       {
         name: 'Test',
@@ -192,10 +289,10 @@ describe('outfitFilterCombinedRarityPct', () => {
     expect(outfitFilterCombinedRarityPct('430|431:0', outfit, wiki)).toBe(8)
   })
 
-  test('female tint swaps Mage vs Summoner lookup only', () => {
+  test('female tint swaps Mage vs Summoner filter slugs', () => {
     const outfit: Record<string, number> = {
-      '130:0': 10,
-      '133:0': 20,
+      '130|138:0': 10,
+      '133|141:0': 20,
     }
     expect(
       outfitFilterCombinedRarityPct('130|138:0', outfit, mageSummonerWiki, 'male'),

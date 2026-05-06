@@ -9,6 +9,25 @@ export const BAZAAR_CATALOG_RARITY = {
   uncommonMaxPopulationPct: 4,
 } as const
 
+/** Discrete bucket for a single catalog entry from its global population % (non-overlapping). */
+export type BazaarCatalogDiscreteRarity = 'mythic' | 'rare' | 'uncommon' | 'wider'
+
+/**
+ * Classify global population % into mythic / rare / uncommon / wider using
+ * {@link BAZAAR_CATALOG_RARITY} max-%-per-band rules (same as statistics `rarity_catalog` buckets).
+ */
+export function bazaarCatalogDiscreteRarityFromPopulationPct(
+  populationPct: number,
+): BazaarCatalogDiscreteRarity {
+  const { mythicMaxPopulationPct, rareMaxPopulationPct, uncommonMaxPopulationPct } =
+    BAZAAR_CATALOG_RARITY
+  if (!Number.isFinite(populationPct)) return 'wider'
+  if (populationPct <= mythicMaxPopulationPct) return 'mythic'
+  if (populationPct <= rareMaxPopulationPct) return 'rare'
+  if (populationPct <= uncommonMaxPopulationPct) return 'uncommon'
+  return 'wider'
+}
+
 export type BazaarCatalogRarityBand = 'mythic' | 'rare' | 'uncommon'
 
 const BAZAAR_CATALOG_RARITY_BAND_SET = new Set<string>(['mythic', 'rare', 'uncommon'])

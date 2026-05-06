@@ -1,7 +1,10 @@
 import type { CharacterCardModel } from '@/components/character-card-types'
 import type { BazaarAuctionListCharacter } from '@/lib/characterProfileTypes'
 import type { BazaarListFilters } from '@/lib/bazaar-auctions-query'
-import type { OutfitCatalogEntry } from '@tibia-true-face/shared'
+import {
+  type OutfitCatalogEntry,
+  outfitRarityFilterLookKeyFromWikiRow,
+} from '@tibia-true-face/shared'
 
 export type BazaarAuctionRow = {
   auctionId: number
@@ -23,25 +26,8 @@ export function buildOutfitPickItems(
   const seen = new Set<string>()
   const rows: { slug: string; name: string }[] = []
   for (const o of outfits) {
-    const baseIds = [
-      ...new Set(
-        [o.male_id, o.female_id].filter((x): x is string => Boolean(x)),
-      ),
-    ].sort((a, b) => {
-      const na = Number(a)
-      const nb = Number(b)
-      if (
-        Number.isFinite(na) &&
-        Number.isFinite(nb) &&
-        String(na) === a &&
-        String(nb) === b
-      ) {
-        return na - nb
-      }
-      return a.localeCompare(b)
-    })
-    if (baseIds.length === 0) continue
-    const lookKey = baseIds.join('|')
+    const lookKey = outfitRarityFilterLookKeyFromWikiRow(o)
+    if (!lookKey) continue
     for (let tier = 0; tier <= 3; tier++) {
       const slug = `${lookKey}:${tier}`
       if (seen.has(slug)) continue

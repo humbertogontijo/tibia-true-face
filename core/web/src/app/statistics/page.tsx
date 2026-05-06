@@ -4,14 +4,21 @@ import {
   type BazaarVocationSlug,
   type PointStatMetric,
   POINT_STAT_METRICS,
+  type RarityCatalogMetric,
   isBazaarVocationSlug,
   pointStatsDistributionResponseSchema,
   pointStatsFiltersResponseSchema,
   pointStatsLeadersResponseSchema,
   pointStatsSummarySchema,
+  rarityCatalogItemsResponseSchema,
 } from '@tibia-true-face/shared'
 import { getServerApiOrigin } from '@/lib/server/api-origin'
-import { buildStatisticsSearchParams, STATISTICS_LEADER_PAGE_SIZE } from './build-statistics-qs'
+import {
+  buildStatisticsSearchParams,
+  parseCatalogDomainFromQuery,
+  STATISTICS_LEADER_PAGE_SIZE,
+  type StatisticsFocus,
+} from './build-statistics-qs'
 import { StatisticsEmpty } from './statistics-empty'
 import { StatisticsHub } from './statistics-hub'
 
@@ -24,11 +31,10 @@ function firstQuery(
   return Array.isArray(v) ? v[0] : v
 }
 
-function parsePointStat(raw: string | undefined): PointStatMetric {
-  if (raw && (POINT_STAT_METRICS as readonly string[]).includes(raw)) {
-    return raw as PointStatMetric
-  }
-  return 'achievement'
+/** `stat` only when present in the URL (legacy deep links use ?stat=). */
+function pointStatFromUrlOnly(raw: string | undefined): PointStatMetric | null {
+  if (raw == null || raw === '') return null
+  return (POINT_STAT_METRICS as readonly string[]).includes(raw) ? (raw as PointStatMetric) : null
 }
 
 function parseOffset(raw: string | undefined): number {
@@ -50,6 +56,22 @@ function vocationAllowlisted(
   const slug = allowlisted(raw, list)
   return slug != null && isBazaarVocationSlug(slug) ? slug : null
 }
+
+function parseFocus(
+  sp: Record<string, string | string[] | undefined>,
+  statFromUrl: PointStatMetric | null,
+): StatisticsFocus {
+  const f = firstQuery(sp, 'focus')
+  if (f === 'points') return 'points'
+  if (f === 'catalog') return 'catalog'
+  if (parseCatalogDomainFromQuery(firstQuery(sp, 'domain')) != null) return 'catalog'
+  if (statFromUrl != null) return 'points'
+  if (firstQuery(sp, 'world')) return 'points'
+  if (firstQuery(sp, 'vocation')) return 'points'
+  if (parseOffset(firstQuery(sp, 'offset')) > 0) return 'points'
+  return 'catalog'
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale()
   const t = await getTranslations({ locale, namespace: 'statisticsPage' })
@@ -66,8 +88,12 @@ export default async function StatisticsPage({
 }) {
   const sp = await searchParams
   const base = getServerApiOrigin()
-  const stat = parsePointStat(firstQuery(sp, 'stat'))
+  const statFromUrl = pointStatFromUrlOnly(firstQuery(sp, 'stat'))
+  const focus = parseFocus(sp, statFromUrl)
+  const stat = statFromUrl ?? 'achievement'
   const offset = parseOffset(firstQuery(sp, 'offset'))
+  const catalogDomain: RarityCatalogMetric =
+    parseCatalogDomainFromQuery(firstQuery(sp, 'domain')) ?? 'achievement'
 
   const filterRes = await fetch(`${base}/api/statistics/filters`, { cache: 'no-store' })
   if (!filterRes.ok) {
@@ -81,6 +107,31 @@ export default async function StatisticsPage({
   const f = filterParsed.data
   const world = allowlisted(firstQuery(sp, 'world') ?? null, f.worlds)
   const vocation = vocationAllowlisted(firstQuery(sp, 'vocation') ?? null, f.vocations)
+
+  if (focus === 'catalog') {
+    const itemsRes = await fetch(`${base}/api/statistics/rarity-catalog-items`, { cache: 'no-store' })
+    const itemsBody = await itemsRes.json().catch(() => null)
+    const itemsParsed =
+      itemsRes.ok && itemsBody != null
+        ? rarityCatalogItemsResponseSchema.safeParse(itemsBody)
+        : { success: false as const }
+    const rarityCatalogItems = itemsParsed.success ? itemsParsed.data : null
+
+    return (
+      <StatisticsHub
+        focus="catalog"
+        filters={{
+          worlds: f.worlds,
+          vocations: f.vocations,
+          asOf: f.asOf,
+          runId: f.runId,
+        }}
+        query={{ catalogDomain, stat, world, vocation, offset }}
+        rarityCatalogItems={rarityCatalogItems}
+        pointStats={null}
+      />
+    )
+  }
 
   const sumQs = new URLSearchParams()
   if (world) sumQs.set('world', world)
@@ -97,7 +148,14 @@ export default async function StatisticsPage({
     }),
     fetch(`${base}/api/statistics/leaders?${leadersQs.toString()}`, { cache: 'no-store' }),
     fetch(
-      `${base}/api/statistics/distribution?${buildStatisticsSearchParams({ stat, world, vocation, offset: 0 })}`,
+      `${base}/api/statistics/distribution?${buildStatisticsSearchParams({
+        focus: 'points',
+        catalogDomain,
+        stat,
+        world,
+        vocation,
+        offset: 0,
+      })}`,
       { cache: 'no-store' },
     ),
   ])
@@ -105,11 +163,7 @@ export default async function StatisticsPage({
   if (!sumRes.ok || !leadRes.ok || !distRes.ok) {
     return <StatisticsEmpty />
   }
-  const [sumBody, leadBody, distBody] = await Promise.all([
-    sumRes.json(),
-    leadRes.json(),
-    distRes.json(),
-  ])
+  const [sumBody, leadBody, distBody] = await Promise.all([sumRes.json(), leadRes.json(), distRes.json()])
   const sumParsed = pointStatsSummarySchema.safeParse(sumBody)
   const leadParsed = pointStatsLeadersResponseSchema.safeParse(leadBody)
   const distParsed = pointStatsDistributionResponseSchema.safeParse(distBody)
@@ -119,16 +173,20 @@ export default async function StatisticsPage({
 
   return (
     <StatisticsHub
-      summary={sumParsed.data}
-      leaders={leadParsed.data}
-      distribution={distParsed.data}
+      focus="points"
       filters={{
         worlds: f.worlds,
         vocations: f.vocations,
         asOf: f.asOf,
         runId: f.runId,
       }}
-      query={{ stat, world, vocation, offset }}
+      query={{ catalogDomain, stat, world, vocation, offset }}
+      rarityCatalogItems={null}
+      pointStats={{
+        summary: sumParsed.data,
+        leaders: leadParsed.data,
+        distribution: distParsed.data,
+      }}
     />
   )
 }

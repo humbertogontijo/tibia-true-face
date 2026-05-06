@@ -6,6 +6,8 @@ import {
   getPointStatsLeaders,
   getPointStatsSummary,
   getPointStatWorldsForCharacters,
+  getRarityCatalogStats,
+  getRarityCatalogItems,
 } from '@tibia-true-face/db'
 import { pointStatsRun } from '@tibia-true-face/db/schema'
 import { POINT_STAT_METRICS, isBazaarVocationSlug, type PointStatMetric } from '@tibia-true-face/shared'
@@ -29,6 +31,18 @@ statisticsRoutes.get('/statistics/summary', async (c) => {
   if (s == null) return c.json({ error: 'no_point_stats' }, 404)
   c.header('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300')
   return c.json(s)
+})
+
+statisticsRoutes.get('/statistics/rarity-catalog', async (c) => {
+  const stats = await getRarityCatalogStats(db)
+  c.header('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300')
+  return c.json(stats)
+})
+
+statisticsRoutes.get('/statistics/rarity-catalog-items', async (c) => {
+  const payload = await getRarityCatalogItems(db)
+  c.header('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=300')
+  return c.json(payload)
 })
 
 statisticsRoutes.get('/statistics/filters', async (c) => {

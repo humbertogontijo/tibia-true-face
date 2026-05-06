@@ -2,7 +2,6 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignore": [
     "core/web/scripts/compare-messages.mjs",
-    "packages/db/scripts/refresh-compendium-population.ts",
     "packages/db/src/ingestInvariants.ts",
     "references/**",
     "modules/open-tibia-library/**"

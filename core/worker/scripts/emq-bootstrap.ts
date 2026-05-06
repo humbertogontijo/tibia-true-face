@@ -77,21 +77,28 @@ try {
   if (!workerAppConfig.rarityCatalog.skip) {
     await enqueueOnQueues(queues, rarityCatalogTaskIdentifiers.REBUILD, {}, {
       queueName: aggregationQueueName,
-      jobKey: 'rarity_catalog_rebuild_scheduler',
+      /** Distinct from repeatable scheduler `jobKey` so this one-off run is not deduped away. */
+      jobKey: 'rarity_catalog_rebuild_bootstrap',
       jobKeyMode: 'replace',
       runAt: new Date(),
       maxAttempts: aggregationSharedJobOpts.maxAttempts,
     })
+    console.log('[emq-bootstrap] enqueued rarity_catalog_rebuild (bootstrap, immediate)')
+  } else {
+    console.log('[emq-bootstrap] skip rarity_catalog_rebuild (BAZAAR_SKIP_RARITY_CATALOG_REBUILD)')
   }
 
   if (!workerAppConfig.pointStats.skip) {
     await enqueueOnQueues(queues, pointStatsTaskIdentifiers.REBUILD, {}, {
       queueName: aggregationQueueName,
-      jobKey: 'point_stats_rebuild_scheduler',
+      jobKey: 'point_stats_rebuild_bootstrap',
       jobKeyMode: 'replace',
       runAt: new Date(),
       maxAttempts: aggregationSharedJobOpts.maxAttempts,
     })
+    console.log('[emq-bootstrap] enqueued point_stats_rebuild (bootstrap, immediate)')
+  } else {
+    console.log('[emq-bootstrap] skip point_stats_rebuild (BAZAAR_SKIP_POINT_STATS_REBUILD)')
   }
 
   for (const d of TIBIA_DATA_DOMAIN_IDS) {

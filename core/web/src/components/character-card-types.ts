@@ -55,7 +55,7 @@ export type CharacterCardCompactLayoutProps = {
    */
   outfitPreview?: CharacterCardOutfitPreviewMode
   /**
-   * Bazaar / modal: rarity ring around trade outfit preview (exact-addon population %).
+   * Bazaar / modal: rarity ring around trade outfit preview (filter-tier % for addons 1–3; exact `primary:0` for base).
    * When omitted, no ring.
    */
   outfitRarityPopulationPct?: number | null

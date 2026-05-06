@@ -4,8 +4,7 @@ import {
   bazaarItemTradeRarityEligible,
   bazaarMountRaritySlug,
   bazaarTradeItemKey,
-  wikiTradeOutfitExactAddonRaritySlugs,
-  wikiTradeOutfitRaritySlugs,
+  wikiTradeOutfitRarityCatalogStorageSlugs,
 } from '@tibia-true-face/shared'
 import type { DomainRarityPopulationSnapshot } from '@/lib/domain-rarity-population-types'
 
@@ -43,10 +42,7 @@ export function collectWikiKeysForRarityMetric(
         .map((m) => bazaarMountRaritySlug(m))
         .filter((x): x is string => Boolean(x))
     case 'outfit':
-      return [
-        ...wikiTradeOutfitRaritySlugs(tradeOutfits(catalog)),
-        ...wikiTradeOutfitExactAddonRaritySlugs(tradeOutfits(catalog)),
-      ]
+      return wikiTradeOutfitRarityCatalogStorageSlugs(tradeOutfits(catalog))
     default: {
       const _x: never = metric
       return _x

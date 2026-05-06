@@ -25,7 +25,7 @@ export async function registerJobSchedulers(
         ...(item.options.priority !== undefined
           ? { priority: item.options.priority }
           : {}),
-        ...('every' in item && item.options.jobKey
+        ...(item.options.jobKey
           ? {
               deduplication: {
                 id: item.options.jobKey,
