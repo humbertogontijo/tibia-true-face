@@ -4,7 +4,7 @@
  *
  * Domain / wiki jobs: immediate `add` with the same deduplication keys as repeatable schedulers
  * (`replace`) so each `db:migrate` triggers an immediate run. **Recurring** scheduling comes from
- * `JobScheduler` in each worker pool (see `emq/register-cron-schedulers.ts`).
+ * `JobScheduler` in each worker pool (see `emq/register-cron-schedulers.ts`), including bazaar poll (`every`).
  */
 import { getDatabaseUrl } from '@tibia-true-face/db'
 import { TIBIA_DATA_DOMAIN_IDS, TIBIA_WIKI_DOMAIN_IDS } from '@tibia-true-face/shared'
@@ -61,7 +61,8 @@ await Promise.all(Object.values(queues).map((q) => q.waitUntilReady()))
 try {
   await enqueueOnQueues(queues, bazaarTaskIdentifiers.POLL, {}, {
     queueName: bazaarQueueName,
-    jobKey: 'bazaar_poll_boot',
+    jobKey: 'bazaar_poll_scheduled',
+    jobKeyMode: 'replace',
     priority: bazaarJobPriority.POLL,
     maxAttempts: bazaarSharedJobOpts.maxAttempts,
   })

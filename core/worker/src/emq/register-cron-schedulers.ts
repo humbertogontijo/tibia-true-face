@@ -11,15 +11,27 @@ export async function registerEmqCronSchedulers(
   const scheduler = await queue.jobScheduler
   for (const item of items) {
     if (item.options.queueName !== queue.name) continue
+    const repeatOpts =
+      'repeatEveryMs' in item
+        ? { every: item.repeatEveryMs, tz: 'UTC' as const }
+        : { pattern: item.match, tz: 'UTC' as const }
     await scheduler.upsertJobScheduler(
       item.identifier,
-      { pattern: item.match, tz: 'UTC' },
+      repeatOpts,
       item.task,
       {},
       {
         attempts: item.options.maxAttempts ?? 3,
         ...(item.options.priority !== undefined
           ? { priority: item.options.priority }
+          : {}),
+        ...('repeatEveryMs' in item && item.options.jobKey
+          ? {
+              deduplication: {
+                id: item.options.jobKey,
+                ...(item.options.jobKeyMode === 'replace' ? { replace: true } : {}),
+              },
+            }
           : {}),
       },
       { override: true },

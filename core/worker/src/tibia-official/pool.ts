@@ -23,7 +23,8 @@ import { superviseWorker } from '../worker-supervisor'
 import { runPastPollJob } from './jobs/past-poll'
 import { runParseJob } from './jobs/parse'
 import { runPollJob } from './jobs/poll'
-import { scheduleNextPoll } from './schedule-next-poll'
+import { registerEmqCronSchedulers } from '../emq/register-cron-schedulers'
+import { buildBazaarPollCronItem } from '../emq/scraper-cron-items'
 
 const SCRAPER_LOCK_MS = 900_000
 
@@ -58,7 +59,11 @@ export async function startTibiaOfficialWorkerPool(args: {
   })
 
   const clientOpts = emqConnectionOpts(sharedPgPool)
-  void new Queue(bazaarQueueName, clientOpts)
+  const q = new Queue(bazaarQueueName, clientOpts)
+  await q.waitUntilReady()
+  await registerEmqCronSchedulers(q, [
+    buildBazaarPollCronItem(bazaarWorkerConfig.poll.intervalMinutes),
+  ])
 
   const processor: Processor = async (job: Job) => {
     const name = job.name
@@ -71,9 +76,7 @@ export async function startTibiaOfficialWorkerPool(args: {
         job,
         async () => {
           await waitForBazaarTibiaHttpCooldown()
-          const out = await runPollJob(ctx)
-          await scheduleNextPoll(addJob, bazaarWorkerConfig.poll.intervalMinutes)
-          return out
+          return await runPollJob(ctx)
         },
         { afterJobError: onBazaarTibiaHttpBlockedError },
       )

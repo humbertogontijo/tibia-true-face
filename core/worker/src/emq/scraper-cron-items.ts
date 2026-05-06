@@ -9,6 +9,12 @@ import {
 import { tibiaDataDomainSchedules } from '@tibia-true-face/tibia-data'
 import { tibiaWikiDomainSchedules } from '@tibia-true-face/tibia-wiki'
 import {
+  bazaarJobPriority,
+  bazaarQueueName,
+  bazaarSharedJobOpts,
+  bazaarTaskIdentifiers,
+} from '@tibia-true-face/emq-enqueue'
+import {
   aggregationQueueName,
   aggregationSharedJobOpts,
   pointStatsTaskIdentifiers,
@@ -25,10 +31,8 @@ import {
   tibiaWikiTaskId,
 } from '../tibia-scraper-queues'
 
-/** Cron row for elephantmq {@link registerEmqCronSchedulers} (was Graphile `CronItem`). */
-export type ScraperCronItem = {
+type ScraperCronItemBase = {
   task: string
-  match: string
   identifier: string
   options: {
     backfillPeriod?: number
@@ -39,6 +43,11 @@ export type ScraperCronItem = {
     priority?: number
   }
 }
+
+/** Cron / repeat row for elephantmq {@link registerEmqCronSchedulers} (was Graphile `CronItem`). */
+export type ScraperCronItem =
+  | (ScraperCronItemBase & { match: string })
+  | (ScraperCronItemBase & { repeatEveryMs: number })
 
 function utcCronExpression(schedule: DomainScheduleCron): string {
   if (schedule.timeZone !== 'UTC') {
@@ -136,4 +145,21 @@ export function buildAggregationMaintenanceCronItems(
     })
   }
   return items
+}
+
+export function buildBazaarPollCronItem(intervalMinutes: number): ScraperCronItem {
+  const m = Math.max(1, Math.floor(intervalMinutes))
+  return {
+    task: bazaarTaskIdentifiers.POLL,
+    repeatEveryMs: m * 60 * 1000,
+    identifier: 'bazaar_poll_cron',
+    options: {
+      backfillPeriod: 0,
+      queueName: bazaarQueueName,
+      jobKey: 'bazaar_poll_scheduled',
+      jobKeyMode: 'replace' as const,
+      maxAttempts: bazaarSharedJobOpts.maxAttempts,
+      priority: bazaarJobPriority.POLL,
+    },
+  }
 }
