@@ -1,31 +1,20 @@
-# Tailscale outbound HTTP proxy (Railway / Docker)
+# Tailscale SOCKS5 sidecar (Railway / Docker)
 
-This image wraps [`tailscale/tailscale`](https://hub.docker.com/r/tailscale/tailscale) so your containers get:
+This image runs [`tailscale/tailscale`](https://hub.docker.com/r/tailscale/tailscale) with **userspace networking** and **`TS_SOCKS5_SERVER=:1080`** only (no Tailscale outbound HTTP proxy).
 
-- **HTTP proxy** on **3128** (`TS_OUTBOUND_HTTP_PROXY_LISTEN`)
-- **SOCKS5** on **1080** (`TS_SOCKS5_SERVER`)
-
-Both use the same userspace egress path (including your **[exit node](https://tailscale.com/kb/1103/exit-nodes)**).
+Egress uses your **[exit node](https://tailscale.com/kb/1103/exit-nodes)** when `TS_EXTRA_ARGS` includes `--exit-node=…`.
 
 Typical layout:
 
-1. **Home**: a machine on your tailnet runs Tailscale with `--advertise-exit-node`; you approve it as an exit node in the admin console.
-2. **Railway**: deploy this image as a **separate service** in the same project as the worker.
-3. **Railway private networking**: point the worker at `http://<this-service-hostname>.railway.internal:3128`.
+1. **Home**: Tailscale exit node (`--advertise-exit-node`), approved in admin.
+2. **Railway**: deploy this service; persist **`/var/lib/tailscale`**.
+3. **Worker / fullstack**: **`TIBIA_FETCH_PROXY=socks5://<service>.railway.internal:1080`** (or **`socks5h://`** for remote DNS). The app uses **`socks-proxy-agent`** + Bun `fetch` **`dispatcher`** (`scrapers/tibia-official/src/bazaar/http.ts`).
 
-The worker sets `TIBIA_FETCH_PROXY` to that URL (see root `.env.example` and `scrapers/tibia-official/src/bazaar/http.ts`).
-
-### SOCKS5 vs HTTP proxy (debugging)
-
-If **`curl --proxy http://127.0.0.1:3128 https://…`** hangs after TLS Client Hello but **`curl http://…`** works, compare:
+### Debug from the container
 
 ```sh
 curl --max-time 15 -vk --socks5-hostname 127.0.0.1:1080 https://example.com/
 ```
-
-`Connection refused` on 1080 means **`TS_SOCKS5_SERVER` is not set** in that deployment; this image sets `:1080` by default. Ensure Railway exposes **no accidental override** that clears it.
-
-If SOCKS HTTPS works but HTTP CONNECT does not, prefer SOCKS for the app **only if** your runtime supports `socks5://…` on `fetch` (check Bun docs).
 
 ## Build
 
@@ -35,34 +24,24 @@ From repo root:
 docker build -t ttf-tailscale-forward-proxy docker/tailscale-forward-proxy
 ```
 
-## Required environment variables
+## Environment variables
 
 | Variable | Purpose |
 |----------|---------|
-| `TS_AUTHKEY` | [Auth key](https://login.tailscale.com/admin/settings/keys) (prefer reusable + tagged + ephemeral if you redeploy often). |
-| `TS_EXTRA_ARGS` | Must include `--exit-node=<MagicDNS-name-of-home-machine>` so egress uses your residential IP. Example: `--exit-node=raspberrypi --accept-dns=false`. |
+| `TS_AUTHKEY` | [Auth key](https://login.tailscale.com/admin/settings/keys). |
+| `TS_EXTRA_ARGS` | e.g. `--exit-node=<unique-name-or-ip> --accept-dns=false`. |
+| `TS_HOSTNAME` | Optional stable tailnet hostname. |
 
-Optional:
+Persist **`TS_STATE_DIR=/var/lib/tailscale`** with a Railway volume.
 
-| Variable | Purpose |
-|----------|---------|
-| `TS_HOSTNAME` | Stable name for this node in the admin UI (e.g. `railway-bazaar-proxy`). |
+## ACLs
 
-## Persistent state
-
-Mount a volume on **`/var/lib/tailscale`** (`TS_STATE_DIR`). Without it, each deploy registers a new tailnet node.
-
-On Railway: add a volume attached to this service and mount it at `/var/lib/tailscale`.
-
-## Tailscale ACLs
-
-Ensure your ACL allows this Railway node to **use** exit nodes (default ACLs often already allow this). Tighten with tags if you use tagged auth keys.
+Allow this node to **use** exit nodes if your tailnet ACL restricts that.
 
 ## Health / readiness
 
-For Railway healthchecks you can enable Tailscale’s HTTP health endpoint via [`TS_ENABLE_HEALTH_CHECK`](https://tailscale.com/docs/features/containers/docker/docker-params) and `TS_LOCAL_ADDR_PORT` if needed; the proxy on 3128 speaks HTTP proxy protocol, not plain GET `/`.
+SOCKS has no plain HTTP `/`; use Tailscale [`TS_ENABLE_HEALTH_CHECK`](https://tailscale.com/docs/features/containers/docker/docker-params) or a TCP check on **1080**.
 
 ## References
 
-- [Tailscale Docker env vars](https://tailscale.com/docs/features/containers/docker/docker-params)
-- [`TS_OUTBOUND_HTTP_PROXY_LISTEN`](https://tailscale.com/docs/concepts/userspace-networking)
+- [Tailscale Docker env vars](https://tailwindscale.com/docs/features/containers/docker/docker-params)

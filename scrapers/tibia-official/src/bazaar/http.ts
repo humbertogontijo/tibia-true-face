@@ -1,4 +1,5 @@
 import UserAgent from 'user-agents'
+import { SocksProxyAgent } from 'socks-proxy-agent'
 
 const REQUEST_TIMEOUT_MS = 25_000
 
@@ -73,10 +74,49 @@ function tibiaGetHeaders(userAgent: string, referer: string): HeadersInit {
   }
 }
 
-/** Bun `fetch` proxy (Tailscale outbound HTTP proxy, residential exit node, etc.). */
-function tibiaFetchInit(base: RequestInit): RequestInit & { proxy?: string } {
-  const proxy = process.env.TIBIA_FETCH_PROXY?.trim()
-  return proxy ? { ...base, proxy } : base
+/**
+ * SOCKS5 / SOCKS5h only (`socks5h://` = resolve hostnames at the proxy).
+ * Bun `fetch` uses Undici-compatible {@link SocksProxyAgent} as `{ dispatcher }`.
+ */
+function resolveTibiaSocks5ProxyUrl(): string | undefined {
+  const raw = process.env.TIBIA_FETCH_PROXY?.trim()
+  if (!raw) return undefined
+
+  let url = raw
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
+    url = `socks5://${url}`
+  }
+
+  const lower = url.toLowerCase()
+  if (!lower.startsWith('socks5://') && !lower.startsWith('socks5h://')) {
+    throw new Error(
+      `TIBIA_FETCH_PROXY must be socks5:// or socks5h:// (HTTP CONNECT removed). Got: ${raw.slice(0, 96)}`,
+    )
+  }
+
+  return url
+}
+
+const socksAgentsByProxyUrl = new Map<string, SocksProxyAgent>()
+
+function socksDispatcher(proxyUrl: string): SocksProxyAgent {
+  let agent = socksAgentsByProxyUrl.get(proxyUrl)
+  if (!agent) {
+    agent = new SocksProxyAgent(proxyUrl)
+    socksAgentsByProxyUrl.set(proxyUrl, agent)
+  }
+  return agent
+}
+
+type TibiaFetchOptions = RequestInit & {
+  dispatcher?: SocksProxyAgent
+}
+
+/** Applies {@link TIBIA_FETCH_PROXY} when set (SOCKS5/SOCKS5h only). */
+function tibiaFetchOptions(base: RequestInit): TibiaFetchOptions {
+  const socksUrl = resolveTibiaSocks5ProxyUrl()
+  if (!socksUrl) return base
+  return { ...base, dispatcher: socksDispatcher(socksUrl) }
 }
 
 export async function fetchHtmlIso8859(
@@ -87,7 +127,7 @@ export async function fetchHtmlIso8859(
   const referer = options?.referer ?? defaultRefererForTibiaUrl(url)
   const response = await fetch(
     url,
-    tibiaFetchInit({
+    tibiaFetchOptions({
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       headers: tibiaGetHeaders(ua, referer),
     }),
@@ -143,7 +183,7 @@ export async function postAuctionHtml(args: {
   const detailUrl = `https://www.tibia.com/charactertrade/?subtopic=${subtopic}&page=details&auctionid=${args.auctionId}`
   const response = await fetch(
     POST_ENDPOINT,
-    tibiaFetchInit({
+    tibiaFetchOptions({
       method: 'POST',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       headers: {
