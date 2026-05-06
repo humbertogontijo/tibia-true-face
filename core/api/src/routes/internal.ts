@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { enqueueBazaarAuctionIngest } from '@tibia-true-face/emq-enqueue'
+import { getBazaarEnqueueQueue } from '../lib/bazaar-enqueue-queue'
 
 export const internalRoutes = new Hono()
 
@@ -18,7 +19,8 @@ internalRoutes.post('/internal/bazaar/ingest', async (c) => {
 
   try {
     const { auctionId } = body.data
-    const { jobId } = await enqueueBazaarAuctionIngest(auctionId)
+    const q = await getBazaarEnqueueQueue()
+    const { jobId } = await enqueueBazaarAuctionIngest(q, auctionId)
     return c.json({ ok: true, queued: true as const, auctionId, jobId })
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'enqueue_failed'
@@ -41,7 +43,8 @@ internalRoutes.post('/internal/bazaar/ingest/priority', async (c) => {
 
   try {
     const { auctionId } = body.data
-    const { jobId } = await enqueueBazaarAuctionIngest(auctionId, { highPriority: true })
+    const q = await getBazaarEnqueueQueue()
+    const { jobId } = await enqueueBazaarAuctionIngest(q, auctionId, { highPriority: true })
     return c.json({ ok: true, queued: true as const, auctionId, jobId, priority: 'high' as const })
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'enqueue_failed'

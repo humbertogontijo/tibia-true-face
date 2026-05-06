@@ -3,51 +3,47 @@ import {
   forEachAuctionListPage,
 } from '@tibia-true-face/tibia-official'
 import { updateAuctionsFromListBlocks } from '@tibia-true-face/db'
-import { auction } from '@tibia-true-face/db/schema'
 import { bazaarListPageDelayMs } from '@tibia-true-face/shared'
 import type { WorkerJobContext } from '../emq/context'
 
-export type NewAuctionIdsPageInfo = {
+export type AuctionListPageIdsInfo = {
   pageIndex: number
   lastPageIndex: number
-  newIds: number[]
+  /** Distinct auction ids from this list page (parse enqueue attempted for each; elephantmq drops duplicates). */
+  auctionIds: number[]
 }
 
+/**
+ * Walks Tibia character-trade list pages: upserts list-derived auction fields each page, then calls back with distinct ids from that page so callers can enqueue parse jobs (stable job ids dedupe).
+ *
+ * @returns Count of parse enqueue attempts this run (one per distinct id per page; duplicates are dropped by elephantmq).
+ */
 export async function collectNewAuctionIdsFromList(
   ctx: WorkerJobContext,
   options: {
     listSubtopic: CharacterTradeSubtopic
-    onPageNewIds: (info: NewAuctionIdsPageInfo) => void | Promise<void>
+    onPageAuctionIds: (info: AuctionListPageIdsInfo) => void | Promise<void>
   },
 ): Promise<number> {
   const pageDelayMs = bazaarListPageDelayMs()
-  const rows = await ctx.db
-    .select({ id: auction.auctionId })
-    .from(auction)
-  const known = new Set(rows.map((r) => r.id))
-  let totalNew = 0
+  let totalParseEnqueueAttempts = 0
 
   await forEachAuctionListPage({
     listSubtopic: options.listSubtopic,
     pageDelayMs,
     onPage: async ({ pageIndex, lastPageIndex, blocks }) => {
       await updateAuctionsFromListBlocks(ctx.db, blocks)
-      const pageNew = [
-        ...new Set(blocks.map((b) => b.id).filter((id) => !known.has(id))),
-      ]
-      for (const id of pageNew) {
-        known.add(id)
-      }
-      totalNew += pageNew.length
-      if (pageNew.length > 0) {
-        await options.onPageNewIds({
+      const auctionIds = [...new Set(blocks.map((b) => b.id))]
+      totalParseEnqueueAttempts += auctionIds.length
+      if (auctionIds.length > 0) {
+        await options.onPageAuctionIds({
           pageIndex,
           lastPageIndex,
-          newIds: pageNew,
+          auctionIds,
         })
       }
     },
   })
 
-  return totalNew
+  return totalParseEnqueueAttempts
 }

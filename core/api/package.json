@@ -16,6 +16,8 @@
     "@tibia-true-face/tibia-data": "workspace:*",
     "@tibia-true-face/tibia-wiki": "workspace:*",
     "@tibia-true-face/emq-enqueue": "workspace:*",
+    "elephantmq": "^1.0.2",
+    "pg": "^8.13.1",
     "better-auth": "^1.6.9",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.12.15",
@@ -24,6 +26,7 @@
   },
   "devDependencies": {
     "@types/bun": "^1.3.13",
+    "@types/pg": "^8.11.10",
     "typescript": "^6.0.3"
   }
 }

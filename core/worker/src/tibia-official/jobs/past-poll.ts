@@ -1,14 +1,17 @@
+import type { Queue } from 'elephantmq'
 import { CHARACTER_TRADE_SUBTOPIC_PAST } from '@tibia-true-face/tibia-official'
 import { auctionWorkerState } from '@tibia-true-face/db/schema'
+import { enqueueBazaarParseJobsInChunks } from '@tibia-true-face/emq-enqueue'
 import { eq } from 'drizzle-orm'
 import type { WorkerJobContext } from '../../emq/context'
 import { PAST_LIST_INGEST_STATE_KEY } from '../constants'
-import { enqueueParseJobsInChunks, payloadsForNewAuctionIds } from '../enqueue-parse-jobs'
+import { payloadsForAuctionIds } from '../enqueue-parse-jobs'
 import { assertPollGuardsOk } from '../poll-guards'
 import { collectNewAuctionIdsFromList } from '../collect-new-auction-ids'
 
 export async function runPastPollJob(
   ctx: WorkerJobContext,
+  bazaarQueue: Queue,
 ): Promise<{ enqueued: number } | { enqueued: 0; skip: string }> {
   if (ctx.config.bazaar.poll.skipPastBackfill) {
     return { enqueued: 0, skip: 'past_backfill_disabled' }
@@ -30,9 +33,13 @@ export async function runPastPollJob(
 
   const enqueued = await collectNewAuctionIdsFromList(ctx, {
     listSubtopic: CHARACTER_TRADE_SUBTOPIC_PAST,
-    onPageNewIds: async ({ newIds }) => {
-      const payloads = payloadsForNewAuctionIds(newIds, CHARACTER_TRADE_SUBTOPIC_PAST)
-      await enqueueParseJobsInChunks(ctx, payloads)
+    onPageAuctionIds: async ({ auctionIds }) => {
+      const payloads = payloadsForAuctionIds(auctionIds, CHARACTER_TRADE_SUBTOPIC_PAST)
+      await enqueueBazaarParseJobsInChunks(
+        bazaarQueue,
+        payloads,
+        ctx.config.bazaar.flowProducer.bulkChunkSize,
+      )
     },
   })
 

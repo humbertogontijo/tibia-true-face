@@ -33,27 +33,3 @@ export async function enqueueOnQueues(
   }
   return q.add(name, payload, opts)
 }
-
-export type EnqueueJobFunction = (
-  name: string,
-  payload: unknown,
-  spec?: EnqueueJobSpec,
-) => Promise<Job>
-
-export function createEnqueueJob(
-  queues: Readonly<Record<string, Queue>>,
-): EnqueueJobFunction {
-  return (name, payload, spec) => {
-    if (!spec?.queueName) {
-      throw new Error('enqueue: queueName is required')
-    }
-    const data =
-      payload !== undefined &&
-      payload !== null &&
-      typeof payload === 'object' &&
-      !Array.isArray(payload)
-        ? (payload as object)
-        : { payload }
-    return enqueueOnQueues(queues, name, data, spec)
-  }
-}

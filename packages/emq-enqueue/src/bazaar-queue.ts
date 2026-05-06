@@ -43,3 +43,23 @@ export function buildAuctionParsePayload(
     ? { auctionId, characterTradeSubtopic: options.characterTradeSubtopic }
     : { auctionId }
 }
+
+/** Subtopic used when {@link BazaarParseJobPayload.characterTradeSubtopic} is omitted (worker treats as current trades). */
+export const bazaarParsePayloadDefaultSubtopic: BazaarCharacterTradeSubtopic =
+  'currentcharactertrades'
+
+/**
+ * Stable elephantmq `jobId` for one auction parse.
+ * `Queue.add` with the same id does nothing while that job row still exists (including completed jobs).
+ * Uses {@link bazaarParseEnqueueOpts} so a permanently failed parse row is removed and later polls can retry.
+ */
+export function bazaarParseJobId(payload: BazaarParseJobPayload): string {
+  const subtopic =
+    payload.characterTradeSubtopic ?? bazaarParsePayloadDefaultSubtopic
+  return `bazaar_parse:${subtopic}:${payload.auctionId}`
+}
+
+/** Options merged into every `bazaar_parse` producer `add` call. */
+export const bazaarParseEnqueueOpts = {
+  removeOnFail: true as const,
+}

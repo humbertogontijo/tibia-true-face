@@ -8,7 +8,6 @@ import {
 } from '../aggregation-queue'
 import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS, workerAppConfig } from '../emq/config'
 import type { WorkerJobContext } from '../emq/context'
-import type { EnqueueJobFunction } from '../emq/enqueue-job'
 import { emqConnectionOpts } from '../emq/emq'
 import { buildAggregationSchedulerTemplates } from '../emq/job-scheduler-templates'
 import { registerJobSchedulers } from '../emq/register-job-schedulers'
@@ -25,9 +24,8 @@ export async function startAggregationWorkerPool(args: {
   databaseUrl: string
   db: ReturnType<typeof createDb>
   sharedPgPool: Pool
-  addJob: EnqueueJobFunction
 }): Promise<{ worker: Worker; promise: Promise<void> }> {
-  const { db, sharedPgPool, addJob } = args
+  const { db, sharedPgPool } = args
   const concurrency = aggregationWorkerConcurrency()
   logWorkerStart({
     worker: 'aggregation',
@@ -52,7 +50,7 @@ export async function startAggregationWorkerPool(args: {
 
   const processor: Processor = async (job: Job) => {
     const name = job.name
-    const ctx: WorkerJobContext = { db, config: workerAppConfig, addJob }
+    const ctx: WorkerJobContext = { db, config: workerAppConfig }
 
     if (name === rarityCatalogTaskIdentifiers.REBUILD) {
       await withJobLogs('aggregation', name, job, () => runRarityCatalogRebuildJob(ctx))

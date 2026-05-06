@@ -7,7 +7,6 @@ import {
 } from '@tibia-true-face/shared'
 import { logTibiaOfficialBazaarHttpBlocked } from '@tibia-true-face/tibia-official'
 import { Queue, RateLimitError, Worker, type Job, type Processor } from 'elephantmq'
-import type { EnqueueJobFunction } from '../emq/enqueue-job'
 import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS, workerAppConfig } from '../emq/config'
 import { emqConnectionOpts } from '../emq/emq'
 import {
@@ -42,9 +41,8 @@ export async function startTibiaOfficialWorkerPool(args: {
   databaseUrl: string
   db: ReturnType<typeof createDb>
   sharedPgPool: Pool
-  addJob: EnqueueJobFunction
 }): Promise<{ worker: Worker; promise: Promise<void> }> {
-  const { db, sharedPgPool, addJob } = args
+  const { db, sharedPgPool } = args
   const concurrency = bazaarWorkerConcurrency()
   const wOpts = workerAppConfig.bazaar.worker
 
@@ -78,12 +76,12 @@ export async function startTibiaOfficialWorkerPool(args: {
 
   const processor: Processor = async (job: Job) => {
     const name = job.name
-    const ctx: WorkerJobContext = { db, config: workerAppConfig, addJob }
+    const ctx: WorkerJobContext = { db, config: workerAppConfig }
 
     if (name === bazaarTaskIdentifiers.POLL) {
       await withJobLogs('tibia-official', name, job, async () => {
         try {
-          return await runPollJob(ctx)
+          return await runPollJob(ctx, q)
         } catch (e) {
           rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
         }
@@ -94,7 +92,7 @@ export async function startTibiaOfficialWorkerPool(args: {
     if (name === bazaarTaskIdentifiers.PAST_POLL) {
       await withJobLogs('tibia-official', name, job, async () => {
         try {
-          return await runPastPollJob(ctx)
+          return await runPastPollJob(ctx, q)
         } catch (e) {
           rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
         }
