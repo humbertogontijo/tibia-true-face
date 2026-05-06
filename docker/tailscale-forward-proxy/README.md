@@ -44,4 +44,4 @@ SOCKS has no plain HTTP `/`; use Tailscale [`TS_ENABLE_HEALTH_CHECK`](https://ta
 
 ## References
 
-- [Tailscale Docker env vars](https://tailwindscale.com/docs/features/containers/docker/docker-params)
+- [Tailscale Docker env vars](https://tailscale.com/docs/features/containers/docker/docker-params)

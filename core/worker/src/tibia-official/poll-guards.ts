@@ -5,6 +5,7 @@ import {
 } from '@tibia-true-face/tibia-official'
 import { isWithinBazaarServerSaveBlockout } from '@tibia-true-face/shared'
 import type { WorkerJobContext } from '../emq/context'
+import { logBazaarPollGuardFailure } from '../emq/worker-log'
 
 export async function assertPollGuardsOk(
   ctx: WorkerJobContext,
@@ -26,7 +27,12 @@ export async function assertPollGuardsOk(
       if (worldsListHasUnknownOrOfflineCount(worldRows)) {
         return { ok: false, skip: 'offline_servers' }
       }
-    } catch {
+    } catch (error) {
+      logBazaarPollGuardFailure({
+        skip: 'worlds_list_failed',
+        phase: 'worlds_list',
+        error,
+      })
       return { ok: false, skip: 'worlds_list_failed' }
     }
   }

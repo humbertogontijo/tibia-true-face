@@ -116,6 +116,26 @@ export function logJobError(args: {
   }
 }
 
+/**
+ * Bazaar poll soft-failed a guard (job still completes with `{ enqueued: 0, skip }`).
+ * Logs the underlying error so operators see e.g. HTTP status vs parse failure.
+ */
+export function logBazaarPollGuardFailure(args: {
+  skip: string
+  phase: string
+  error: unknown
+}): void {
+  const msg = errorMessage(args.error)
+  const encoded =
+    msg.includes(' ') || msg.includes('=') ? JSON.stringify(msg) : msg
+  console.error(
+    `${LOG_PREFIX} event=poll_guard_error skip=${args.skip} phase=${args.phase} message=${encoded}`,
+  )
+  if (args.error instanceof Error && args.error.stack) {
+    console.error(args.error.stack)
+  }
+}
+
 type WrapOptions = {
   /** Runs after `logJobError` and before the error is rethrown (e.g. HTTP cooldown side effects). */
   afterJobError?: (error: unknown) => void
