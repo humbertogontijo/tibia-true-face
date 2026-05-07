@@ -68,8 +68,8 @@ export type BazaarViewTab = 'current' | 'historical'
 /** Tibia Data `battleye_date`: `release` (green) vs dated worlds (yellow). */
 export type BazaarBattleyeFilter = 'any' | 'release' | 'dated'
 
-/** Gender for bazaar UI: filters `/bazaar/auctions` by `auction.sex` and Mage/Summoner trade-outfit ring tint. */
-export type BazaarOutfitGender = 'male' | 'female'
+/** Gender for bazaar UI: filters `/bazaar/auctions` by `auction.sex` when `male`/`female`; `any` lists both. Rarity ring tint uses male Mage/Summoner mapping when `any`. */
+export type BazaarOutfitGender = 'male' | 'female' | 'any'
 
 export type BazaarListFilters = {
   sort: string
@@ -134,7 +134,7 @@ export type BazaarListFilters = {
   minRareOutfits: string
   /** Rarity band for {@link minRareOutfits} (`mythic` / `rare` / `uncommon`). */
   outfitRarity: string
-  /** Limits auction results by character sex; also swaps Mage vs Summoner trade-outfit ring tint when female. */
+  /** Filters by character sex when male/female; `any` omits that filter and matches male ring tint for trade-outfit rarity (female swaps Mage/Summoner). */
   outfitGender: BazaarOutfitGender
   minRareMounts: string
   mountRarity: string
@@ -254,7 +254,7 @@ export const defaultBazaarListFilters: BazaarListFilters = {
   storeMountIds: [],
   minRareOutfits: '',
   outfitRarity: '',
-  outfitGender: 'male',
+  outfitGender: 'any',
   minRareMounts: '',
   mountRarity: '',
   minRareAchievements: '',
@@ -315,7 +315,10 @@ function sanitizeBazaarCatalogRarityBandParam(raw: string): string {
 }
 
 function parseBazaarOutfitGenderParam(raw: string): BazaarOutfitGender {
-  return raw.trim().toLowerCase() === 'female' ? 'female' : 'male'
+  const t = raw.trim().toLowerCase()
+  if (t === 'female') return 'female'
+  if (t === 'male') return 'male'
+  return 'any'
 }
 
 function parseBazaarPageFromSearchParams(
@@ -505,7 +508,9 @@ export function toBazaarAuctionsApiQuery(
     p.set('outfit_rarity', f.outfitRarity.trim())
     appendNumeric(p, 'min_rare_outfits', f.minRareOutfits)
   }
-  p.set('outfit_gender', f.outfitGender)
+  if (f.outfitGender === 'male' || f.outfitGender === 'female') {
+    p.set('outfit_gender', f.outfitGender)
+  }
   if (f.mountRarity.trim()) {
     p.set('mount_rarity', f.mountRarity.trim())
     appendNumeric(p, 'min_rare_mounts', f.minRareMounts)
@@ -560,7 +565,9 @@ export function filtersToPathQuery(
     p.set('outfit_rarity', f.outfitRarity.trim())
     appendNumeric(p, 'min_rare_outfits', f.minRareOutfits)
   }
-  p.set('outfit_gender', f.outfitGender)
+  if (f.outfitGender === 'male' || f.outfitGender === 'female') {
+    p.set('outfit_gender', f.outfitGender)
+  }
   if (f.mountRarity.trim()) {
     p.set('mount_rarity', f.mountRarity.trim())
     appendNumeric(p, 'min_rare_mounts', f.minRareMounts)

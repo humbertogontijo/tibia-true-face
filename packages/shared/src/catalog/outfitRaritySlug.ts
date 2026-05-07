@@ -587,19 +587,20 @@ export function outfitFilterCombinedRarityPct(
 
 /**
  * Trade outfits whose combined tier-0 population % is at most {@link maxPopulationPct}.
- * Uses male tint (no Mage/Summoner swap).
+ * {@link tintGender} matches bazaar UI: `male` (default) or `any`/absent uses the male Mage/Summoner mapping; `female` swaps it.
  */
 export function tradeWikiOutfitsAtMostCombinedTier0Pct(
   outfits: readonly OutfitCatalogEntry[],
   outfitPcts: Readonly<Record<string, number>>,
   maxPopulationPct: number,
+  tintGender: 'male' | 'female' = 'male',
 ): { maleId: string | null; femaleId: string | null }[] {
   const out: { maleId: string | null; femaleId: string | null }[] = []
   for (const o of outfits) {
     if (o.bought === true) continue
     const filterBase = outfitRarityFilterLookKeyFromWikiRow(o)
     if (!filterBase) continue
-    const pct = outfitFilterCombinedRarityPct(`${filterBase}:0`, outfitPcts, outfits, 'male')
+    const pct = outfitFilterCombinedRarityPct(`${filterBase}:0`, outfitPcts, outfits, tintGender)
     if (pct <= maxPopulationPct) {
       out.push({
         maleId: o.male_id?.trim() || null,

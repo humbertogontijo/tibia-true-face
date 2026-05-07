@@ -13,7 +13,7 @@ import { buildOutfitPickItems } from './bazaar-view-model'
 
 export function useBazaarWikiPicks(
   tierLabel: (tier: number) => string,
-  outfitGender: BazaarOutfitGender = 'male',
+  outfitGender: BazaarOutfitGender = 'any',
 ) {
   const wikiCatalog = useTibiaWikiCatalog()
 
@@ -53,13 +53,14 @@ export function useBazaarWikiPicks(
 
   const outfitTradeRarityPopulationPct = useMemo(() => {
     if (!outfitRarityMap || !wikiCatalog) return undefined
+    const tintGender = outfitGender === 'female' ? 'female' : 'male'
     const out: Record<string, number> = Object.create(null)
     for (const row of outfitPickItems) {
       out[row.slug] = outfitFilterCombinedRarityPct(
         row.slug,
         outfitRarityMap,
         wikiCatalog.outfits,
-        outfitGender,
+        tintGender,
       )
     }
     return out

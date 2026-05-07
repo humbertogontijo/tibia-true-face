@@ -833,7 +833,8 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     onValueChange={(v) =>
                       setFilters((f) => ({
                         ...f,
-                        outfitGender: v === 'female' ? 'female' : 'male',
+                        outfitGender:
+                          v === 'female' ? 'female' : v === 'male' ? 'male' : 'any',
                       }))
                     }
                   >
@@ -841,6 +842,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="any">{t('outfitGenderAny')}</SelectItem>
                       <SelectItem value="male">{t('outfitGenderMale')}</SelectItem>
                       <SelectItem value="female">{t('outfitGenderFemale')}</SelectItem>
                     </SelectContent>

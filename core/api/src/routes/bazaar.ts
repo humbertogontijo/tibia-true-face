@@ -572,6 +572,7 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
         wiki.outfits,
         outfitPcts,
         maxPct,
+        outfitGenderRaw === 'female' ? 'female' : 'male',
       )
       conditions.push(sqlMinRareTradeOutfitsCount(auction.id, minRareOutfits, pairs))
     }
