@@ -10,7 +10,7 @@ import { runBossChancesRebuildJob } from './kill-statistics-rebuild'
 type Db = ReturnType<typeof createDb>
 
 /**
- * One elephantmq job per package domain (cron + migrate bootstrap on `tibia_data_${d}_schedule`).
+ * One elephantmq job per package domain (cron + optional migrate bootstrap on `tibia_data_${d}_bootstrap`).
  */
 export async function runTibiaDataDomainJob(args: {
   db: Db

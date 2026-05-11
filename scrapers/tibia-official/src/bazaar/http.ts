@@ -97,26 +97,28 @@ function resolveTibiaSocks5ProxyUrl(): string | undefined {
   return url
 }
 
-const socksAgentsByProxyUrl = new Map<string, SocksProxyAgent>()
+type TibiaFetchInit = RequestInit & { dispatcher?: SocksProxyAgent }
 
-function socksDispatcher(proxyUrl: string): SocksProxyAgent {
-  let agent = socksAgentsByProxyUrl.get(proxyUrl)
-  if (!agent) {
-    agent = new SocksProxyAgent(proxyUrl)
-    socksAgentsByProxyUrl.set(proxyUrl, agent)
-  }
-  return agent
-}
-
-type TibiaFetchOptions = RequestInit & {
-  dispatcher?: SocksProxyAgent
-}
-
-/** Applies {@link TIBIA_FETCH_PROXY} when set (SOCKS5/SOCKS5h only). */
-function tibiaFetchOptions(base: RequestInit): TibiaFetchOptions {
+/**
+ * SOCKS dispatcher is created per request and {@link SocksProxyAgent.destroy}'d after the body is
+ * fully read. A process-long cached agent can keep stale tunnels after proxy blips or many 403s,
+ * causing persistent failures until restart.
+ */
+function beginTibiaFetch(base: RequestInit): {
+  init: TibiaFetchInit
+  end: () => void
+} {
   const socksUrl = resolveTibiaSocks5ProxyUrl()
-  if (!socksUrl) return base
-  return { ...base, dispatcher: socksDispatcher(socksUrl) }
+  if (!socksUrl) {
+    return { init: base, end: () => undefined }
+  }
+  const dispatcher = new SocksProxyAgent(socksUrl)
+  return {
+    init: { ...base, dispatcher },
+    end: () => {
+      dispatcher.destroy()
+    },
+  }
 }
 
 /** True when `TIBIA_FETCH_PROXY` is non-empty (no scheme validation — avoids throwing while logging). */
@@ -146,18 +148,20 @@ export async function fetchHtmlIso8859(
 ): Promise<string> {
   const ua = new UserAgent().toString()
   const referer = options?.referer ?? defaultRefererForTibiaUrl(url)
-  const response = await fetch(
-    url,
-    tibiaFetchOptions({
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      headers: tibiaGetHeaders(ua, referer),
-    }),
-  )
-  if (!response.ok) {
-    throw new Error(`fetchHtmlIso8859: bad status ${response.status} ${url}`)
+  const { init, end } = beginTibiaFetch({
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    headers: tibiaGetHeaders(ua, referer),
+  })
+  try {
+    const response = await fetch(url, init)
+    if (!response.ok) {
+      throw new Error(`fetchHtmlIso8859: bad status ${response.status} ${url}`)
+    }
+    const buf = await response.arrayBuffer()
+    return new TextDecoder('iso-8859-1').decode(buf)
+  } finally {
+    end()
   }
-  const buf = await response.arrayBuffer()
-  return new TextDecoder('iso-8859-1').decode(buf)
 }
 
 export const requestTypeKeys = {
@@ -202,27 +206,29 @@ export async function postAuctionHtml(args: {
   body.append('type', String(requestTypeKeys[args.type]))
 
   const detailUrl = `https://www.tibia.com/charactertrade/?subtopic=${subtopic}&page=details&auctionid=${args.auctionId}`
-  const response = await fetch(
-    POST_ENDPOINT,
-    tibiaFetchOptions({
-      method: 'POST',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      headers: {
-        Accept: 'application/json, text/javascript, */*; q=0.01',
-        'Accept-Language': 'en-US,en;q=0.9',
-        Referer: detailUrl,
-        'User-Agent': new UserAgent().toString(),
-        'X-Requested-With': 'XMLHttpRequest',
-      },
-      body,
-    }),
-  )
-  if (!response.ok) {
-    throw new Error(`postAuctionHtml: bad status ${response.status}`)
+  const { init, end } = beginTibiaFetch({
+    method: 'POST',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    headers: {
+      Accept: 'application/json, text/javascript, */*; q=0.01',
+      'Accept-Language': 'en-US,en;q=0.9',
+      Referer: detailUrl,
+      'User-Agent': new UserAgent().toString(),
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body,
+  })
+  try {
+    const response = await fetch(POST_ENDPOINT, init)
+    if (!response.ok) {
+      throw new Error(`postAuctionHtml: bad status ${response.status}`)
+    }
+    const data = (await response.json()) as {
+      AjaxObjects: { Data: string }[]
+    }
+    const [ajax] = data.AjaxObjects
+    return ajax.Data
+  } finally {
+    end()
   }
-  const data = (await response.json()) as {
-    AjaxObjects: { Data: string }[]
-  }
-  const [ajax] = data.AjaxObjects
-  return ajax.Data
 }

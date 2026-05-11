@@ -2,9 +2,11 @@
  * Runs after Drizzle migrations: installs/updates elephantmq schema and seeds
  * tibia-official (bazaar queue), aggregation, Tibia Data domains, and Tibia Wiki domain jobs.
  *
- * Domain / wiki jobs: immediate `add` with the same deduplication keys as repeatable schedulers
- * (`replace`) so each `db:migrate` triggers an immediate run. **Recurring** scheduling comes from
- * `JobScheduler` in each worker pool (see `emq/register-job-schedulers.ts`), including bazaar POLL (`repeat.every`).
+ * Domain / wiki jobs: immediate `add` with **distinct** deduplication keys from the JobScheduler
+ * templates (`*_bootstrap`). Sharing the scheduler `jobKey` would replace the next repeatable row
+ * with a one-off job (no `repeatJobKey`), so the first run after migrate would work and recurrence
+ * would stop. **Recurring** scheduling comes from `JobScheduler` in each worker pool
+ * (see `emq/register-job-schedulers.ts`).
  */
 import { getDatabaseUrl } from '@tibia-true-face/db'
 import { TIBIA_DATA_DOMAIN_IDS, TIBIA_WIKI_DOMAIN_IDS } from '@tibia-true-face/shared'
@@ -61,7 +63,7 @@ await Promise.all(Object.values(queues).map((q) => q.waitUntilReady()))
 try {
   await enqueueOnQueues(queues, bazaarTaskIdentifiers.POLL, {}, {
     queueName: bazaarQueueName,
-    jobKey: 'bazaar_poll_scheduled',
+    jobKey: 'bazaar_poll_bootstrap',
     jobKeyMode: 'replace',
     priority: bazaarJobPriority.POLL,
     maxAttempts: bazaarSharedJobOpts.maxAttempts,
@@ -107,7 +109,7 @@ try {
     }
     await enqueueOnQueues(queues, tibiaDataTaskId(d), {}, {
       queueName: tibiaDataQueueName,
-      jobKey: `tibia_data_${d}_schedule`,
+      jobKey: `tibia_data_${d}_bootstrap`,
       jobKeyMode: 'replace',
       priority:
         d === 'killstatistics'
@@ -121,7 +123,7 @@ try {
   for (const d of TIBIA_WIKI_DOMAIN_IDS) {
     await enqueueOnQueues(queues, tibiaWikiTaskId(d), {}, {
       queueName: tibiaWikiQueueName,
-      jobKey: `tibia_wiki_${d}_schedule`,
+      jobKey: `tibia_wiki_${d}_bootstrap`,
       jobKeyMode: 'replace',
       priority: tibiaWikiJobPriority.DOMAIN,
       maxAttempts: tibiaWikiSharedJobOpts.maxAttempts,
