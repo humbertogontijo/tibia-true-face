@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type { BestiaryEntry, BestiaryProgress, BosstiaryProgress } from '@tibia-true-face/shared'
 import {
+  dedupeCompendiumAchievementSlugs,
   normalizeBestiaryEntrySlug,
   normalizeBosstiaryEntrySlug,
 } from '@tibia-true-face/shared'
@@ -93,7 +94,7 @@ export async function replaceCharacterInputCompendium(
   characterId: string,
   input: CharacterInputCompendium,
 ) {
-  const ach = [...new Set(input.inputAchievements ?? [])].filter(Boolean)
+  const ach = dedupeCompendiumAchievementSlugs(input.inputAchievements ?? [])
   const best = input.inputBestiary
   const boss = input.inputBosstiary
 

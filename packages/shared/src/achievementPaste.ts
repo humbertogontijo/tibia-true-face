@@ -5,7 +5,7 @@
 import * as cheerio from 'cheerio'
 import type { CheerioAPI } from 'cheerio'
 import type { Element } from 'domhandler'
-import { achievementSlugForStorage } from './achievementSlug'
+import { achievementSlugForStorage, dedupeCompendiumAchievementSlugs } from './achievementSlug'
 import type { ParsedAchievementCatalog } from './achievementTypes'
 
 export type { ParsedAchievementCatalog }
@@ -93,7 +93,7 @@ function parseStructuredText(raw: string): ParsedAchievementPaste | null {
   }
 
   if (!sawHeader || catalog.length === 0) return null
-  return { catalog, earnedSlugs, mode: 'structured' }
+  return { catalog, earnedSlugs: dedupeCompendiumAchievementSlugs(earnedSlugs), mode: 'structured' }
 }
 
 function isCompletionImageInFirstCell($: CheerioAPI, img: Element): boolean {
@@ -176,7 +176,7 @@ function parseHtmlTable(raw: string): ParsedAchievementPaste | null {
   })
 
   if (!sawAchievementRow) return null
-  return { catalog, earnedSlugs, mode: 'html' }
+  return { catalog, earnedSlugs: dedupeCompendiumAchievementSlugs(earnedSlugs), mode: 'html' }
 }
 
 /** Plain names, one per line (bazaar-style). */
@@ -206,20 +206,13 @@ function parseLegacyLines(raw: string): ParsedAchievementPaste {
       secret: false,
     })
   }
-  const seen = new Set<string>()
-  const uniqEarned: string[] = []
-  for (const s of earnedSlugs) {
-    if (seen.has(s)) continue
-    seen.add(s)
-    uniqEarned.push(s)
-  }
   const catSeen = new Map<string, ParsedAchievementCatalog>()
   for (const c of catalog) {
     if (!catSeen.has(c.slug)) catSeen.set(c.slug, c)
   }
   return {
     catalog: [...catSeen.values()],
-    earnedSlugs: uniqEarned,
+    earnedSlugs: dedupeCompendiumAchievementSlugs(earnedSlugs),
     mode: 'legacy',
   }
 }

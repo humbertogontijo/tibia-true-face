@@ -40,6 +40,19 @@ export function normalizeStorageSlug(slug: string): string {
   return `${base.slice(0, ACHIEVEMENT_SLUG_MAX_LEN - 9)}_${h}`
 }
 
+/** Deduplicates slugs before `compendium_achievements` batch insert (distinct JS strings may map to one PK row). */
+export function dedupeCompendiumAchievementSlugs(slugs: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of slugs) {
+    const slug = normalizeStorageSlug(String(raw).trim())
+    if (!slug || seen.has(slug)) continue
+    seen.add(slug)
+    out.push(slug)
+  }
+  return out
+}
+
 /** Slug from human-readable achievement title, safe for DB indexes. */
 export function achievementSlugForStorage(title: string): string {
   return normalizeStorageSlug(achievementTextToSlug(title))

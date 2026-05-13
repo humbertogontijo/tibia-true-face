@@ -49,14 +49,15 @@ export const bazaarParsePayloadDefaultSubtopic: BazaarCharacterTradeSubtopic =
   'currentcharactertrades'
 
 /**
- * Stable elephantmq `jobId` for one auction parse.
+ * Stable elephantmq `jobId` for one auction parse (`bazaar_parse_<auctionId>`; must not contain `:`
+ * — elephantmq custom id validation).
  * Uses only {@link BazaarParseJobPayload.auctionId} so the same auction dedupes whether it appears
  * under current or past trades (`characterTradeSubtopic` is still stored on the job payload for scraping).
  * `Queue.add` with the same id does nothing while that job row still exists (including completed jobs).
  * Uses {@link bazaarParseEnqueueOpts} so a permanently failed parse row is removed and later polls can retry.
  */
 export function bazaarParseJobId(payload: BazaarParseJobPayload): string {
-  return `bazaar_parse:${payload.auctionId}`
+  return `bazaar_parse_${payload.auctionId}`
 }
 
 /** Options merged into every `bazaar_parse` producer `add` call. */

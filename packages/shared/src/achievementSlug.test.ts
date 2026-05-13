@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   achievementSlugForStorage,
+  dedupeCompendiumAchievementSlugs,
   normalizeAchievementTitleForSlug,
 } from './achievementSlug'
 
@@ -26,5 +27,12 @@ describe('achievementSlugForStorage', () => {
     expect(
       achievementSlugForStorage(normalizeAchievementTitleForSlug('Fire Devil (Achievement)')),
     ).toBe('fire_devil')
+  })
+})
+
+describe('dedupeCompendiumAchievementSlugs', () => {
+  test('merges duplicates and trims', () => {
+    expect(dedupeCompendiumAchievementSlugs(['a', 'a', '  a  ', 'b'])).toEqual(['a', 'b'])
+    expect(dedupeCompendiumAchievementSlugs(['  aa ', 'aa'])).toEqual(['aa'])
   })
 })

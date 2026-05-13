@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type { ParsedBazaarAuction } from '@tibia-true-face/tibia-official'
 import {
+  dedupeCompendiumAchievementSlugs,
   mergeBestiaryProgress,
   mergeBosstiaryProgress,
   normalizeBestiaryEntrySlug,
@@ -100,7 +101,7 @@ export async function replaceAuctionRelationsFromParsed(
     await tx.delete(auctionQuests).where(eq(auctionQuests.auctionRowId, auctionRowId))
     await tx.delete(auctionFeaturedItems).where(eq(auctionFeaturedItems.auctionRowId, auctionRowId))
 
-    const ach = [...new Set(parsed.achievements)].filter(Boolean)
+    const ach = dedupeCompendiumAchievementSlugs(parsed.achievements)
     if (ach.length) {
       await tx.insert(compendiumAchievements).values(
         ach.map((slug) => ({ ownerKind: owner, ownerId: auctionRowId, slug })),

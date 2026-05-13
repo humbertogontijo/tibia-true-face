@@ -1,7 +1,7 @@
 -- elephantmq: reset repeatable scheduling + `bazaar_parse` job ids
 --
--- 1) Drops all `bazaar_parse` rows on queue `bazaar` so legacy `bazaar_parse:<subtopic>:<auctionId>`
---    IDs cannot collide with unified `bazaar_parse:<auctionId>` (polls re-enqueue as needed).
+-- 1) Drops all `bazaar_parse` rows on queue `bazaar` so legacy colon-based IDs
+--    cannot collide with unified `bazaar_parse_<auctionId>` (polls re-enqueue as needed).
 -- 2) Removes `repeat:*` jobs, scheduler rows, and per-queue deduplication rows for worker queues that
 --    use JobScheduler (same scope as legacy emq-bootstrap / repair script).
 --
