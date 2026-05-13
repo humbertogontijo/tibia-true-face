@@ -64,6 +64,13 @@
       "when": 1786000000000,
       "tag": "0008_normalize_achievement_slug_suffix",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1787000000000,
+      "tag": "0009_emq_repeat_schedulers_and_bazaar_parse_job_id",
+      "breakpoints": true
     }
   ]
 }
