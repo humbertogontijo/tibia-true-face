@@ -400,16 +400,12 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     if (minSkill != null) conditions.push(gte(expr, minSkill))
     if (maxSkill != null) conditions.push(lte(expr, maxSkill))
   }
-  if (achievementSlugs.length > 0) {
+  for (const slug of achievementSlugs) {
     conditions.push(
       sql`EXISTS (
         SELECT 1 FROM compendium_achievements ca
         WHERE ca.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
-        AND ca.owner_id = ${auction.id}
-        AND ca.slug IN (${sql.join(
-          achievementSlugs.map((s) => sql`${s}`),
-          sql`, `,
-        )})
+        AND ca.owner_id = ${auction.id} AND ca.slug = ${slug}
       )`,
     )
   }
