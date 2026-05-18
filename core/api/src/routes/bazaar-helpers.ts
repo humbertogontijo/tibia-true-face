@@ -16,7 +16,10 @@ import {
   characters,
   compendiumOwner,
 } from '@tibia-true-face/db/schema'
-import type { BazaarSkillFilterKey } from '@tibia-true-face/shared'
+import {
+  auctionOutfitDbTypesForTierFilter,
+  type BazaarSkillFilterKey,
+} from '@tibia-true-face/shared'
 import type { PublicPointStatSnapshot } from '@tibia-true-face/shared'
 import { lookupWorldMetaByAuctionWorld } from '@tibia-true-face/tibia-data'
 import { db } from '../lib/db'
@@ -47,6 +50,83 @@ export function combineAnd(conditions: SQL[]): SQL | undefined {
   if (conditions.length === 0) return undefined
   if (conditions.length === 1) return conditions[0]
   return and(...(conditions as [SQL, ...SQL[]]))
+}
+
+/** `compendium_*` junction on auction row; callers combine with AND via multiple predicates. */
+export type BazaarCompendiumSlugTable =
+  | 'compendium_achievements'
+  | 'compendium_bestiary'
+  | 'compendium_bosstiary'
+
+/** Correlated EXISTS: this auction owns the slug in the given compendium table (AND across predicates). */
+export function bazaarCompendiumSlugExists(
+  table: BazaarCompendiumSlugTable,
+  slug: string,
+): SQL {
+  return sql`EXISTS (
+    SELECT 1 FROM ${sql.raw(table)} cx
+    WHERE cx.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
+    AND cx.owner_id = ${auction.id}
+    AND cx.slug = ${slug}
+  )`
+}
+
+export function bazaarAuctionMountExists(store: boolean, mountId: string): SQL {
+  if (store) {
+    return sql`EXISTS (
+      SELECT 1 FROM auction_store_mounts jx
+      WHERE jx.auction_row_id = ${auction.id} AND jx.mount_id = ${mountId}
+    )`
+  }
+  return sql`EXISTS (
+    SELECT 1 FROM auction_mounts jx
+    WHERE jx.auction_row_id = ${auction.id} AND jx.mount_id = ${mountId}
+  )`
+}
+
+export function bazaarAuctionQuestExists(questKey: string): SQL {
+  return sql`EXISTS (
+    SELECT 1 FROM auction_quests jx
+    WHERE jx.auction_row_id = ${auction.id} AND jx.quest_key = ${questKey}
+  )`
+}
+
+export function bazaarAuctionFeaturedItemExists(itemKey: string): SQL {
+  return sql`EXISTS (
+    SELECT 1 FROM auction_featured_items jx
+    WHERE jx.auction_row_id = ${auction.id} AND jx.item_key = ${itemKey}
+  )`
+}
+
+/**
+ * Trade outfit addon tier filter (`parseOutfitFilterKey` keys). One selected outfit → one EXISTS;
+ * multiple selections combine with AND in the caller.
+ */
+export function bazaarAuctionOutfitTierExists(opts: {
+  store: boolean
+  lookTypeIds: string[]
+  tier: number
+}): SQL {
+  const { store, lookTypeIds, tier } = opts
+  const inList = sql.join(lookTypeIds.map((id) => sql`${id}`), sql`, `)
+  const typeList = sql.join(
+    auctionOutfitDbTypesForTierFilter(tier).map((t) => sql`${t}`),
+    sql`, `,
+  )
+  if (store) {
+    return sql`EXISTS (
+      SELECT 1 FROM auction_store_outfits jx
+      WHERE jx.auction_row_id = ${auction.id}
+      AND jx.type IN (${typeList})
+      AND jx.look_type_id IN (${inList})
+    )`
+  }
+  return sql`EXISTS (
+    SELECT 1 FROM auction_outfits jx
+    WHERE jx.auction_row_id = ${auction.id}
+    AND jx.type IN (${typeList})
+    AND jx.look_type_id IN (${inList})
+  )`
 }
 
 /**

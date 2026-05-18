@@ -17,19 +17,8 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm'
+import { auction, characters, rarityCatalog } from '@tibia-true-face/db/schema'
 import {
-  auction,
-  auctionMounts,
-  auctionOutfits,
-  auctionStoreItems,
-  auctionStoreMounts,
-  auctionStoreOutfits,
-  characters,
-  compendiumOwner,
-  rarityCatalog,
-} from '@tibia-true-face/db/schema'
-import {
-  auctionOutfitDbTypesForTierFilter,
   BAZAAR_AUCTION_SCOPE_VALUES,
   BAZAAR_AUCTION_SORT_LEGACY,
   BAZAAR_AUCTION_SORT_VALUES,
@@ -59,6 +48,11 @@ import { db } from '../lib/db'
 import { firstInvalidFiniteOptional } from '../lib/finite-query'
 import { sqlLikeFragment } from '../lib/sql-strings'
 import {
+  bazaarAuctionFeaturedItemExists,
+  bazaarAuctionMountExists,
+  bazaarAuctionOutfitTierExists,
+  bazaarAuctionQuestExists,
+  bazaarCompendiumSlugExists,
   bazaarSkillValueExpr,
   catalogCountsByAuctionRowIds,
   combineAnd,
@@ -401,99 +395,35 @@ bazaarRoutes.get('/bazaar/auctions', async (c) => {
     if (maxSkill != null) conditions.push(lte(expr, maxSkill))
   }
   for (const slug of achievementSlugs) {
-    conditions.push(
-      sql`EXISTS (
-        SELECT 1 FROM compendium_achievements ca
-        WHERE ca.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
-        AND ca.owner_id = ${auction.id} AND ca.slug = ${slug}
-      )`,
-    )
+    conditions.push(bazaarCompendiumSlugExists('compendium_achievements', slug))
   }
   for (const slug of bestiarySlugs) {
-    conditions.push(
-      sql`EXISTS (
-        SELECT 1 FROM compendium_bestiary cb
-        WHERE cb.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
-        AND cb.owner_id = ${auction.id} AND cb.slug = ${slug}
-      )`,
-    )
+    conditions.push(bazaarCompendiumSlugExists('compendium_bestiary', slug))
   }
   for (const slug of bosstiarySlugs) {
-    conditions.push(
-      sql`EXISTS (
-        SELECT 1 FROM compendium_bosstiary cbo
-        WHERE cbo.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
-        AND cbo.owner_id = ${auction.id} AND cbo.slug = ${slug}
-      )`,
-    )
+    conditions.push(bazaarCompendiumSlugExists('compendium_bosstiary', slug))
   }
   for (const ok of outfitKeys) {
     const parsed = parseOutfitFilterKey(ok)
     if (!parsed) continue
-    const { lookTypeIds, tier } = parsed
-    const inList = sql.join(lookTypeIds.map((id) => sql`${id}`), sql`, `)
-    const typeList = sql.join(
-      auctionOutfitDbTypesForTierFilter(tier).map((t) => sql`${t}`),
-      sql`, `,
-    )
-    conditions.push(
-      sql`EXISTS (
-        SELECT 1 FROM auction_outfits o
-        WHERE o.auction_row_id = ${auction.id}
-        AND o.type IN (${typeList})
-        AND o.look_type_id IN (${inList})
-      )`,
-    )
+    conditions.push(bazaarAuctionOutfitTierExists({ store: false, ...parsed }))
   }
   for (const ok of storeOutfitKeys) {
     const parsed = parseOutfitFilterKey(ok)
     if (!parsed) continue
-    const { lookTypeIds, tier } = parsed
-    const inList = sql.join(lookTypeIds.map((id) => sql`${id}`), sql`, `)
-    const typeList = sql.join(
-      auctionOutfitDbTypesForTierFilter(tier).map((t) => sql`${t}`),
-      sql`, `,
-    )
-    conditions.push(
-      sql`EXISTS (
-        SELECT 1 FROM auction_store_outfits so
-        WHERE so.auction_row_id = ${auction.id}
-        AND so.type IN (${typeList})
-        AND so.look_type_id IN (${inList})
-      )`,
-    )
+    conditions.push(bazaarAuctionOutfitTierExists({ store: true, ...parsed }))
   }
   for (const mid of expandCommaSeparatedMountClientIds(mountIds)) {
-    conditions.push(
-      sql`EXISTS (
-        SELECT 1 FROM auction_mounts m
-        WHERE m.auction_row_id = ${auction.id} AND m.mount_id = ${mid}
-      )`,
-    )
+    conditions.push(bazaarAuctionMountExists(false, mid))
   }
   for (const mid of expandCommaSeparatedMountClientIds(storeMountIds)) {
-    conditions.push(
-      sql`EXISTS (
-        SELECT 1 FROM auction_store_mounts sm
-        WHERE sm.auction_row_id = ${auction.id} AND sm.mount_id = ${mid}
-      )`,
-    )
+    conditions.push(bazaarAuctionMountExists(true, mid))
   }
   for (const qk of questKeys) {
-    conditions.push(
-      sql`EXISTS (
-        SELECT 1 FROM auction_quests q
-        WHERE q.auction_row_id = ${auction.id} AND q.quest_key = ${qk}
-      )`,
-    )
+    conditions.push(bazaarAuctionQuestExists(qk))
   }
   for (const ik of featuredItemKeys) {
-    conditions.push(
-      sql`EXISTS (
-        SELECT 1 FROM auction_featured_items fi
-        WHERE fi.auction_row_id = ${auction.id} AND fi.item_key = ${ik}
-      )`,
-    )
+    conditions.push(bazaarAuctionFeaturedItemExists(ik))
   }
 
   const useRareCatalogFilters =

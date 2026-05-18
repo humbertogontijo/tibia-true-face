@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "elephantmq": "^1.0.2",
+    "elephantmq": "^1.0.3",
     "pg": "^8.13.1"
   },
   "devDependencies": {
