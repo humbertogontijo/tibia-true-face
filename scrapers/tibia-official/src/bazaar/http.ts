@@ -127,6 +127,67 @@ function isTibiaFetchProxyEnvSet(): boolean {
   return typeof raw === 'string' && raw.length > 0
 }
 
+const CF_JS_CHALLENGE_BODY_PREFIX_LEN = 12_288
+
+/** When Cloudflare fronts Tibia.com, scripted clients typically get HTTP 403 with `cf-mitigated: challenge` and a JS interstitial (“Just a moment…”). */
+function isCfMitigatedChallengeHeader(headers: Headers): boolean {
+  return (headers.get('cf-mitigated') ?? '').toLowerCase().trim() === 'challenge'
+}
+
+/**
+ * Parses a single response payload (already read as UTF-8 / Latin-1 text) — used when status is already non-OK.
+ *
+ * Exported for targeted tests without network.
+ */
+export function responseBodyIndicatesCloudflareJsChallenge(html: string): boolean {
+  const h = html.length > CF_JS_CHALLENGE_BODY_PREFIX_LEN
+    ? html.slice(0, CF_JS_CHALLENGE_BODY_PREFIX_LEN)
+    : html
+  return (
+    h.includes('Just a moment') ||
+    h.includes('window._cf_chl_opt') ||
+    h.includes('/cdn-cgi/challenge-platform/') ||
+    h.includes('challenges.cloudflare.com')
+  )
+}
+
+async function consumeBodyForErrorClassification(response: Response): Promise<string> {
+  try {
+    return await response.text()
+  } catch {
+    return ''
+  }
+}
+
+function bazaarBlockedError(opts: {
+  phase: string
+  status: number
+  hint: string
+  cloudflareChallenge: boolean
+}): Error {
+  const marker = opts.cloudflareChallenge ? 'cloudflare_challenge' : ''
+  return new Error(
+    `${opts.phase}: bad status ${opts.status}${marker ? ` ${marker}` : ''} ${opts.hint}`,
+  )
+}
+
+async function rejectNonOkTibiaHtmlResponse(
+  response: Response,
+  phase: string,
+  urlHint: string,
+): Promise<never> {
+  const raw = await consumeBodyForErrorClassification(response)
+  const cloudflareChallenge =
+    isCfMitigatedChallengeHeader(response.headers) ||
+    responseBodyIndicatesCloudflareJsChallenge(raw)
+  throw bazaarBlockedError({
+    phase,
+    status: response.status,
+    hint: urlHint,
+    cloudflareChallenge,
+  })
+}
+
 /**
  * Log when Tibia character-trade HTTP fails with 403 or 429 (messages from {@link fetchHtmlIso8859} / {@link postAuctionHtml}).
  * Includes whether {@link TIBIA_FETCH_PROXY} is configured — does not log the proxy URL.
@@ -137,9 +198,11 @@ export function logTibiaOfficialBazaarHttpBlocked(err: unknown): void {
   if (!/\bbad status (403|429)\b/.test(m)) return
   const code = /\b403\b/.test(m) ? '403' : '429'
   const proxy = isTibiaFetchProxyEnvSet() ? 'on' : 'off'
-  console.warn(
-    `[bazaar] Tibia returned HTTP ${code} (tibia_fetch_proxy=${proxy}) — elephantmq worker will rate-limit backoff`,
-  )
+  const cf = m.includes('cloudflare_challenge')
+  const tail = cf
+    ? ` — Cloudflare JS challenge (${code}); elephantmq backoff + cooldown`
+    : ' — elephantmq worker will rate-limit backoff'
+  console.warn(`[bazaar] Tibia returned HTTP ${code} (tibia_fetch_proxy=${proxy})${tail}`)
 }
 
 export async function fetchHtmlIso8859(
@@ -155,7 +218,7 @@ export async function fetchHtmlIso8859(
   try {
     const response = await fetch(url, init)
     if (!response.ok) {
-      throw new Error(`fetchHtmlIso8859: bad status ${response.status} ${url}`)
+      await rejectNonOkTibiaHtmlResponse(response, 'fetchHtmlIso8859', url)
     }
     const buf = await response.arrayBuffer()
     return new TextDecoder('iso-8859-1').decode(buf)
@@ -221,7 +284,11 @@ export async function postAuctionHtml(args: {
   try {
     const response = await fetch(POST_ENDPOINT, init)
     if (!response.ok) {
-      throw new Error(`postAuctionHtml: bad status ${response.status}`)
+      await rejectNonOkTibiaHtmlResponse(
+        response,
+        'postAuctionHtml',
+        `auctionid=${String(args.auctionId)} POST ${POST_ENDPOINT}`,
+      )
     }
     const data = (await response.json()) as {
       AjaxObjects: { Data: string }[]

@@ -26,10 +26,25 @@ import { runPollJob } from './jobs/poll'
 
 const TIBIA_BAZAAR_BLOCKED_STATUS_RE = /\bbad status (403|429)\b/
 
-function rethrowEmqRateLimitWhenTibiaBazaarBlocked(err: unknown): never {
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/**
+ * Bazaar 403/429 → elephantmq treats `RateLimitError` as immediate move-to-wait + limiter backoff.
+ * Cloudflare JS interstitials additionally honor `workerAppConfig.bazaar.worker.cloudflareChallengeCooldownMs` so the worker idles longer before retrying Tibia.
+ */
+async function rethrowEmqRateLimitWhenTibiaBazaarBlocked(err: unknown): Promise<never> {
   if (!(err instanceof Error)) throw err
   if (!TIBIA_BAZAAR_BLOCKED_STATUS_RE.test(err.message)) throw err
   logTibiaOfficialBazaarHttpBlocked(err)
+  const cooldown = workerAppConfig.bazaar.worker.cloudflareChallengeCooldownMs
+  if (cooldown > 0 && err.message.includes('cloudflare_challenge')) {
+    console.warn(
+      `[tibia-true-face-worker] event=bazaar_cloudflare_challenge_cooldown ms=${String(cooldown)}`,
+    )
+    await sleep(cooldown)
+  }
   throw new RateLimitError()
 }
 
@@ -64,6 +79,7 @@ export async function startTibiaOfficialWorkerPool(args: {
       worker_limiter_max: wOpts.limiter.max,
       worker_limiter_duration_ms: wOpts.limiter.duration,
       worker_maximum_rate_limit_delay_ms: wOpts.maximumRateLimitDelay,
+      bazaar_cf_challenge_cooldown_ms: wOpts.cloudflareChallengeCooldownMs,
     },
   })
 
@@ -83,7 +99,7 @@ export async function startTibiaOfficialWorkerPool(args: {
         try {
           return await runPollJob(ctx, q)
         } catch (e) {
-          rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
+          await rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
         }
       })
       return
@@ -94,7 +110,7 @@ export async function startTibiaOfficialWorkerPool(args: {
         try {
           return await runPastPollJob(ctx, q)
         } catch (e) {
-          rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
+          await rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
         }
       })
       return
@@ -105,7 +121,7 @@ export async function startTibiaOfficialWorkerPool(args: {
         try {
           return await runParseJob(ctx, job.data as BazaarParseJobPayload)
         } catch (e) {
-          rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
+          await rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
         }
       })
       return

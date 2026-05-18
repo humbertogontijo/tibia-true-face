@@ -52,14 +52,24 @@ export const workerAppConfig = {
     /** Subset of elephantmq {@link import('elephantmq').WorkerOptions} for the `bazaar` queue worker. */
     worker: {
       limiter: {
-        max: optionalEnvPositiveInt('BAZAAR_EMQ_RATE_LIMIT_MAX', 5),
-        duration: optionalEnvPositiveInt('BAZAAR_EMQ_RATE_LIMIT_DURATION_MS', 10_000),
+        /** At most `max` jobs promoted to active per `duration` window (default 1 job / 1s). */
+        max: optionalEnvPositiveInt('BAZAAR_EMQ_RATE_LIMIT_MAX', 1),
+        duration: optionalEnvPositiveInt('BAZAAR_EMQ_RATE_LIMIT_DURATION_MS', 1_000),
       },
       /** `WorkerOptions.maximumRateLimitDelay`; must cover longest post-403/429 rate-limit sleep (default 120s). */
       maximumRateLimitDelay: optionalEnvIntAtLeast(
         'BAZAAR_EMQ_MAX_RATE_LIMIT_DELAY_MS',
         120_000,
         1000,
+      ),
+      /**
+       * After a Bazaar HTTP failure classified as Cloudflare’s JS challenge (403/`cf-mitigated`), sleep this long on the worker
+       * before throwing `RateLimitError` — extra backoff on top of ElephantMQ rate limiting (default 120s). Set to `0` to disable.
+       */
+      cloudflareChallengeCooldownMs: optionalEnvIntAtLeast(
+        'BAZAAR_CLOUDFLARE_CHALLENGE_COOLDOWN_MS',
+        120_000,
+        0,
       ),
     },
   },
