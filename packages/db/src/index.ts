@@ -17,9 +17,13 @@ export type { CharacterInputCompendium, CompendiumSnapshot } from './compendiumS
 export { replaceAuctionRelationsFromParsed } from './auctionSnapshot'
 export {
   getEffectiveAchievementSlugs,
+  getEffectiveAchievementSlugsForTibiaAuction,
   getEffectiveBestiaryProgress,
+  getEffectiveBestiaryProgressForTibiaAuction,
   getEffectiveBosstiaryProgress,
+  getEffectiveBosstiaryProgressForTibiaAuction,
   getEffectiveQuestKeys,
+  getEffectiveQuestKeysForTibiaAuction,
   getLinkedAuctionCompendiumSlugSets,
 } from './effectiveCompendium'
 export {

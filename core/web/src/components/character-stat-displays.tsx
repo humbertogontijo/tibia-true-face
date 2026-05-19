@@ -10,6 +10,7 @@ import {
   formatCharacterGemsLrgLabel,
   formatCharacterStatNum,
 } from '@/components/character-stat-displays-format'
+import { formatCharacterCompletenessPct } from '@tibia-true-face/shared'
 
 export type CharacterPointStatKind =
   | 'achievement'
@@ -204,6 +205,27 @@ export function CharacterAnimusMasteriesDisplay(props: Omit<PointStatDisplayProp
 
 export function CharacterGemsDisplay(props: Omit<PointStatDisplayProps, 'kind'>) {
   return <CharacterPointStatDisplay kind="gems" {...props} />
+}
+
+export function CharacterCompletenessDisplay({
+  completeness,
+  className,
+}: {
+  completeness: number | null | undefined
+  className?: string
+}) {
+  const t = useTranslations('profile')
+  const pct = formatCharacterCompletenessPct(completeness ?? null)
+  return (
+    <CharacterCompactStatTile
+      leadingText={t('completenessShort')}
+      tooltipLabel={t('completenessHelp')}
+      ariaLabel={`${t('completeness')}: ${pct ?? '—'}`}
+      tone="neutral"
+      value={pct}
+      className={className}
+    />
+  )
 }
 
 export function CharacterWorldDisplay(

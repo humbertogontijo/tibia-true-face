@@ -22,5 +22,6 @@ export function publicCharacterToCardModel(c: PublicCharacter): CharacterCardMod
     transferType: c.transferType,
     outfit: c.outfit,
     pointStatSnapshot: c.pointStatSnapshot,
+    completeness: c.completeness,
   }
 }

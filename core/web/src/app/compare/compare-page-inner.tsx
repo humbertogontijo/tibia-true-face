@@ -23,12 +23,17 @@ import {
   ynYes,
 } from './compare-filter-keys'
 import { CompareColumnFilter } from './compare-column-filter'
-import { LONG_HTTP_REQUEST_TIMEOUT_MS, type AchievementCategory } from '@tibia-true-face/shared'
+import {
+  formatCharacterCompletenessPct,
+  isAuctionCompareSubjectId,
+  type AchievementCategory,
+} from '@tibia-true-face/shared'
 import { api } from '@/lib/api'
 import type { CompareCompendiumResponse } from '@/lib/compareTypes'
 import type { PublicCharacter } from '@/lib/characterProfileTypes'
+import { fetchCompareCompendium } from './compare-fetch'
+import { ComparePicker } from '@/components/compare-picker'
 import { PageHeader } from '@/components/page-header'
-import { CharacterSearchInput } from '@/components/character-search-input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -103,50 +108,39 @@ function useCatalogLabels() {
 
 export function ComparePageInner() {
   const t = useTranslations('comparePage')
-  const tc = useTranslations('charSearch')
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const params = useParams<{ a?: string; b?: string }>()
   const routeA = typeof params.a === 'string' && params.a.trim() ? params.a.trim() : null
   const routeB = typeof params.b === 'string' && params.b.trim() ? params.b.trim() : null
+  const initialUrlStateRef = useRef<ComparePageUrlState | null>(null)
+  if (initialUrlStateRef.current === null) {
+    initialUrlStateRef.current = compareStateFromSearchParams(
+      Object.fromEntries(searchParams.entries()),
+    )
+  }
+  const initialUrlState = initialUrlStateRef.current
   const { bestiaryName, bosstiaryName } = useCatalogLabels()
-  const [aId, setAId] = useState<string | null>(null)
-  const [bId, setBId] = useState<string | null>(null)
+  const [aId, setAId] = useState<string | null>(routeA)
+  const [bId, setBId] = useState<string | null>(routeB)
   const [nameA, setNameA] = useState<string | null>(null)
   const [nameB, setNameB] = useState<string | null>(null)
+  const [completenessA, setCompletenessA] = useState<number | null>(null)
+  const [completenessB, setCompletenessB] = useState<number | null>(null)
   const [result, setResult] = useState<CompareCompendiumResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<CompareTab>('achievements')
-  const [filters, setFilters] = useState<ComparePageUrlState['filters']>(EMPTY_COMPARE_FILTERS)
-  const [achievementSort, setAchievementSort] = useState<{
-    column: AchievementSortKey
-    direction: SortDir
-  }>({ column: 'name', direction: 'asc' })
-  const [bestiarySort, setBestiarySort] = useState<{
-    column: HuntSortKey
-    direction: SortDir
-  }>({ column: 'name', direction: 'asc' })
-  const [bosstiarySort, setBosstiarySort] = useState<{
-    column: HuntSortKey
-    direction: SortDir
-  }>({ column: 'name', direction: 'asc' })
-  const [questSort, setQuestSort] = useState<{
-    column: AchievementSortKey
-    direction: SortDir
-  }>({ column: 'name', direction: 'asc' })
+  const [loading, setLoading] = useState(false)
+  const [tab, setTab] = useState<CompareTab>(initialUrlState.tab)
+  const [filters, setFilters] = useState<ComparePageUrlState['filters']>(initialUrlState.filters)
+  const [achievementSort, setAchievementSort] = useState(initialUrlState.achievementSort)
+  const [bestiarySort, setBestiarySort] = useState(initialUrlState.bestiarySort)
+  const [bosstiarySort, setBosstiarySort] = useState(initialUrlState.bosstiarySort)
+  const [questSort, setQuestSort] = useState(initialUrlState.questSort)
   const [shareCopied, setShareCopied] = useState(false)
   const lastSuccessfulFetchKeyRef = useRef<string | null>(null)
-  const compareUiRef = useRef<ComparePageUrlState | null>(null)
   const lastComparePairRef = useRef<string | null>(null)
-  compareUiRef.current = {
-    tab,
-    achievementSort,
-    bestiarySort,
-    bosstiarySort,
-    questSort,
-    filters,
-  }
+  const urlStateHydratedRef = useRef(false)
 
   /** Previous table order for stable tie-breaks when the primary sort key ties (sequential sorts compose like multi-sort). */
   const achievementSlugKeyRef = useRef<string>('')
@@ -168,80 +162,74 @@ export function ComparePageInner() {
     setBId(routeB)
   }, [routeA, routeB])
 
-  useEffect(() => {
-    if (routeA != null) return
-    setResult(null)
-    setError(null)
-    setNameA(null)
-    setNameB(null)
-    lastSuccessfulFetchKeyRef.current = null
-  }, [routeA])
+  const fetchSubjectCompleteness = useCallback(async (subjectId: string) => {
+    if (isAuctionCompareSubjectId(subjectId)) return null
+    const res = await api<PublicCharacter>(`/characters/${encodeURIComponent(subjectId)}`)
+    return res.data?.completeness ?? null
+  }, [])
 
-  const run = useCallback(async () => {
+  const loadComparison = useCallback(
+    async (subjectA: string, subjectB: string | null) => {
+      const fetchKey = `${subjectA}\0${subjectB ?? ''}`
+      if (lastSuccessfulFetchKeyRef.current === fetchKey) return
+      setError(null)
+      setLoading(true)
+      const { data, error: fetchError } = await fetchCompareCompendium(subjectA, subjectB)
+      if (fetchError || !data) {
+        setLoading(false)
+        setError(fetchError ?? 'load_failed')
+        setResult(null)
+        setNameA(null)
+        setNameB(null)
+        setCompletenessA(null)
+        setCompletenessB(null)
+        return
+      }
+      const [compA, compB] = await Promise.all([
+        fetchSubjectCompleteness(subjectA),
+        subjectB ? fetchSubjectCompleteness(subjectB) : Promise.resolve(null),
+      ])
+      setLoading(false)
+      setResult(data)
+      setNameA(data.subjectAName)
+      setNameB(data.subjectBName ?? null)
+      setCompletenessA(compA)
+      setCompletenessB(compB)
+      lastSuccessfulFetchKeyRef.current = fetchKey
+    },
+    [fetchSubjectCompleteness],
+  )
+
+  const compareUrlBundle = useMemo(
+    (): ComparePageUrlState => ({
+      tab,
+      achievementSort,
+      bestiarySort,
+      bosstiarySort,
+      questSort,
+      filters,
+    }),
+    [tab, achievementSort, bestiarySort, bosstiarySort, questSort, filters],
+  )
+
+  const run = useCallback(() => {
     if (!aId) return
-    const fetchKey = `${aId}\0${bId ?? ''}`
-    setError(null)
-    if (bId) {
-      const [cmp, ca, cb] = await Promise.all([
-        api<CompareCompendiumResponse>(
-          `/characters/${encodeURIComponent(aId)}/compare/${encodeURIComponent(bId)}`,
-          { timeoutMs: LONG_HTTP_REQUEST_TIMEOUT_MS },
-        ),
-        api<PublicCharacter>(`/characters/${encodeURIComponent(aId)}`),
-        api<PublicCharacter>(`/characters/${encodeURIComponent(bId)}`),
-      ])
-      if (cmp.error) {
-        setError(cmp.error)
-        setResult(null)
-        setNameA(null)
-        setNameB(null)
-        return
-      }
-      setResult(cmp.data ?? null)
-      setNameA(ca.data?.name ?? null)
-      setNameB(cb.data?.name ?? null)
-      lastSuccessfulFetchKeyRef.current = fetchKey
-      const urlState = compareUiRef.current
-      if (urlState) {
-        router.replace(comparePathWithQuery(aId, bId, urlState), { scroll: false })
-      }
-    } else {
-      const [cmp, ca] = await Promise.all([
-        api<CompareCompendiumResponse>(`/characters/${encodeURIComponent(aId)}/compare`, {
-          timeoutMs: LONG_HTTP_REQUEST_TIMEOUT_MS,
-        }),
-        api<PublicCharacter>(`/characters/${encodeURIComponent(aId)}`),
-      ])
-      if (cmp.error) {
-        setError(cmp.error)
-        setResult(null)
-        setNameA(null)
-        setNameB(null)
-        return
-      }
-      setResult(cmp.data ?? null)
-      setNameA(ca.data?.name ?? null)
-      setNameB(null)
-      lastSuccessfulFetchKeyRef.current = fetchKey
-      const urlState = compareUiRef.current
-      if (urlState) {
-        router.replace(comparePathWithQuery(aId, null, urlState), { scroll: false })
-      }
-    }
-  }, [aId, bId, router])
+    router.push(comparePathWithQuery(aId, bId, compareUrlBundle))
+  }, [aId, bId, compareUrlBundle, router])
 
-  /** Load from API when the page URL already encodes the selection (no Compare click). */
   useEffect(() => {
-    if (!routeA || aId !== routeA) return
-    if (routeB != null) {
-      if (bId !== routeB) return
-    } else if (bId) {
+    if (!routeA) {
+      setResult(null)
+      setError(null)
+      setNameA(null)
+      setNameB(null)
+      setCompletenessA(null)
+      setCompletenessB(null)
+      lastSuccessfulFetchKeyRef.current = null
       return
     }
-    const key = `${aId}\0${bId ?? ''}`
-    if (lastSuccessfulFetchKeyRef.current === key) return
-    void run()
-  }, [routeA, routeB, aId, bId, run])
+    void loadComparison(routeA, routeB)
+  }, [routeA, routeB, loadComparison])
 
   useEffect(() => {
     const next = compareStateFromSearchParams(Object.fromEntries(searchParams.entries()))
@@ -267,21 +255,11 @@ export function ComparePageInner() {
         : next.questSort,
     )
     setFilters((p) => (filtersDeepEqual(p, next.filters) ? p : next.filters))
+    urlStateHydratedRef.current = true
   }, [searchParams])
 
-  const compareUrlBundle = useMemo(
-    (): ComparePageUrlState => ({
-      tab,
-      achievementSort,
-      bestiarySort,
-      bosstiarySort,
-      questSort,
-      filters,
-    }),
-    [tab, achievementSort, bestiarySort, bosstiarySort, questSort, filters],
-  )
-
   useEffect(() => {
+    if (!urlStateHydratedRef.current) return
     const nextSig = compareUrlQuerySignature(serializeCompareUrlState(compareUrlBundle))
     const curSig = compareUrlQuerySignature(new URLSearchParams(searchParams.toString()))
     if (nextSig === curSig) return
@@ -571,6 +549,9 @@ export function ComparePageInner() {
             achievementCategoryLabel(rb.category),
           )
           break
+        case 'points':
+          cmp = (ra.points ?? -1) - (rb.points ?? -1)
+          break
         case 'onA':
           cmp = +ra.onA - +rb.onA
           break
@@ -759,6 +740,8 @@ export function ComparePageInner() {
   const labelA = nameA ?? t('labelA')
   const labelB = nameB ?? t('labelB')
   const soloMode = result?.mode === 'solo'
+  const completenessLabelA = formatCharacterCompletenessPct(completenessA)
+  const completenessLabelB = formatCharacterCompletenessPct(completenessB)
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-8 md:space-y-10">
@@ -770,37 +753,14 @@ export function ComparePageInner() {
         ) : null}
       </PageHeader>
 
-      <Card className="relative z-30 overflow-visible">
-        <CardHeader>
-          <CardTitle className="text-xl font-bold">{t('cardTitle')}</CardTitle>
-          <CardDescription>{t('cardDescription')}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4 lg:flex-row lg:items-end">
-          <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
-            <CharacterSearchInput
-              label={t('labelA')}
-              valueId={aId}
-              onValueIdChange={setAId}
-              placeholder={tc('placeholder')}
-            />
-            <CharacterSearchInput
-              label={t('labelBOptional')}
-              valueId={bId}
-              onValueIdChange={setBId}
-              placeholder={tc('placeholder')}
-            />
-          </div>
-          <Button
-            type="button"
-            onClick={() => void run()}
-            disabled={!aId}
-            size="lg"
-            className="shrink-0 w-full lg:w-auto"
-          >
-            {bId ? t('compare') : t('compareCatalog')}
-          </Button>
-        </CardContent>
-      </Card>
+      <ComparePicker
+        aId={aId}
+        bId={bId}
+        onAIdChange={setAId}
+        onBIdChange={setBId}
+        onCompare={run}
+        compareDisabled={!aId || loading}
+      />
 
       {error ? (
         <Alert variant="destructive">
@@ -828,6 +788,22 @@ export function ComparePageInner() {
                       </>
                     )}
                   </div>
+                  {completenessLabelA != null || completenessLabelB != null ? (
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums text-muted-foreground">
+                      {completenessLabelA != null ? (
+                        <span>
+                          {soloMode ? t('completeness') : `${labelA}: `}
+                          <span className="font-semibold text-foreground">{completenessLabelA}</span>
+                        </span>
+                      ) : null}
+                      {!soloMode && completenessLabelB != null ? (
+                        <span>
+                          {`${labelB}: `}
+                          <span className="font-semibold text-foreground">{completenessLabelB}</span>
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <FieldDescription className="mt-2 max-w-prose">
                     {t('populationFooter')}
                   </FieldDescription>
@@ -936,6 +912,15 @@ export function ComparePageInner() {
                         }
                       />
                       <CompareSortableHead
+                        column="points"
+                        sortKey={achievementSort.column}
+                        direction={achievementSort.direction}
+                        onSort={toggleAchievementSort}
+                        label={t('colPoints')}
+                        className="w-20"
+                        align="end"
+                      />
+                      <CompareSortableHead
                         column="onA"
                         sortKey={achievementSort.column}
                         direction={achievementSort.direction}
@@ -1027,6 +1012,9 @@ export function ComparePageInner() {
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {achievementCategoryLabel(r.category)}
+                        </TableCell>
+                        <TableCell className="text-end tabular-nums text-muted-foreground">
+                          {r.points ?? t('markDash')}
                         </TableCell>
                         <TableCell className="text-center text-lg">
                           {r.onA ? t('markYes') : t('markNo')}

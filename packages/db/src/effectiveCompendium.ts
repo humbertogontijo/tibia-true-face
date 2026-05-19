@@ -22,6 +22,142 @@ type Db = PostgresJsDatabase<typeof schema>
 
 /** Auction compendium slices are tied to `characters.auction_id`, not merged across name. */
 
+async function auctionRowIdForTibiaAuctionId(
+  db: Db,
+  tibiaAuctionId: number,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ id: auction.id })
+    .from(auction)
+    .where(eq(auction.auctionId, tibiaAuctionId))
+    .limit(1)
+  return row?.id ?? null
+}
+
+export async function getEffectiveAchievementSlugsForTibiaAuction(
+  db: Db,
+  tibiaAuctionId: number,
+): Promise<Set<string>> {
+  const auctionRowId = await auctionRowIdForTibiaAuctionId(db, tibiaAuctionId)
+  if (!auctionRowId) return new Set()
+  const rows = await db
+    .select({ slug: compendiumAchievements.slug })
+    .from(compendiumAchievements)
+    .where(
+      and(
+        eq(compendiumAchievements.ownerKind, compendiumOwner.auction),
+        eq(compendiumAchievements.ownerId, auctionRowId),
+      ),
+    )
+  return new Set(rows.map((r) => r.slug).filter(Boolean))
+}
+
+export async function getEffectiveQuestKeysForTibiaAuction(
+  db: Db,
+  tibiaAuctionId: number,
+): Promise<Set<string>> {
+  const [auctionRow] = await db
+    .select({ id: auction.id, quests: auction.quests })
+    .from(auction)
+    .where(eq(auction.auctionId, tibiaAuctionId))
+    .limit(1)
+  if (!auctionRow) return new Set()
+
+  const keys = new Set<string>()
+  const fromJson = Array.isArray(auctionRow.quests)
+    ? auctionRow.quests.filter((q): q is string => typeof q === 'string' && q.trim() !== '')
+    : []
+  for (const k of fromJson) keys.add(k.trim())
+
+  const junctionRows = await db
+    .select({ questKey: auctionQuests.questKey })
+    .from(auctionQuests)
+    .where(eq(auctionQuests.auctionRowId, auctionRow.id))
+
+  for (const r of junctionRows) {
+    const k = r.questKey?.trim()
+    if (k) keys.add(k)
+  }
+
+  return keys
+}
+
+export async function getEffectiveBestiaryProgressForTibiaAuction(
+  db: Db,
+  tibiaAuctionId: number,
+): Promise<BestiaryProgress> {
+  const auctionRowId = await auctionRowIdForTibiaAuctionId(db, tibiaAuctionId)
+  if (!auctionRowId) return { entries: [] }
+
+  const auctionRows = await db
+    .select({
+      slug: compendiumBestiary.slug,
+      step: compendiumBestiary.step,
+      kills: compendiumBestiary.kills,
+      masteryUnlocked: compendiumBestiary.masteryUnlocked,
+      displayName: compendiumBestiary.displayName,
+    })
+    .from(compendiumBestiary)
+    .where(
+      and(
+        eq(compendiumBestiary.ownerKind, compendiumOwner.auction),
+        eq(compendiumBestiary.ownerId, auctionRowId),
+      ),
+    )
+
+  let acc: BestiaryProgress = { entries: [] }
+  for (const r of auctionRows) {
+    const e: BestiaryEntry = {
+      slug: r.slug,
+      step: r.step as BestiaryEntry['step'],
+      kills: r.kills,
+      name: r.displayName ?? '',
+      masteryUnlocked: r.masteryUnlocked,
+    }
+    acc = mergeBestiaryProgress(acc, {
+      entries: [{ ...e, slug: normalizeBestiaryEntrySlug(e) }],
+    })
+  }
+  return acc
+}
+
+export async function getEffectiveBosstiaryProgressForTibiaAuction(
+  db: Db,
+  tibiaAuctionId: number,
+): Promise<BosstiaryProgress> {
+  const auctionRowId = await auctionRowIdForTibiaAuctionId(db, tibiaAuctionId)
+  if (!auctionRowId) return { entries: [] }
+
+  const auctionRows = await db
+    .select({
+      slug: compendiumBosstiary.slug,
+      step: compendiumBosstiary.step,
+      kills: compendiumBosstiary.kills,
+      displayName: compendiumBosstiary.displayName,
+    })
+    .from(compendiumBosstiary)
+    .where(
+      and(
+        eq(compendiumBosstiary.ownerKind, compendiumOwner.auction),
+        eq(compendiumBosstiary.ownerId, auctionRowId),
+      ),
+    )
+
+  let acc: BosstiaryProgress = { entries: [] }
+  for (const r of auctionRows) {
+    const e = {
+      slug: r.slug,
+      step: r.step as BosstiaryProgress['entries'][0]['step'],
+      kills: r.kills,
+      name: r.displayName ?? '',
+    }
+    acc = mergeBosstiaryProgress(acc, {
+      entries: [{ ...e, slug: normalizeBosstiaryEntrySlug(e) }],
+    })
+  }
+  return acc
+}
+
 export async function getEffectiveAchievementSlugs(
   db: Db,
   characterId: string,

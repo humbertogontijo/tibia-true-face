@@ -146,6 +146,7 @@ export default function PublicCharacterPage() {
     animusMasteries: character.animusMasteries,
     outfit: character.outfit,
     pointStatSnapshot: character.pointStatSnapshot,
+    completeness: character.completeness,
   }
 
   return (

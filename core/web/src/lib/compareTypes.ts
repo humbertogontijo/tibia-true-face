@@ -4,6 +4,8 @@ import type { AchievementCategory } from '@tibia-true-face/shared'
 
 export type CompareCompendiumResponse = {
   mode: 'duo' | 'solo'
+  subjectAName: string
+  subjectBName?: string
   totalCharacters: number
   achievements: {
     totalA: number
@@ -19,6 +21,7 @@ export type CompareCompendiumResponse = {
       displayName: string
       spoiler: string | null
       category: AchievementCategory
+      points: number | null
     }[]
   }
   bestiary: {

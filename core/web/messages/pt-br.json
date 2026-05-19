@@ -117,7 +117,9 @@
   "comparePage": {
     "eyebrow": "Diff",
     "title": "Comparar progresso",
-    "description": "Compare dois personagens lado a lado ou escolha um para ver a lista completa do TibiaWiki (conquistas, bestiário, bosstíario, missões) com seu progresso e % global (raridade). Deixe o segundo campo vazio para o modo catálogo. Busque pelo nome ou cole um id (base64url ou decimal da URL do perfil). Leitura pública — não precisa entrar.",
+    "description": "Compare dois personagens ou anúncios do bazar lado a lado, ou escolha um sujeito para ver as listas completas do TibiaWiki (conquistas, bestiário, bosstíario, missões) com progresso e % global (raridade). Deixe o segundo campo vazio para o modo catálogo. Busque por nome (personagens e bazar) ou cole um id. Leitura pública — não precisa entrar.",
+    "modalDescription": "Escolha outro personagem ou anúncio do bazar. A comparação abre em uma nova aba para você continuar navegando.",
+    "bazaarHitLabel": "Bazar",
     "copyShareLink": "Copiar link da comparação",
     "copyShareLinkDone": "Link copiado",
     "cardTitle": "Personagens",
@@ -168,6 +170,8 @@
       "misc": "Diversos"
     },
     "colGlobalPct": "% global",
+    "colPoints": "Pts",
+    "completeness": "Completude",
     "markYes": "✓",
     "markNo": "—",
     "markDash": "—",
@@ -271,6 +275,7 @@
     "actionsFor": "Ações para {name}",
     "manageCharacter": "Gerenciar personagem",
     "compareAchievements": "Comparar progresso",
+    "compareWithOther": "Comparar com outro…",
     "editCharacter": "Editar personagem",
     "openCharacterPage": "Abrir página do personagem",
     "viewOnTibia": "Ver em tibia.com"
@@ -550,6 +555,9 @@
     "mount": "Montaria",
     "mountFallback": "Montaria {id}",
     "achievementPoints": "Pontos de conquista",
+    "completeness": "Completude",
+    "completenessShort": "Done",
+    "completenessHelp": "Pontuação Tibia completed: (boss + charm + conquista×10 + títulos×100) ÷ máximo possível",
     "bossPoints": "Pontos de boss",
     "huntingTaskPoints": "Pontos de task de caça",
     "charmPointsTotal": "Pontos de charm",

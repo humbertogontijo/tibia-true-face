@@ -41,6 +41,12 @@ import {
 
 import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 
+import {
+  compareSubjectExists,
+  loadCompareSubjectCompendium,
+  parseCompareRouteSubject,
+} from './compareSubject'
+
 function snapshotToCharacterTibiaDataRow(
   characterId: string,
   snapshot: TibiaDataCharacterSnapshotFields,
@@ -490,6 +496,8 @@ function bosstiarySlugMapFromProgress(p: BosstiaryProgress | null): Map<
 
 export type CompareCompendiumResult = {
   mode: 'duo' | 'solo'
+  subjectAName: string
+  subjectBName?: string
   totalCharacters: number
   achievements: {
     totalA: number
@@ -505,6 +513,7 @@ export type CompareCompendiumResult = {
       displayName: string
       spoiler: string | null
       category: AchievementCategory
+      points: number | null
     }[]
   }
   bestiary: {
@@ -556,46 +565,39 @@ export type CompareCompendiumResult = {
 
 export async function compareCharacters(
   db: Db,
-  aId: string,
-  bId: string,
+  aRouteId: string,
+  bRouteId: string,
 ): Promise<CompareCompendiumResult> {
-  let a: string
-  let b: string
-  try {
-    a = normalizeSnowflakeInput(aId)
-    b = normalizeSnowflakeInput(bId)
-  } catch {
-    throw new Error('invalid_id')
-  }
+  const subjectA = parseCompareRouteSubject(aRouteId)
+  const subjectB = parseCompareRouteSubject(bRouteId)
+  if (!subjectA || !subjectB) throw new Error('invalid_id')
 
-  const existing = await db
-    .select({ id: characters.id })
-    .from(characters)
-    .where(inArray(characters.id, [a, b]))
-  if (existing.length !== 2) throw new Error('invalid_id')
+  const [existsA, existsB] = await Promise.all([
+    compareSubjectExists(db, subjectA),
+    compareSubjectExists(db, subjectB),
+  ])
+  if (!existsA || !existsB) throw new Error('invalid_id')
 
   const [
     [totRow],
-    setAchA,
-    setAchB,
-    setQuestA,
-    setQuestB,
-    progBestA,
-    progBestB,
-    progBossA,
-    progBossB,
+    sideA,
+    sideB,
   ] = await Promise.all([
     db.select({ n: count() }).from(characters),
-    getEffectiveAchievementSlugs(db, a),
-    getEffectiveAchievementSlugs(db, b),
-    getEffectiveQuestKeys(db, a),
-    getEffectiveQuestKeys(db, b),
-    getEffectiveBestiaryProgress(db, a),
-    getEffectiveBestiaryProgress(db, b),
-    getEffectiveBosstiaryProgress(db, a),
-    getEffectiveBosstiaryProgress(db, b),
+    loadCompareSubjectCompendium(db, subjectA),
+    loadCompareSubjectCompendium(db, subjectB),
   ])
+  if (!sideA || !sideB) throw new Error('invalid_id')
+
   const totalCharacters = Number(totRow?.n ?? 0)
+  const setAchA = sideA.achievements
+  const setAchB = sideB.achievements
+  const setQuestA = sideA.quests
+  const setQuestB = sideB.quests
+  const progBestA = sideA.bestiary
+  const progBestB = sideB.bestiary
+  const progBossA = sideA.bosstiary
+  const progBossB = sideB.bosstiary
 
   const onlyAchA = [...setAchA].filter((s) => !setAchB.has(s)).sort((x, y) => x.localeCompare(y))
   const onlyAchB = [...setAchB].filter((s) => !setAchA.has(s)).sort((x, y) => x.localeCompare(y))
@@ -657,6 +659,7 @@ export async function compareCharacters(
         displayName: entry?.name ?? slug,
         spoiler: entry?.spoiler ?? null,
         category: entry?.category ?? 'misc',
+        points: entry?.points ?? null,
       }
     })
 
@@ -742,6 +745,8 @@ export async function compareCharacters(
 
   return {
     mode: 'duo',
+    subjectAName: sideA.displayName,
+    subjectBName: sideB.displayName,
     totalCharacters,
     achievements: {
       totalA: setAchA.size,
@@ -781,29 +786,27 @@ export async function compareCharacters(
 /**
  * Full TibiaWiki catalog rows with this character's progress and global population % (rarity snapshot).
  */
-export async function compareCharacterWithCatalog(db: Db, aId: string): Promise<CompareCompendiumResult> {
-  let a: string
-  try {
-    a = normalizeSnowflakeInput(aId)
-  } catch {
-    throw new Error('invalid_id')
-  }
+export async function compareCharacterWithCatalog(
+  db: Db,
+  aRouteId: string,
+): Promise<CompareCompendiumResult> {
+  const subjectA = parseCompareRouteSubject(aRouteId)
+  if (!subjectA) throw new Error('invalid_id')
 
-  const [exists] = await db
-    .select({ id: characters.id })
-    .from(characters)
-    .where(eq(characters.id, a))
-    .limit(1)
+  const exists = await compareSubjectExists(db, subjectA)
   if (!exists) throw new Error('invalid_id')
 
-  const [[totRow], snapshot, setAchA, setQuestA, progBestA, progBossA] = await Promise.all([
+  const [[totRow], snapshot, sideA] = await Promise.all([
     db.select({ n: count() }).from(characters),
     getRarityPopulationSnapshot(db),
-    getEffectiveAchievementSlugs(db, a),
-    getEffectiveQuestKeys(db, a),
-    getEffectiveBestiaryProgress(db, a),
-    getEffectiveBosstiaryProgress(db, a),
+    loadCompareSubjectCompendium(db, subjectA),
   ])
+  if (!sideA) throw new Error('invalid_id')
+
+  const setAchA = sideA.achievements
+  const setQuestA = sideA.quests
+  const progBestA = sideA.bestiary
+  const progBossA = sideA.bosstiary
   const totalCharacters = Number(totRow?.n ?? 0)
 
   const achPct = snapshot.byMetric.achievement
@@ -833,6 +836,7 @@ export async function compareCharacterWithCatalog(db: Db, aId: string): Promise<
       displayName: entry.name ?? slug,
       spoiler: entry.spoiler ?? null,
       category: entry.category,
+      points: entry.points ?? null,
     })
   }
   achRows.sort((x, y) => x.slug.localeCompare(y.slug))
@@ -894,6 +898,7 @@ export async function compareCharacterWithCatalog(db: Db, aId: string): Promise<
 
   return {
     mode: 'solo',
+    subjectAName: sideA.displayName,
     totalCharacters,
     achievements: {
       totalA: setAchA.size,

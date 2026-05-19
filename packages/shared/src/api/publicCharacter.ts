@@ -96,6 +96,13 @@ export const publicCharacterSchema = z
     achievementPoints: z.number().nullable(),
     /** From latest Tibia Data API snapshot (`character_data.achievement_points`), if any. */
     tibiaDataAchievementPoints: z.number().nullable().optional(),
+    /** From latest Tibia Data API snapshot (`character_data.unlocked_titles`), if any. */
+    unlockedTitles: z.number().nullable().optional(),
+    /**
+     * Tibia completed ratio in [0, 1]: (boss + charm + achievement×10 + titles×100) / max.
+     * Null when none of those inputs are available.
+     */
+    completeness: z.number().nullable().optional(),
     bossPoints: z.number().nullable(),
     huntingTaskPoints: z.number().nullable(),
     outfit: characterOutfitSchema.nullable(),

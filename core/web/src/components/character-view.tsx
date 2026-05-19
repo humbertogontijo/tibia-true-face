@@ -65,6 +65,7 @@ import {
   CharacterListingStoreExtrasContent,
   hasCharacterListingExtras,
 } from '@/components/character-bazaar-snapshot'
+import { CharacterCompletenessDisplay } from '@/components/character-stat-displays'
 import { SiteSection } from '@/components/site-section'
 import { CharacterSkillBars } from '@/components/character-skill-bars'
 import {
@@ -342,6 +343,11 @@ export function CharacterView({
         className={cn('relative space-y-3', isDialog ? 'p-3 sm:p-3.5' : 'p-4 sm:p-5')}
       >
         <p className="text-xs">{t('overview')}</p>
+        {character.completeness != null ? (
+          <div className="max-w-xs">
+            <CharacterCompletenessDisplay completeness={character.completeness} />
+          </div>
+        ) : null}
         <Card className="relative gap-0 py-0 sm:gap-0 sm:py-0">
           {overviewMenu ? (
             <div

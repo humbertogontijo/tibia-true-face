@@ -59,7 +59,7 @@ const TAB_SET = new Set<string>(['achievements', 'bestiary', 'bosstiary', 'quest
 const DIR_SET = new Set<string>(['asc', 'desc'])
 const YN = new Set<string>(['y', 'n'])
 
-const ACH_COL = new Set<string>(['name', 'category', 'onA', 'onB', 'populationPct'])
+const ACH_COL = new Set<string>(['name', 'category', 'points', 'onA', 'onB', 'populationPct'])
 const HUNT_COL = new Set<string>(['name', 'sideA', 'sideB', 'populationPct'])
 const QUEST_COL = new Set<string>(['name', 'onA', 'onB', 'populationPct'])
 

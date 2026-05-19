@@ -14,9 +14,11 @@ import {
   bazaarItemTradeRarityEligible,
   bazaarTradeItemKey,
   expandOutfitRarityQueryKeys,
+  formatAuctionCompareSubjectId,
   normalizeSnowflakeInput,
   parseCharacterName,
   toPublicPointStatSnapshot,
+  characterCompleteness,
   type BestiaryProgress,
   type BosstiaryProgress,
   type CharacterOutfit,
@@ -39,6 +41,11 @@ import {
   refreshCharacterFromTibiaData,
   verifyUserCharacter,
 } from '../lib/characters'
+import {
+  compareSubjectExists,
+  loadCompareSubjectCompendium,
+  parseCompareRouteSubject,
+} from '../lib/compareSubject'
 import { db } from '../lib/db'
 import { requireUser } from '../lib/require-user'
 import { mergeAuctionAndTibiaProfile } from '../lib/mergeCharacterProfile'
@@ -355,10 +362,26 @@ charactersRoutes.get('/characters/lookup', async (c) => {
   return c.json(ch)
 })
 
+charactersRoutes.get('/characters/compare-subject-meta', async (c) => {
+  const raw = c.req.query('id')?.trim() ?? ''
+  const subject = parseCompareRouteSubject(raw)
+  if (!subject) return c.json({ error: 'not_found' }, 404)
+  const exists = await compareSubjectExists(db, subject)
+  if (!exists) return c.json({ error: 'not_found' }, 404)
+  const data = await loadCompareSubjectCompendium(db, subject)
+  if (!data) return c.json({ error: 'not_found' }, 404)
+  return c.json({
+    id: raw,
+    name: data.displayName,
+    kind: subject.kind,
+  })
+})
+
 charactersRoutes.get('/characters/search', async (c) => {
   const raw = c.req.query('q')?.trim() ?? ''
-  if (!raw) return c.json({ characters: [] as const })
+  if (!raw) return c.json({ characters: [] as const, bazaar: [] as const })
   const limit = Math.min(30, Math.max(1, Number(c.req.query('limit')) || 20))
+  const includeBazaar = c.req.query('includeBazaar') !== '0'
 
   const out: { id: string; name: string }[] = []
   const seen = new Set<string>()
@@ -400,7 +423,43 @@ charactersRoutes.get('/characters/search', async (c) => {
     }
   }
 
-  return c.json({ characters: out.slice(0, limit) })
+  const bazaarOut: {
+    id: string
+    name: string
+    world: string | null
+    level: number | null
+  }[] = []
+  const bazaarSeen = new Set<number>()
+
+  if (includeBazaar && frag.length >= 2) {
+    const auctionRows = await db
+      .select({
+        auctionId: auction.auctionId,
+        name: auction.characterName,
+        world: auction.world,
+        level: auction.level,
+      })
+      .from(auction)
+      .where(ilike(auction.characterName, `%${frag}%`))
+      .orderBy(asc(auction.characterName))
+      .limit(limit)
+    for (const r of auctionRows) {
+      if (bazaarSeen.has(r.auctionId)) continue
+      bazaarSeen.add(r.auctionId)
+      bazaarOut.push({
+        id: formatAuctionCompareSubjectId(r.auctionId),
+        name: r.name,
+        world: r.world,
+        level: r.level,
+      })
+      if (bazaarOut.length >= limit) break
+    }
+  }
+
+  return c.json({
+    characters: out.slice(0, limit),
+    bazaar: bazaarOut.slice(0, limit),
+  })
 })
 
 charactersRoutes.get('/characters/:id/compare', async (c) => {
@@ -646,6 +705,13 @@ charactersRoutes.get('/characters/:id', async (c) => {
       ? toPublicPointStatSnapshot(pointStatSnapshotRaw)
       : undefined
 
+  const completeness = characterCompleteness({
+    bossPoints: listing?.bossPoints ?? null,
+    charmPointsTotal: listing?.charmPointsTotal ?? null,
+    achievementPoints: merged.achievementPoints,
+    unlockedTitles: tibiaRow?.unlockedTitles ?? null,
+  })
+
   return c.json({
     ...ch,
     ...auctionListingFieldsForPublicResponse(listing),
@@ -662,6 +728,8 @@ charactersRoutes.get('/characters/:id', async (c) => {
     sex: merged.sex,
     achievementPoints: merged.achievementPoints,
     tibiaDataAchievementPoints: tibiaRow?.achievementPoints ?? null,
+    unlockedTitles: tibiaRow?.unlockedTitles ?? null,
+    completeness,
     profileAuctionEnd,
     inputAchievements: inputComp.inputAchievements,
     inputBestiary: inputComp.inputBestiary,

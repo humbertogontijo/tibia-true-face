@@ -5,6 +5,7 @@ export type SortDir = 'asc' | 'desc'
 export type AchievementSortKey =
   | 'name'
   | 'category'
+  | 'points'
   | 'onA'
   | 'onB'
   | 'populationPct'

@@ -117,7 +117,9 @@
   "comparePage": {
     "eyebrow": "Diff",
     "title": "Compare progress",
-    "description": "Compare two characters side by side, or pick one character to open the full TibiaWiki achievement / bestiary / bosstiary / quest lists with your progress and global % (rarity). Leave the second field empty for catalog view. Search by name or paste an id (base64url or decimal from a profile URL). Public read — no login required.",
+    "description": "Compare two characters or bazaar listings side by side, or pick one subject to open the full TibiaWiki achievement / bestiary / bosstiary / quest lists with progress and global % (rarity). Leave the second field empty for catalog view. Search by name (characters and bazaar) or paste an id. Public read — no login required.",
+    "modalDescription": "Pick another character or bazaar listing. Compare opens in a new tab so you can keep browsing.",
+    "bazaarHitLabel": "Bazaar",
     "copyShareLink": "Copy comparison link",
     "copyShareLinkDone": "Link copied",
     "cardTitle": "Characters",
@@ -168,6 +170,8 @@
       "misc": "Misc."
     },
     "colGlobalPct": "Global %",
+    "colPoints": "Pts",
+    "completeness": "Completeness",
     "markYes": "✓",
     "markNo": "—",
     "markDash": "—",
@@ -271,6 +275,7 @@
     "actionsFor": "Actions for {name}",
     "manageCharacter": "Manage character",
     "compareAchievements": "Compare progress",
+    "compareWithOther": "Compare with other…",
     "editCharacter": "Edit character",
     "openCharacterPage": "Open character page",
     "viewOnTibia": "View on tibia.com"
@@ -550,6 +555,9 @@
     "mount": "Mount",
     "mountFallback": "Mount {id}",
     "achievementPoints": "Achievement points",
+    "completeness": "Completeness",
+    "completenessShort": "Done",
+    "completenessHelp": "Tibia completed score: (boss + charm + achievement×10 + titles×100) ÷ max possible",
     "bossPoints": "Boss points",
     "huntingTaskPoints": "Hunting task points",
     "charmPointsTotal": "Charm points",

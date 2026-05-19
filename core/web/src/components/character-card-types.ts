@@ -22,6 +22,9 @@ export type CharacterCardModel = {
   /** Worlds list `battleye_date`; `"release"` means green BattleEye icon. */
   battleyeDate?: string | null
   transferType?: string | null
+  unlockedTitles?: number | null
+  /** Tibia completed ratio in [0, 1]; null when inputs are missing. */
+  completeness?: number | null
   outfit: CharacterOutfit | null
   /** Global point-stat snapshot (worker); tints stat tiles when present. */
   pointStatSnapshot?: PublicPointStatSnapshot
