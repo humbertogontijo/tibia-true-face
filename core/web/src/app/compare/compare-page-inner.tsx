@@ -25,14 +25,12 @@ import {
 import { CompareColumnFilter } from './compare-column-filter'
 import {
   formatCharacterCompletenessPct,
-  isAuctionCompareSubjectId,
   type AchievementCategory,
 } from '@tibia-true-face/shared'
-import { api } from '@/lib/api'
 import type { CompareCompendiumResponse } from '@/lib/compareTypes'
-import type { PublicCharacter } from '@/lib/characterProfileTypes'
 import { fetchCompareCompendium } from './compare-fetch'
 import { ComparePicker } from '@/components/compare-picker'
+import { CompareCompletenessTab } from './compare-completeness-tab'
 import { PageHeader } from '@/components/page-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -126,8 +124,6 @@ export function ComparePageInner() {
   const [bId, setBId] = useState<string | null>(routeB)
   const [nameA, setNameA] = useState<string | null>(null)
   const [nameB, setNameB] = useState<string | null>(null)
-  const [completenessA, setCompletenessA] = useState<number | null>(null)
-  const [completenessB, setCompletenessB] = useState<number | null>(null)
   const [result, setResult] = useState<CompareCompendiumResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -162,12 +158,6 @@ export function ComparePageInner() {
     setBId(routeB)
   }, [routeA, routeB])
 
-  const fetchSubjectCompleteness = useCallback(async (subjectId: string) => {
-    if (isAuctionCompareSubjectId(subjectId)) return null
-    const res = await api<PublicCharacter>(`/characters/${encodeURIComponent(subjectId)}`)
-    return res.data?.completeness ?? null
-  }, [])
-
   const loadComparison = useCallback(
     async (subjectA: string, subjectB: string | null) => {
       const fetchKey = `${subjectA}\0${subjectB ?? ''}`
@@ -175,29 +165,20 @@ export function ComparePageInner() {
       setError(null)
       setLoading(true)
       const { data, error: fetchError } = await fetchCompareCompendium(subjectA, subjectB)
+      setLoading(false)
       if (fetchError || !data) {
-        setLoading(false)
         setError(fetchError ?? 'load_failed')
         setResult(null)
         setNameA(null)
         setNameB(null)
-        setCompletenessA(null)
-        setCompletenessB(null)
         return
       }
-      const [compA, compB] = await Promise.all([
-        fetchSubjectCompleteness(subjectA),
-        subjectB ? fetchSubjectCompleteness(subjectB) : Promise.resolve(null),
-      ])
-      setLoading(false)
       setResult(data)
       setNameA(data.subjectAName)
       setNameB(data.subjectBName ?? null)
-      setCompletenessA(compA)
-      setCompletenessB(compB)
       lastSuccessfulFetchKeyRef.current = fetchKey
     },
-    [fetchSubjectCompleteness],
+    [],
   )
 
   const compareUrlBundle = useMemo(
@@ -223,8 +204,6 @@ export function ComparePageInner() {
       setError(null)
       setNameA(null)
       setNameB(null)
-      setCompletenessA(null)
-      setCompletenessB(null)
       lastSuccessfulFetchKeyRef.current = null
       return
     }
@@ -740,8 +719,8 @@ export function ComparePageInner() {
   const labelA = nameA ?? t('labelA')
   const labelB = nameB ?? t('labelB')
   const soloMode = result?.mode === 'solo'
-  const completenessLabelA = formatCharacterCompletenessPct(completenessA)
-  const completenessLabelB = formatCharacterCompletenessPct(completenessB)
+  const completenessLabelA = formatCharacterCompletenessPct(result?.completeness.a?.ratio ?? null)
+  const completenessLabelB = formatCharacterCompletenessPct(result?.completeness.b?.ratio ?? null)
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-8 md:space-y-10">
@@ -789,7 +768,11 @@ export function ComparePageInner() {
                     )}
                   </div>
                   {completenessLabelA != null || completenessLabelB != null ? (
-                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums text-muted-foreground">
+                    <button
+                      type="button"
+                      onClick={() => setTab('completeness')}
+                      className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-left text-sm tabular-nums text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                    >
                       {completenessLabelA != null ? (
                         <span>
                           {soloMode ? t('completeness') : `${labelA}: `}
@@ -802,9 +785,12 @@ export function ComparePageInner() {
                           <span className="font-semibold text-foreground">{completenessLabelB}</span>
                         </span>
                       ) : null}
-                    </div>
+                    </button>
                   ) : null}
                   <FieldDescription className="mt-2 max-w-prose">
+                    {soloMode ? t('roadmapHintSolo') : t('roadmapHintDuo')}
+                  </FieldDescription>
+                  <FieldDescription className="mt-1 max-w-prose text-xs">
                     {t('populationFooter')}
                   </FieldDescription>
                 </FieldGroup>
@@ -827,6 +813,7 @@ export function ComparePageInner() {
                   ['bestiary', t('tabBestiary')],
                   ['bosstiary', t('tabBosstiary')],
                   ['quests', t('tabQuests')],
+                  ['completeness', t('tabCompleteness')],
                 ] as const
               ).map(([key, lab]) => (
                 <Button
@@ -1516,6 +1503,16 @@ export function ComparePageInner() {
                 </Table>
               </div>
             </Card>
+          ) : null}
+
+          {tab === 'completeness' ? (
+            <CompareCompletenessTab
+              sideA={result.completeness.a}
+              sideB={result.completeness.b}
+              labelA={labelA}
+              labelB={labelB}
+              soloMode={soloMode}
+            />
           ) : null}
         </div>
       ) : null}

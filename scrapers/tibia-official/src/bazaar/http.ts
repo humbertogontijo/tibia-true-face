@@ -53,6 +53,8 @@ const HTML_ACCEPT =
 export type FetchHtmlIso8859Options = {
   /** If omitted, defaults by URL: detail pages use {@link AUCTION_LIST_FIRST_PAGE}, else {@link TIBIA_SITE_ROOT}. */
   referer?: string
+  /** @default {@link REQUEST_TIMEOUT_MS} */
+  timeoutMs?: number
 }
 
 function defaultRefererForTibiaUrl(url: string): string {
@@ -212,7 +214,7 @@ export async function fetchHtmlIso8859(
   const ua = new UserAgent().toString()
   const referer = options?.referer ?? defaultRefererForTibiaUrl(url)
   const { init, end } = beginTibiaFetch({
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(options?.timeoutMs ?? REQUEST_TIMEOUT_MS),
     headers: tibiaGetHeaders(ua, referer),
   })
   try {

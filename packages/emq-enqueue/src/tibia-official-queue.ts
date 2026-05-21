@@ -1,23 +1,34 @@
-/** Single logical queue: Tibia.com character trade jobs (elephantmq queue `bazaar`). */
-export const bazaarQueueName = 'bazaar' as const
+/** Tibia.com HTML scraping (elephantmq queue `tibia_official`, concurrency 1). */
+export const tibiaOfficialQueueName = 'tibia_official' as const
 
-/** elephantmq job `name` values for the tibia-official (character trade) worker. */
-export const bazaarTaskIdentifiers = {
-  POLL: 'bazaar_poll',
-  PAST_POLL: 'bazaar_past_poll',
-  PARSE: 'bazaar_parse',
+/** elephantmq job `name` values grouped by domain on the tibia-official worker. */
+export const tibiaOfficialTaskIdentifiers = {
+  bazaar: {
+    POLL: 'bazaar_poll',
+    PAST_POLL: 'bazaar_past_poll',
+    PARSE: 'bazaar_parse',
+  },
+  killStatistics: {
+    /** Boss chances crawl; was `tibia_data_killstatistics`. */
+    REBUILD: 'bazaar_kill_statistics',
+  },
 } as const
 
 /** Smaller priority value runs first (elephantmq: 0 = highest priority). */
-export const bazaarJobPriority = {
-  /** On-demand parse (e.g. user-triggered refresh) — jumps ahead of scheduled parse jobs. */
-  PARSE_HIGH: 0,
-  PARSE: 1,
-  PAST_POLL: 2,
-  POLL: 3,
+export const tibiaOfficialJobPriority = {
+  bazaar: {
+    /** On-demand parse (e.g. user-triggered refresh) — jumps ahead of scheduled parse jobs. */
+    PARSE_HIGH: 0,
+    PARSE: 1,
+    PAST_POLL: 2,
+    POLL: 3,
+  },
+  killStatistics: {
+    REBUILD: 4,
+  },
 } as const
 
-export const bazaarSharedJobOpts = {
+export const tibiaOfficialSharedJobOpts = {
   maxAttempts: 3 as const,
 }
 

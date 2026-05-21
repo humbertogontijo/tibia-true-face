@@ -1,6 +1,6 @@
 /**
  * Runs after Drizzle migrations: installs/updates elephantmq schema and seeds
- * tibia-official (bazaar queue), aggregation, Tibia Data domains, and Tibia Wiki domain jobs.
+ * tibia-official (`tibia_official` queue), aggregation, Tibia Data domains, and Tibia Wiki domain jobs.
  *
  * Domain / wiki jobs: immediate `add` with **distinct** deduplication keys from the JobScheduler
  * templates (`*_bootstrap`). Sharing the scheduler `jobKey` would replace the next repeatable row
@@ -20,10 +20,10 @@ import {
   rarityCatalogTaskIdentifiers,
 } from '../src/aggregation-queue'
 import {
-  bazaarJobPriority,
-  bazaarQueueName,
-  bazaarSharedJobOpts,
-  bazaarTaskIdentifiers,
+  tibiaOfficialJobPriority,
+  tibiaOfficialQueueName,
+  tibiaOfficialSharedJobOpts,
+  tibiaOfficialTaskIdentifiers,
 } from '@tibia-true-face/emq-enqueue'
 import { workerAppConfig } from '../src/emq/config'
 import { readEmqSchema } from '../src/emq/emq'
@@ -52,7 +52,7 @@ const clientOpts = {
 } as const
 
 const queues = {
-  [bazaarQueueName]: new Queue(bazaarQueueName, clientOpts),
+  [tibiaOfficialQueueName]: new Queue(tibiaOfficialQueueName, clientOpts),
   [aggregationQueueName]: new Queue(aggregationQueueName, clientOpts),
   [tibiaDataQueueName]: new Queue(tibiaDataQueueName, clientOpts),
   [tibiaWikiQueueName]: new Queue(tibiaWikiQueueName, clientOpts),
@@ -61,19 +61,19 @@ const queues = {
 await Promise.all(Object.values(queues).map((q) => q.waitUntilReady()))
 
 try {
-  await enqueueOnQueues(queues, bazaarTaskIdentifiers.POLL, {}, {
-    queueName: bazaarQueueName,
+  await enqueueOnQueues(queues, tibiaOfficialTaskIdentifiers.bazaar.POLL, {}, {
+    queueName: tibiaOfficialQueueName,
     jobKey: 'bazaar_poll_bootstrap',
     jobKeyMode: 'replace',
-    priority: bazaarJobPriority.POLL,
-    maxAttempts: bazaarSharedJobOpts.maxAttempts,
+    priority: tibiaOfficialJobPriority.bazaar.POLL,
+    maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
   })
 
-  await enqueueOnQueues(queues, bazaarTaskIdentifiers.PAST_POLL, {}, {
-    queueName: bazaarQueueName,
+  await enqueueOnQueues(queues, tibiaOfficialTaskIdentifiers.bazaar.PAST_POLL, {}, {
+    queueName: tibiaOfficialQueueName,
     jobKey: 'bazaar_past_poll_once',
-    priority: bazaarJobPriority.PAST_POLL,
-    maxAttempts: bazaarSharedJobOpts.maxAttempts,
+    priority: tibiaOfficialJobPriority.bazaar.PAST_POLL,
+    maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
   })
 
   if (!workerAppConfig.rarityCatalog.skip) {
@@ -103,18 +103,31 @@ try {
     console.log('[emq-bootstrap] skip point_stats_rebuild (BAZAAR_SKIP_POINT_STATS_REBUILD)')
   }
 
+  if (!workerAppConfig.bossChances.skipBootstrap) {
+    await enqueueOnQueues(queues, tibiaOfficialTaskIdentifiers.killStatistics.REBUILD, {}, {
+      queueName: tibiaOfficialQueueName,
+      jobKey: 'bazaar_kill_statistics_bootstrap',
+      jobKeyMode: 'replace',
+      priority: tibiaOfficialJobPriority.killStatistics.REBUILD,
+      maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
+      runAt: new Date(),
+    })
+    console.log(
+      `[emq-bootstrap] enqueued ${tibiaOfficialTaskIdentifiers.killStatistics.REBUILD} (bootstrap, immediate)`,
+    )
+  } else {
+    console.log('[emq-bootstrap] skip bazaar_kill_statistics (BOSS_CHANCES_SKIP_BOOTSTRAP)')
+  }
+
   for (const d of TIBIA_DATA_DOMAIN_IDS) {
-    if (d === 'killstatistics' && workerAppConfig.bossChances.skipBootstrap) {
+    if (d === 'killstatistics') {
       continue
     }
     await enqueueOnQueues(queues, tibiaDataTaskId(d), {}, {
       queueName: tibiaDataQueueName,
       jobKey: `tibia_data_${d}_bootstrap`,
       jobKeyMode: 'replace',
-      priority:
-        d === 'killstatistics'
-          ? tibiaDataJobPriority.KILL_STATISTICS
-          : tibiaDataJobPriority.DEFAULT,
+      priority: tibiaDataJobPriority.DEFAULT,
       maxAttempts: tibiaDataSharedJobOpts.maxAttempts,
       runAt: new Date(),
     })

@@ -49,7 +49,7 @@ export const workerAppConfig = {
     flowProducer: {
       bulkChunkSize: 100,
     },
-    /** Subset of elephantmq {@link import('elephantmq').WorkerOptions} for the `bazaar` queue worker. */
+    /** Subset of elephantmq {@link import('elephantmq').WorkerOptions} for the `tibia_official` queue worker. */
     worker: {
       limiter: {
         /** At most `max` jobs promoted to active per `duration` window (default 1 job / 1s). */

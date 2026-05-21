@@ -8,7 +8,7 @@ import { collectNewAuctionIdsFromList } from '../collect-new-auction-ids'
 
 export async function runPollJob(
   ctx: WorkerJobContext,
-  bazaarQueue: Queue,
+  tibiaOfficialQueue: Queue,
 ): Promise<{ enqueued: number } | { enqueued: 0; skip: string }> {
   const guards = await assertPollGuardsOk(ctx)
   if (!guards.ok) {
@@ -20,7 +20,7 @@ export async function runPollJob(
     onPageAuctionIds: async ({ auctionIds }) => {
       const payloads = payloadsForAuctionIds(auctionIds)
       await enqueueBazaarParseJobsInChunks(
-        bazaarQueue,
+        tibiaOfficialQueue,
         payloads,
         ctx.config.bazaar.flowProducer.bulkChunkSize,
       )

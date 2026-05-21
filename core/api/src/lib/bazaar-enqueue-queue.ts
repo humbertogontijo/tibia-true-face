@@ -1,7 +1,7 @@
 import { Queue } from 'elephantmq'
 import { Pool } from 'pg'
 import {
-  bazaarQueueName,
+  tibiaOfficialQueueName,
   emqConnectionOpts,
 } from '@tibia-true-face/emq-enqueue'
 
@@ -10,7 +10,7 @@ let enqueuePool: Pool | undefined
 
 let enqueueQueueReady: Promise<Queue> | undefined
 
-/** Lazily built bazaar elephantmq producer queue for internal ingest routes. */
+/** Lazily built `tibia_official` elephantmq producer queue for internal ingest routes. */
 export async function getBazaarEnqueueQueue(): Promise<Queue> {
   const url = process.env.DATABASE_URL
   if (!url) {
@@ -20,7 +20,7 @@ export async function getBazaarEnqueueQueue(): Promise<Queue> {
     enqueuePool = new Pool({ connectionString: url, max: 5 })
   }
   if (!enqueueQueueReady) {
-    const q = new Queue(bazaarQueueName, emqConnectionOpts(enqueuePool))
+    const q = new Queue(tibiaOfficialQueueName, emqConnectionOpts(enqueuePool))
     enqueueQueueReady = q.waitUntilReady().then(() => q)
   }
   return enqueueQueueReady

@@ -1,16 +1,16 @@
 import type { Job, JobsOptions, Queue } from 'elephantmq'
 import {
-  bazaarJobPriority,
   bazaarParseEnqueueOpts,
   bazaarParseJobId,
-  bazaarSharedJobOpts,
-  bazaarTaskIdentifiers,
   buildAuctionParsePayload,
+  tibiaOfficialJobPriority,
+  tibiaOfficialSharedJobOpts,
+  tibiaOfficialTaskIdentifiers,
   type BazaarParseJobPayload,
-} from './bazaar-queue'
+} from './tibia-official-queue'
 
 export type BazaarParseQueueJobSpec = {
-  name: typeof bazaarTaskIdentifiers.PARSE
+  name: typeof tibiaOfficialTaskIdentifiers.bazaar.PARSE
   data: BazaarParseJobPayload
   opts: JobsOptions
 }
@@ -21,12 +21,12 @@ export function buildBazaarParseQueueJobSpec(
   priority: number,
 ): BazaarParseQueueJobSpec {
   return {
-    name: bazaarTaskIdentifiers.PARSE,
+    name: tibiaOfficialTaskIdentifiers.bazaar.PARSE,
     data: payload,
     opts: {
       jobId: bazaarParseJobId(payload),
       priority,
-      attempts: bazaarSharedJobOpts.maxAttempts,
+      attempts: tibiaOfficialSharedJobOpts.maxAttempts,
       ...bazaarParseEnqueueOpts,
     },
   }
@@ -46,7 +46,7 @@ export async function enqueueBazaarParseJobsInChunks(
   payloads: BazaarParseJobPayload[],
   bulkChunkSize: number,
 ): Promise<void> {
-  const prio = bazaarJobPriority.PARSE
+  const prio = tibiaOfficialJobPriority.bazaar.PARSE
   for (let i = 0; i < payloads.length; i += bulkChunkSize) {
     const chunk = payloads.slice(i, i + bulkChunkSize)
     const jobs = chunk.map((payload) =>
@@ -57,14 +57,14 @@ export async function enqueueBazaarParseJobsInChunks(
 }
 
 export type EnqueueBazaarAuctionIngestOptions = {
-  /** When true, enqueues at `bazaarJobPriority.PARSE_HIGH` so it runs ahead of scheduled parse jobs. */
+  /** When true, enqueues at `tibiaOfficialJobPriority.bazaar.PARSE_HIGH` so it runs ahead of scheduled parse jobs. */
   highPriority?: boolean
 }
 
 /**
  * Enqueues parse (fetch + ingest) for one auction (same worker path as chunked poll enqueue).
  *
- * Caller must supply a {@link Queue} for the `bazaar` elephantmq queue (e.g. API singleton or worker queue).
+ * Caller must supply a {@link Queue} for the `tibia_official` elephantmq queue (e.g. API singleton or worker queue).
  */
 export async function enqueueBazaarAuctionIngest(
   q: Queue,
@@ -72,8 +72,8 @@ export async function enqueueBazaarAuctionIngest(
   options: EnqueueBazaarAuctionIngestOptions = {},
 ): Promise<{ jobId: string }> {
   const priority = options.highPriority
-    ? bazaarJobPriority.PARSE_HIGH
-    : bazaarJobPriority.PARSE
+    ? tibiaOfficialJobPriority.bazaar.PARSE_HIGH
+    : tibiaOfficialJobPriority.bazaar.PARSE
   const job = await addBazaarParseJobToQueue(
     q,
     buildAuctionParsePayload(auctionId),

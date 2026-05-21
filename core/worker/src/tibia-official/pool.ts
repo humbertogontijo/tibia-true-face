@@ -10,16 +10,17 @@ import { Queue, RateLimitError, Worker, type Job, type Processor } from 'elephan
 import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS, workerAppConfig } from '../emq/config'
 import { emqConnectionOpts } from '../emq/emq'
 import {
-  bazaarQueueName,
-  bazaarTaskIdentifiers,
+  tibiaOfficialQueueName,
+  tibiaOfficialTaskIdentifiers,
   type BazaarParseJobPayload,
 } from '@tibia-true-face/emq-enqueue'
 import type { WorkerJobContext } from '../emq/context'
 import { logWorkerStart, withJobLogs } from '../emq/worker-log'
-import { buildBazaarPollSchedulerTemplate } from '../emq/job-scheduler-templates'
+import { buildBazaarPollSchedulerTemplate, buildBossChancesSchedulerTemplate } from '../emq/job-scheduler-templates'
 import { registerJobSchedulers } from '../emq/register-job-schedulers'
 import { bazaarWorkerConcurrency } from '../emq/worker-concurrency'
 import { superviseWorker } from '../worker-supervisor'
+import { runBossChancesRebuildJob } from './jobs/kill-statistics-rebuild'
 import { runPastPollJob } from './jobs/past-poll'
 import { runParseJob } from './jobs/parse'
 import { runPollJob } from './jobs/poll'
@@ -49,8 +50,8 @@ async function rethrowEmqRateLimitWhenTibiaBazaarBlocked(err: unknown): Promise<
 }
 
 /**
- * Tibia.com character trade (list/detail) via `@tibia-true-face/tibia-official`. Concurrency 1 by default
- * so poll/parse do not overlap.
+ * Tibia.com HTML scraping (character trade, worlds guard, kill statistics) via `@tibia-true-face/tibia-official`.
+ * Concurrency is fixed at 1 so poll, parse, and kill-stats never overlap.
  */
 export async function startTibiaOfficialWorkerPool(args: {
   databaseUrl: string
@@ -61,14 +62,22 @@ export async function startTibiaOfficialWorkerPool(args: {
   const concurrency = bazaarWorkerConcurrency()
   const wOpts = workerAppConfig.bazaar.worker
 
+  const schedulers = [
+    buildBazaarPollSchedulerTemplate(workerAppConfig.bazaar.poll.repeatEveryMs),
+  ]
+  if (!workerAppConfig.bossChances.skipBootstrap) {
+    schedulers.push(buildBossChancesSchedulerTemplate())
+  }
+
   logWorkerStart({
     worker: 'tibia-official',
-    queue: bazaarQueueName,
+    queue: tibiaOfficialQueueName,
     concurrency,
     tasks: [
-      bazaarTaskIdentifiers.POLL,
-      bazaarTaskIdentifiers.PAST_POLL,
-      bazaarTaskIdentifiers.PARSE,
+      ...Object.values(tibiaOfficialTaskIdentifiers.bazaar),
+      ...(workerAppConfig.bossChances.skipBootstrap
+        ? []
+        : [tibiaOfficialTaskIdentifiers.killStatistics.REBUILD]),
     ].join('|'),
     extra: {
       poll_repeat_every_ms: workerAppConfig.bazaar.poll.repeatEveryMs,
@@ -84,17 +93,15 @@ export async function startTibiaOfficialWorkerPool(args: {
   })
 
   const clientOpts = emqConnectionOpts(sharedPgPool)
-  const q = new Queue(bazaarQueueName, clientOpts)
+  const q = new Queue(tibiaOfficialQueueName, clientOpts)
   await q.waitUntilReady()
-  await registerJobSchedulers(q, [
-    buildBazaarPollSchedulerTemplate(workerAppConfig.bazaar.poll.repeatEveryMs),
-  ])
+  await registerJobSchedulers(q, schedulers)
 
   const processor: Processor = async (job: Job) => {
     const name = job.name
     const ctx: WorkerJobContext = { db, config: workerAppConfig }
 
-    if (name === bazaarTaskIdentifiers.POLL) {
+    if (name === tibiaOfficialTaskIdentifiers.bazaar.POLL) {
       await withJobLogs('tibia-official', name, job, async () => {
         try {
           return await runPollJob(ctx, q)
@@ -105,7 +112,7 @@ export async function startTibiaOfficialWorkerPool(args: {
       return
     }
 
-    if (name === bazaarTaskIdentifiers.PAST_POLL) {
+    if (name === tibiaOfficialTaskIdentifiers.bazaar.PAST_POLL) {
       await withJobLogs('tibia-official', name, job, async () => {
         try {
           return await runPastPollJob(ctx, q)
@@ -116,7 +123,7 @@ export async function startTibiaOfficialWorkerPool(args: {
       return
     }
 
-    if (name === bazaarTaskIdentifiers.PARSE) {
+    if (name === tibiaOfficialTaskIdentifiers.bazaar.PARSE) {
       await withJobLogs('tibia-official', name, job, async () => {
         try {
           return await runParseJob(ctx, job.data as BazaarParseJobPayload)
@@ -127,10 +134,21 @@ export async function startTibiaOfficialWorkerPool(args: {
       return
     }
 
-    throw new Error(`unknown job name on bazaar queue: ${String(name)}`)
+    if (name === tibiaOfficialTaskIdentifiers.killStatistics.REBUILD) {
+      await withJobLogs('tibia-official', name, job, async () => {
+        try {
+          return await runBossChancesRebuildJob(db)
+        } catch (e) {
+          await rethrowEmqRateLimitWhenTibiaBazaarBlocked(e)
+        }
+      })
+      return
+    }
+
+    throw new Error(`unknown job name on tibia_official queue: ${String(name)}`)
   }
 
-  const w = new Worker(bazaarQueueName, processor, {
+  const w = new Worker(tibiaOfficialQueueName, processor, {
     ...clientOpts,
     concurrency,
     lockDuration: EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS,

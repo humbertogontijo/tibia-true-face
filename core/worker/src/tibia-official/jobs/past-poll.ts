@@ -11,7 +11,7 @@ import { collectNewAuctionIdsFromList } from '../collect-new-auction-ids'
 
 export async function runPastPollJob(
   ctx: WorkerJobContext,
-  bazaarQueue: Queue,
+  tibiaOfficialQueue: Queue,
 ): Promise<{ enqueued: number } | { enqueued: 0; skip: string }> {
   if (ctx.config.bazaar.poll.skipPastBackfill) {
     return { enqueued: 0, skip: 'past_backfill_disabled' }
@@ -36,7 +36,7 @@ export async function runPastPollJob(
     onPageAuctionIds: async ({ auctionIds }) => {
       const payloads = payloadsForAuctionIds(auctionIds, CHARACTER_TRADE_SUBTOPIC_PAST)
       await enqueueBazaarParseJobsInChunks(
-        bazaarQueue,
+        tibiaOfficialQueue,
         payloads,
         ctx.config.bazaar.flowProducer.bulkChunkSize,
       )

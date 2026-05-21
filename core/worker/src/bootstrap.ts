@@ -2,7 +2,7 @@ import { createDb } from '@tibia-true-face/db'
 import { Queue } from 'elephantmq'
 import type { Pool } from 'pg'
 import { startAggregationWorkerPool } from './aggregation/pool'
-import { bazaarQueueName } from '@tibia-true-face/emq-enqueue'
+import { tibiaOfficialQueueName } from '@tibia-true-face/emq-enqueue'
 import { emqConnectionOpts } from './emq/emq'
 import { logEmqRuntimeQueueSnapshot } from './emq/emq-startup-log'
 import { createSharedWorkerPgPool } from './emq/shared-pg-pool'
@@ -31,7 +31,7 @@ export async function bootstrapWorkers(
 
   const clientOpts = emqConnectionOpts(sharedPgPool)
   const producerQueues: Record<string, Queue> = {
-    [bazaarQueueName]: new Queue(bazaarQueueName, clientOpts),
+    [tibiaOfficialQueueName]: new Queue(tibiaOfficialQueueName, clientOpts),
     [aggregationQueueName]: new Queue(aggregationQueueName, clientOpts),
     [tibiaDataQueueName]: new Queue(tibiaDataQueueName, clientOpts),
     [tibiaWikiQueueName]: new Queue(tibiaWikiQueueName, clientOpts),

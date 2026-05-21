@@ -1,4 +1,4 @@
-export type CompareTab = 'achievements' | 'bestiary' | 'bosstiary' | 'quests'
+export type CompareTab = 'achievements' | 'bestiary' | 'bosstiary' | 'quests' | 'completeness'
 
 export type SortDir = 'asc' | 'desc'
 

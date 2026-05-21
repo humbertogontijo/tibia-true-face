@@ -441,7 +441,7 @@ export const auctionWorkerState = pgTable('auction_worker_state', {
 
 /**
  * Per-world boss tracker payload (exevo-shaped JSON). Written by
- * the `tibia_data_killstatistics` job; read via Hono `GET /boss-chances/...`.
+ * the `bazaar_kill_statistics` job; read via Hono `GET /boss-chances/...`.
  */
 export const bossChances = pgTable(
   'boss_chances',

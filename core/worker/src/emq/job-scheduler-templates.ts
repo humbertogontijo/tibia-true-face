@@ -9,10 +9,10 @@ import {
 import { tibiaDataDomainSchedules } from '@tibia-true-face/tibia-data'
 import { tibiaWikiDomainSchedules } from '@tibia-true-face/tibia-wiki'
 import {
-  bazaarJobPriority,
-  bazaarQueueName,
-  bazaarSharedJobOpts,
-  bazaarTaskIdentifiers,
+  tibiaOfficialJobPriority,
+  tibiaOfficialQueueName,
+  tibiaOfficialSharedJobOpts,
+  tibiaOfficialTaskIdentifiers,
 } from '@tibia-true-face/emq-enqueue'
 import {
   aggregationQueueName,
@@ -70,18 +70,11 @@ function utcCronPattern(schedule: DomainScheduleCron): string {
 }
 
 function tibiaDataSchedulerPattern(domain: TibiaDataDomainId): string {
-  if (domain === 'killstatistics') {
-    return TIBIA_BOSS_CHANCES_FETCH_CRON_UTC
-  }
   return utcCronPattern(tibiaDataDomainSchedules[domain])
 }
 
-export function buildTibiaDataSchedulerTemplates(args: {
-  skipKillstatistics: boolean
-}): EmqJobSchedulerTemplate[] {
-  const domains = TIBIA_DATA_DOMAIN_IDS.filter(
-    (d) => d !== 'killstatistics' || !args.skipKillstatistics,
-  )
+export function buildTibiaDataSchedulerTemplates(): EmqJobSchedulerTemplate[] {
+  const domains = TIBIA_DATA_DOMAIN_IDS.filter((d) => d !== 'killstatistics')
   return domains.map((domain) => ({
     task: tibiaDataTaskId(domain),
     pattern: tibiaDataSchedulerPattern(domain),
@@ -92,10 +85,7 @@ export function buildTibiaDataSchedulerTemplates(args: {
       jobKey: `tibia_data_${domain}_schedule`,
       jobKeyMode: 'replace' as const,
       maxAttempts: tibiaDataSharedJobOpts.maxAttempts,
-      priority:
-        domain === 'killstatistics'
-          ? tibiaDataJobPriority.KILL_STATISTICS
-          : tibiaDataJobPriority.DEFAULT,
+      priority: tibiaDataJobPriority.DEFAULT,
     },
   }))
 }
@@ -164,16 +154,33 @@ export function buildBazaarPollSchedulerTemplate(
 ): EmqJobSchedulerTemplate {
   const every = Math.max(60_000, Math.floor(repeatEveryMs))
   return {
-    task: bazaarTaskIdentifiers.POLL,
+    task: tibiaOfficialTaskIdentifiers.bazaar.POLL,
     every,
     identifier: 'bazaar_poll_cron',
     options: {
       backfillPeriod: 0,
-      queueName: bazaarQueueName,
+      queueName: tibiaOfficialQueueName,
       jobKey: 'bazaar_poll_scheduled',
       jobKeyMode: 'replace' as const,
-      maxAttempts: bazaarSharedJobOpts.maxAttempts,
-      priority: bazaarJobPriority.POLL,
+      maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
+      priority: tibiaOfficialJobPriority.bazaar.POLL,
+    },
+  }
+}
+
+/** Boss chances / kill statistics crawl on the Tibia.com worker (`tibia_official` queue). */
+export function buildBossChancesSchedulerTemplate(): EmqJobSchedulerTemplate {
+  return {
+    task: tibiaOfficialTaskIdentifiers.killStatistics.REBUILD,
+    pattern: TIBIA_BOSS_CHANCES_FETCH_CRON_UTC,
+    identifier: 'bazaar_kill_statistics_cron',
+    options: {
+      backfillPeriod: 0,
+      queueName: tibiaOfficialQueueName,
+      jobKey: 'bazaar_kill_statistics_schedule',
+      jobKeyMode: 'replace' as const,
+      maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
+      priority: tibiaOfficialJobPriority.killStatistics.REBUILD,
     },
   }
 }

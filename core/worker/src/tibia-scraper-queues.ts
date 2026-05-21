@@ -13,8 +13,6 @@ export function tibiaWikiTaskId(domain: TibiaWikiDomainId): string {
 
 export const tibiaDataJobPriority = {
   DEFAULT: 4,
-  /** Kill statistics / boss chances batch (was `boss_chances_rebuild`). */
-  KILL_STATISTICS: 5,
 } as const
 
 export const tibiaWikiJobPriority = {

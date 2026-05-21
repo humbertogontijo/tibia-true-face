@@ -5,15 +5,17 @@ import {
   feedBossAppearanceState,
   generateBossDistributionsFromStates,
   computeBossChancesForWorld,
+  nextBossChancesFetchUtcMs,
 } from '@tibia-true-face/shared'
 import { createDb } from '@tibia-true-face/db'
 import { bossAppearanceState, bossChances } from '@tibia-true-face/db/schema'
 import {
   collectWorldNamesFromWorldsResponse,
-  fetchKillStatisticsPage,
   fetchWorldsFromTibiaData,
+  killStatisticsPageUrl,
   parseLastDayBossKills,
 } from '@tibia-true-face/tibia-data'
+import { fetchHtmlIso8859, TIBIA_SITE_ROOT } from '@tibia-true-face/tibia-official'
 import { workerAppConfig } from '../../emq/config'
 
 type Db = ReturnType<typeof createDb>
@@ -22,6 +24,9 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** `/v4/worlds` can exceed the default 30s Tibiadata client timeout during busy periods. */
 const WORLDS_LIST_TIMEOUT_MS = 90_000
+
+/** Tibia.com kill-stats pages can be slow; allow longer than default HTML fetches. */
+const KILL_STATISTICS_PAGE_TIMEOUT_MS = 60_000
 
 function isLikelyFetchTimeout(err: unknown): boolean {
   if (err instanceof DOMException && err.name === 'TimeoutError') return true
@@ -44,13 +49,20 @@ async function fetchWorldsForBossPipeline(): Promise<Awaited<ReturnType<typeof f
   throw last
 }
 
+async function fetchKillStatisticsPage(worldName: string): Promise<string> {
+  return fetchHtmlIso8859(killStatisticsPageUrl(worldName), {
+    referer: TIBIA_SITE_ROOT,
+    timeoutMs: KILL_STATISTICS_PAGE_TIMEOUT_MS,
+  })
+}
+
 /**
  * Fetches kill statistics per world, updates `boss_appearance_state`, then recomputes
  * distributions and upserts per-world `boss_chances` (exevo pipeline).
  */
 export async function runBossChancesRebuildJob(
   db: Db,
-): Promise<{ worlds: number; appearances: number; chances: number }> {
+): Promise<{ worlds: number; appearances: number; chances: number; nextRunAt: string }> {
   const response = await fetchWorldsForBossPipeline()
   const worldNames = collectWorldNamesFromWorldsResponse(response)
   const httpDelay = workerAppConfig.bossChances.httpDelayMs
@@ -81,13 +93,12 @@ export async function runBossChancesRebuildJob(
     let kills: Record<string, { playersKilled: number; killedByPlayers: number }>
     try {
       kills = parseLastDayBossKills(rawHtml)
-    } catch (e) {
+    } catch {
       await sleep(httpDelay)
       continue
     }
 
-    const before =
-      byWorld.get(w) ?? createEmptyBossAppearanceState(w)
+    const before = byWorld.get(w) ?? createEmptyBossAppearanceState(w)
     const { next } = feedBossAppearanceState(before, kills)
     byWorld.set(w, next)
 
@@ -129,5 +140,6 @@ export async function runBossChancesRebuildJob(
     worlds: worldNames.length,
     appearances: worldNames.length,
     chances: chanceRows,
+    nextRunAt: new Date(nextBossChancesFetchUtcMs()).toISOString(),
   }
 }

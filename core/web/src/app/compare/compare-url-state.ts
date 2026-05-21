@@ -55,7 +55,7 @@ export type ComparePageUrlState = {
   filters: CompareAllTabFilters
 }
 
-const TAB_SET = new Set<string>(['achievements', 'bestiary', 'bosstiary', 'quests'])
+const TAB_SET = new Set<string>(['achievements', 'bestiary', 'bosstiary', 'quests', 'completeness'])
 const DIR_SET = new Set<string>(['asc', 'desc'])
 const YN = new Set<string>(['y', 'n'])
 

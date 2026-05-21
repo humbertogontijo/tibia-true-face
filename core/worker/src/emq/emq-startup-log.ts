@@ -82,11 +82,16 @@ export async function logEmqRuntimeQueueSnapshot(args: {
     return
   }
 
-  if (runnable === 0 && Object.keys(detail).length > 0) {
+  const totalCompleted = Object.values(detail).reduce(
+    (sum, row) => sum + ('completed' in row ? row.completed : 0),
+    0,
+  )
+
+  if (runnable === 0 && totalCompleted === 0 && Object.keys(detail).length > 0) {
     console.warn(
       `${LOG_PREFIX} event=emq_queue_snapshot_warn runnable_total=0 ` +
-        'No wait/prioritized/delayed/active jobs visible. If emq-bootstrap ran during deploy, verify this ' +
-        'container uses the same DATABASE_URL and ELEPHANTMQ_SCHEMA as the migration step.',
+        'No wait/prioritized/delayed/active jobs and no completed history on any queue. If emq-bootstrap ran during deploy, verify this ' +
+        'container uses the same DATABASE_URL and ELEPHANTMQ_SCHEMA as the migration step (unset ELEPHANTMQ_SCHEMA defaults to public).',
     )
   }
 }

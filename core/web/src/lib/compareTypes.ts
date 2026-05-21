@@ -1,4 +1,8 @@
-import type { AchievementCategory } from '@tibia-true-face/shared'
+import type { AchievementCategory, CharacterCompletenessInput } from '@tibia-true-face/shared'
+
+export type CompareCompletenessBreakdown = CharacterCompletenessInput & {
+  ratio: number | null
+}
 
 /** Response from GET /characters/:id/compare (solo) or /characters/:id/compare/:otherId (duo) */
 
@@ -7,6 +11,10 @@ export type CompareCompendiumResponse = {
   subjectAName: string
   subjectBName?: string
   totalCharacters: number
+  completeness: {
+    a: CompareCompletenessBreakdown | null
+    b?: CompareCompletenessBreakdown | null
+  }
   achievements: {
     totalA: number
     totalB: number

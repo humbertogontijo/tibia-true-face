@@ -13,7 +13,7 @@ function readConcurrencyEnv(names: readonly string[], defaultValue: number, min:
   return defaultValue
 }
 
-/** Bazaar (`tibia-official`): fixed `concurrency` 1 unless we expose env later. */
+/** Tibia.com HTML worker (`tibia_official` queue): fixed `concurrency` 1. */
 export function bazaarWorkerConcurrency(): number {
   return 1
 }

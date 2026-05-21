@@ -6,11 +6,11 @@ ElephantMQ **workers** (consumers) and EMQ-related helpers for Tibia.com bazaar,
 
 - **Bootstrap** — `@tibia-true-face/worker/bootstrap` exports `bootstrapWorkers(databaseUrl)` — starts every worker pool against a shared `pg.Pool` (queues use `skipMigrations: true`; run `bun run --cwd packages/db migrate` to apply base + elephantmq migrations first).
 
-- **Root** — `aggregation-queue.ts`, `tibia-scraper-queues.ts`; producer helpers live in `@tibia-true-face/emq-enqueue` (shared bazaar queue + `enqueueBazaarAuctionIngest` for the HTTP API).
+- **Root** — `aggregation-queue.ts`, `tibia-scraper-queues.ts`; producer helpers live in `@tibia-true-face/emq-enqueue` (shared `tibia_official` queue + `enqueueBazaarAuctionIngest` for the HTTP API).
 
 - **`emq/`** — shared connection options, repeatable `JobScheduler` templates (elephantmq `RepeatOptions`: `every` / `pattern`), enqueue helpers, per-queue `Worker` concurrency.
 
-- **`tibia-official/`** — character trade poll + parse workers, poll scheduling.
+- **`tibia-official/`** — Tibia.com HTML scraping (character trade poll/parse, worlds guard, kill statistics) on the `tibia_official` queue with concurrency 1.
 
 - **`aggregation/`** — rarity catalog + point stats maintenance workers.
 

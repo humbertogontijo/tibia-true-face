@@ -31,7 +31,7 @@ internalRoutes.post('/internal/bazaar/ingest', async (c) => {
 
 /**
  * Enqueues a parse job for a single auction ahead of scheduled parse jobs
- * (uses `bazaarJobPriority.PARSE_HIGH`). Intended for on-demand refreshes.
+ * (uses {@link tibiaOfficialJobPriority.BAZAAR_PARSE_HIGH}). Intended for on-demand refreshes.
  */
 internalRoutes.post('/internal/bazaar/ingest/priority', async (c) => {
   const secret = c.req.header('x-internal-secret')

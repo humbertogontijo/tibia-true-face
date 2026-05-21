@@ -2,7 +2,7 @@ import type { createDb } from '@tibia-true-face/db'
 import type { Pool } from 'pg'
 import { TIBIA_DATA_DOMAIN_IDS, type TibiaDataDomainId } from '@tibia-true-face/shared'
 import { Queue, Worker, type Job, type Processor } from 'elephantmq'
-import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS, workerAppConfig } from '../emq/config'
+import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS } from '../emq/config'
 import { emqConnectionOpts } from '../emq/emq'
 import { buildTibiaDataSchedulerTemplates } from '../emq/job-scheduler-templates'
 import { registerJobSchedulers } from '../emq/register-job-schedulers'
@@ -37,12 +37,7 @@ export async function startTibiaDataWorkerPool(args: {
   const q = new Queue(tibiaDataQueueName, clientOpts)
   await q.waitUntilReady()
 
-  await registerJobSchedulers(
-    q,
-    buildTibiaDataSchedulerTemplates({
-      skipKillstatistics: workerAppConfig.bossChances.skipBootstrap,
-    }),
-  )
+  await registerJobSchedulers(q, buildTibiaDataSchedulerTemplates())
 
   const processor: Processor = async (job: Job) => {
     const name = job.name

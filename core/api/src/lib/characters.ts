@@ -35,7 +35,6 @@ import {
   parseTibiaAchievementPaste,
 } from '@tibia-true-face/shared'
 import {
-  type TibiaDataCharacterSnapshotFields,
   fetchTibiaDataCharacter,
 } from '@tibia-true-face/tibia-data'
 
@@ -45,38 +44,10 @@ import {
   compareSubjectExists,
   loadCompareSubjectCompendium,
   parseCompareRouteSubject,
+  refreshCompareSubjectTibiaData,
+  type CompareSubjectCompletenessBreakdown,
 } from './compareSubject'
-
-function snapshotToCharacterTibiaDataRow(
-  characterId: string,
-  snapshot: TibiaDataCharacterSnapshotFields,
-  now: Date,
-) {
-  return {
-    characterId,
-    informationTimestamp: snapshot.informationTimestamp,
-    name: snapshot.name,
-    title: snapshot.title,
-    unlockedTitles: snapshot.unlockedTitles,
-    sex: snapshot.sex,
-    vocation: snapshot.vocation,
-    level: snapshot.level,
-    world: snapshot.world,
-    residence: snapshot.residence,
-    achievementPoints: snapshot.achievementPoints,
-    lastLogin: snapshot.lastLogin,
-    accountStatus: snapshot.accountStatus,
-    comment: snapshot.comment,
-    guildName: snapshot.guildName,
-    guildRank: snapshot.guildRank,
-    accountCreated: snapshot.accountCreated,
-    loyaltyTitle: snapshot.loyaltyTitle,
-    achievements: snapshot.achievements,
-    otherCharacters: snapshot.otherCharacters,
-    createdAt: now,
-    updatedAt: now,
-  }
-}
+import { snapshotToCharacterTibiaDataRow } from './tibiaDataSnapshot'
 
 export async function createUserCharacterLink(
   db: Db,
@@ -499,6 +470,10 @@ export type CompareCompendiumResult = {
   subjectAName: string
   subjectBName?: string
   totalCharacters: number
+  completeness: {
+    a: CompareSubjectCompletenessBreakdown | null
+    b?: CompareSubjectCompletenessBreakdown | null
+  }
   achievements: {
     totalA: number
     totalB: number
@@ -577,6 +552,11 @@ export async function compareCharacters(
     compareSubjectExists(db, subjectB),
   ])
   if (!existsA || !existsB) throw new Error('invalid_id')
+
+  await Promise.all([
+    refreshCompareSubjectTibiaData(db, subjectA),
+    refreshCompareSubjectTibiaData(db, subjectB),
+  ])
 
   const [
     [totRow],
@@ -748,6 +728,10 @@ export async function compareCharacters(
     subjectAName: sideA.displayName,
     subjectBName: sideB.displayName,
     totalCharacters,
+    completeness: {
+      a: sideA.completeness,
+      b: sideB.completeness,
+    },
     achievements: {
       totalA: setAchA.size,
       totalB: setAchB.size,
@@ -795,6 +779,8 @@ export async function compareCharacterWithCatalog(
 
   const exists = await compareSubjectExists(db, subjectA)
   if (!exists) throw new Error('invalid_id')
+
+  await refreshCompareSubjectTibiaData(db, subjectA)
 
   const [[totRow], snapshot, sideA] = await Promise.all([
     db.select({ n: count() }).from(characters),
@@ -900,6 +886,9 @@ export async function compareCharacterWithCatalog(
     mode: 'solo',
     subjectAName: sideA.displayName,
     totalCharacters,
+    completeness: {
+      a: sideA.completeness,
+    },
     achievements: {
       totalA: setAchA.size,
       totalB: 0,
