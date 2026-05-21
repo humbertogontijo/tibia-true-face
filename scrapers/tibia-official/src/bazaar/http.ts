@@ -146,24 +146,37 @@ type TibiaFetchInit = RequestInit & {
   dispatcher?: ReturnType<typeof socksDispatcher>
 }
 
-/**
- * SOCKS dispatcher is created per request and closed after the body is fully read.
- * A process-long cached agent can keep stale tunnels after proxy blips or many 403s.
- */
+let cachedSocksDispatcher: ReturnType<typeof socksDispatcher> | undefined
+let cachedSocksProxyKey: string | undefined
+
+function socksProxyCacheKey(proxy: TibiaSocksProxyConfig): string {
+  return `${proxy.host}:${String(proxy.port)}:${proxy.userId ?? ''}`
+}
+
+/** One socks dispatcher per process (Bun's undici Agent has no reliable `close()`). */
+function getTibiaSocksDispatcher(): ReturnType<typeof socksDispatcher> | undefined {
+  const proxy = parseTibiaSocksProxyConfig()
+  if (!proxy) return undefined
+  const key = socksProxyCacheKey(proxy)
+  if (cachedSocksDispatcher && cachedSocksProxyKey === key) {
+    return cachedSocksDispatcher
+  }
+  cachedSocksDispatcher = socksDispatcher(proxy)
+  cachedSocksProxyKey = key
+  return cachedSocksDispatcher
+}
+
 function beginTibiaFetch(base: RequestInit): {
   init: TibiaFetchInit
   end: () => void
 } {
-  const proxy = parseTibiaSocksProxyConfig()
-  if (!proxy) {
+  const dispatcher = getTibiaSocksDispatcher()
+  if (!dispatcher) {
     return { init: base, end: () => undefined }
   }
-  const dispatcher = socksDispatcher(proxy)
   return {
     init: { ...base, dispatcher },
-    end: () => {
-      void dispatcher.close()
-    },
+    end: () => undefined,
   }
 }
 
