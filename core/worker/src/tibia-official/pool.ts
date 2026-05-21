@@ -89,6 +89,7 @@ export async function startTibiaOfficialWorkerPool(args: {
       worker_limiter_duration_ms: wOpts.limiter.duration,
       worker_maximum_rate_limit_delay_ms: wOpts.maximumRateLimitDelay,
       bazaar_cf_challenge_cooldown_ms: wOpts.cloudflareChallengeCooldownMs,
+      tibia_fetch_proxy: process.env.TIBIA_FETCH_PROXY?.trim() ? 'on' : 'off',
     },
   })
 

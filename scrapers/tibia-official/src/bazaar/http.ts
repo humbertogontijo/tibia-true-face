@@ -1,5 +1,5 @@
 import UserAgent from 'user-agents'
-import { SocksProxyAgent } from 'socks-proxy-agent'
+import { socksDispatcher } from 'fetch-socks'
 
 const REQUEST_TIMEOUT_MS = 25_000
 
@@ -46,9 +46,36 @@ export const WORLDS_LIST_URL =
 const POST_ENDPOINT =
   'https://www.tibia.com/websiteservices/handle_charactertrades.php'
 
-/** Aligns with typical browser GETs; bare Node `fetch` headers alone often get 403 from strict edges. */
+/** Chrome-like document Accept; broader type list helps pass Cloudflare bot checks. */
 const HTML_ACCEPT =
-  'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+  'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8'
+
+function tibiaNavigationHeaders(userAgent: string, referer: string): HeadersInit {
+  return {
+    Accept: HTML_ACCEPT,
+    'Accept-Language': 'en-US,en;q=0.9',
+    Referer: referer,
+    'User-Agent': userAgent,
+    'Upgrade-Insecure-Requests': '1',
+    'Sec-Fetch-Dest': 'document',
+    'Sec-Fetch-Mode': 'navigate',
+    'Sec-Fetch-Site': 'same-origin',
+    'Sec-Fetch-User': '?1',
+  }
+}
+
+function tibiaXhrPostHeaders(userAgent: string, referer: string): HeadersInit {
+  return {
+    Accept: 'application/json, text/javascript, */*; q=0.01',
+    'Accept-Language': 'en-US,en;q=0.9',
+    Referer: referer,
+    'User-Agent': userAgent,
+    'X-Requested-With': 'XMLHttpRequest',
+    'Sec-Fetch-Dest': 'empty',
+    'Sec-Fetch-Mode': 'cors',
+    'Sec-Fetch-Site': 'same-origin',
+  }
+}
 
 export type FetchHtmlIso8859Options = {
   /** If omitted, defaults by URL: detail pages use {@link AUCTION_LIST_FIRST_PAGE}, else {@link TIBIA_SITE_ROOT}. */
@@ -67,20 +94,19 @@ function defaultRefererForTibiaUrl(url: string): string {
   return TIBIA_SITE_ROOT
 }
 
-function tibiaGetHeaders(userAgent: string, referer: string): HeadersInit {
-  return {
-    Accept: HTML_ACCEPT,
-    'Accept-Language': 'en-US,en;q=0.9',
-    Referer: referer,
-    'User-Agent': userAgent,
-  }
+type TibiaSocksProxyConfig = {
+  type: 5
+  host: string
+  port: number
+  userId?: string
+  password?: string
 }
 
 /**
- * SOCKS5 / SOCKS5h only (`socks5h://` = resolve hostnames at the proxy).
- * Bun `fetch` uses Undici-compatible {@link SocksProxyAgent} as `{ dispatcher }`.
+ * SOCKS5 / SOCKS5h only (`socks5h://` accepted; hostname resolution follows undici/fetch-socks).
+ * Uses `fetch-socks` because Bun's `fetch` often ignores `socks-proxy-agent` dispatchers.
  */
-function resolveTibiaSocks5ProxyUrl(): string | undefined {
+export function parseTibiaSocksProxyConfig(): TibiaSocksProxyConfig | undefined {
   const raw = process.env.TIBIA_FETCH_PROXY?.trim()
   if (!raw) return undefined
 
@@ -96,29 +122,47 @@ function resolveTibiaSocks5ProxyUrl(): string | undefined {
     )
   }
 
-  return url
+  const parsed = new URL(url)
+  const port = parsed.port ? Number(parsed.port) : 1080
+  if (!Number.isFinite(port) || port <= 0) {
+    throw new Error(`TIBIA_FETCH_PROXY has invalid port: ${parsed.port}`)
+  }
+
+  const proxy: TibiaSocksProxyConfig = {
+    type: 5,
+    host: parsed.hostname,
+    port,
+  }
+  if (parsed.username) {
+    proxy.userId = decodeURIComponent(parsed.username)
+  }
+  if (parsed.password) {
+    proxy.password = decodeURIComponent(parsed.password)
+  }
+  return proxy
 }
 
-type TibiaFetchInit = RequestInit & { dispatcher?: SocksProxyAgent }
+type TibiaFetchInit = RequestInit & {
+  dispatcher?: ReturnType<typeof socksDispatcher>
+}
 
 /**
- * SOCKS dispatcher is created per request and {@link SocksProxyAgent.destroy}'d after the body is
- * fully read. A process-long cached agent can keep stale tunnels after proxy blips or many 403s,
- * causing persistent failures until restart.
+ * SOCKS dispatcher is created per request and closed after the body is fully read.
+ * A process-long cached agent can keep stale tunnels after proxy blips or many 403s.
  */
 function beginTibiaFetch(base: RequestInit): {
   init: TibiaFetchInit
   end: () => void
 } {
-  const socksUrl = resolveTibiaSocks5ProxyUrl()
-  if (!socksUrl) {
+  const proxy = parseTibiaSocksProxyConfig()
+  if (!proxy) {
     return { init: base, end: () => undefined }
   }
-  const dispatcher = new SocksProxyAgent(socksUrl)
+  const dispatcher = socksDispatcher(proxy)
   return {
     init: { ...base, dispatcher },
     end: () => {
-      dispatcher.destroy()
+      void dispatcher.close()
     },
   }
 }
@@ -215,7 +259,7 @@ export async function fetchHtmlIso8859(
   const referer = options?.referer ?? defaultRefererForTibiaUrl(url)
   const { init, end } = beginTibiaFetch({
     signal: AbortSignal.timeout(options?.timeoutMs ?? REQUEST_TIMEOUT_MS),
-    headers: tibiaGetHeaders(ua, referer),
+    headers: tibiaNavigationHeaders(ua, referer),
   })
   try {
     const response = await fetch(url, init)
@@ -274,13 +318,7 @@ export async function postAuctionHtml(args: {
   const { init, end } = beginTibiaFetch({
     method: 'POST',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    headers: {
-      Accept: 'application/json, text/javascript, */*; q=0.01',
-      'Accept-Language': 'en-US,en;q=0.9',
-      Referer: detailUrl,
-      'User-Agent': new UserAgent().toString(),
-      'X-Requested-With': 'XMLHttpRequest',
-    },
+    headers: tibiaXhrPostHeaders(new UserAgent().toString(), detailUrl),
     body,
   })
   try {

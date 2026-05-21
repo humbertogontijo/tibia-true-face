@@ -1,5 +1,6 @@
 import {
   fetchWorldsListHtml,
+  logTibiaOfficialBazaarHttpBlocked,
   parseWorldsOnlineRows,
   worldsListHasUnknownOrOfflineCount,
 } from '@tibia-true-face/tibia-official'
@@ -33,6 +34,7 @@ export async function assertPollGuardsOk(
         phase: 'worlds_list',
         error,
       })
+      logTibiaOfficialBazaarHttpBlocked(error)
       return { ok: false, skip: 'worlds_list_failed' }
     }
   }

@@ -8,7 +8,7 @@ Typical layout:
 
 1. **Home**: Tailscale exit node (`--advertise-exit-node`), approved in admin.
 2. **Railway**: deploy this service; persist **`/var/lib/tailscale`**.
-3. **Worker / fullstack**: **`TIBIA_FETCH_PROXY=socks5://<service>.railway.internal:1080`** (or **`socks5h://`** for remote DNS). The app uses **`socks-proxy-agent`** + Bun `fetch` **`dispatcher`** (`scrapers/tibia-official/src/bazaar/http.ts`).
+3. **Worker / fullstack**: **`TIBIA_FETCH_PROXY=socks5://<service>.railway.internal:1080`** (or **`socks5h://`**). The app uses **`fetch-socks`** + Bun `fetch` **`dispatcher`** (`scrapers/tibia-official/src/bazaar/http.ts`). Do not rely on `socks-proxy-agent` under Bun — it is often ignored.
 
 ### Debug from the container
 
