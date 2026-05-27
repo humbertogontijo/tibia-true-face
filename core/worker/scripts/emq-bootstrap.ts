@@ -2,11 +2,9 @@
  * Runs after Drizzle migrations: installs/updates elephantmq schema and seeds
  * tibia-official (`tibia_official` queue), aggregation, Tibia Data domains, and Tibia Wiki domain jobs.
  *
- * Domain / wiki jobs: immediate `add` with **distinct** deduplication keys from the JobScheduler
- * templates (`*_bootstrap`). Sharing the scheduler `jobKey` would replace the next repeatable row
- * with a one-off job (no `repeatJobKey`), so the first run after migrate would work and recurrence
- * would stop. **Recurring** scheduling comes from `JobScheduler` in each worker pool
- * (see `emq/register-job-schedulers.ts`).
+ * Domain / wiki jobs: immediate `add` with distinct deduplication keys (`*_bootstrap`) so migrate-time
+ * one-offs do not collide with each other. **Recurring** scheduling comes from `JobScheduler` in each
+ * worker pool (see `emq/register-job-schedulers.ts`); scheduler rows must not use deduplication ids.
  */
 import { getDatabaseUrl } from '@tibia-true-face/db'
 import { TIBIA_DATA_DOMAIN_IDS, TIBIA_WIKI_DOMAIN_IDS } from '@tibia-true-face/shared'
@@ -79,7 +77,6 @@ try {
   if (!workerAppConfig.rarityCatalog.skip) {
     await enqueueOnQueues(queues, rarityCatalogTaskIdentifiers.REBUILD, {}, {
       queueName: aggregationQueueName,
-      /** Distinct from repeatable scheduler `jobKey` so this one-off run is not deduped away. */
       jobKey: 'rarity_catalog_rebuild_bootstrap',
       jobKeyMode: 'replace',
       runAt: new Date(),

@@ -38,8 +38,6 @@ type EmqJobSchedulerTemplateBase = {
   options: {
     backfillPeriod?: number
     queueName: string
-    jobKey?: string
-    jobKeyMode?: 'replace'
     /** Maps to elephantmq repeatable job `attempts`. */
     maxAttempts?: number
     priority?: number
@@ -82,8 +80,6 @@ export function buildTibiaDataSchedulerTemplates(): EmqJobSchedulerTemplate[] {
     options: {
       backfillPeriod: 0,
       queueName: tibiaDataQueueName,
-      jobKey: `tibia_data_${domain}_schedule`,
-      jobKeyMode: 'replace' as const,
       maxAttempts: tibiaDataSharedJobOpts.maxAttempts,
       priority: tibiaDataJobPriority.DEFAULT,
     },
@@ -98,8 +94,6 @@ export function buildTibiaWikiSchedulerTemplates(): EmqJobSchedulerTemplate[] {
     options: {
       backfillPeriod: 0,
       queueName: tibiaWikiQueueName,
-      jobKey: `tibia_wiki_${domain}_schedule`,
-      jobKeyMode: 'replace' as const,
       maxAttempts: tibiaWikiSharedJobOpts.maxAttempts,
       priority: tibiaWikiJobPriority.DOMAIN,
     },
@@ -124,8 +118,6 @@ export function buildAggregationSchedulerTemplates(
       options: {
         backfillPeriod: 0,
         queueName: aggregationQueueName,
-        jobKey: 'rarity_catalog_rebuild_scheduler',
-        jobKeyMode: 'replace' as const,
         maxAttempts: aggregationSharedJobOpts.maxAttempts,
       },
     })
@@ -139,8 +131,6 @@ export function buildAggregationSchedulerTemplates(
       options: {
         backfillPeriod: 0,
         queueName: aggregationQueueName,
-        jobKey: 'point_stats_rebuild_scheduler',
-        jobKeyMode: 'replace' as const,
         maxAttempts: aggregationSharedJobOpts.maxAttempts,
       },
     })
@@ -160,8 +150,6 @@ export function buildBazaarPollSchedulerTemplate(
     options: {
       backfillPeriod: 0,
       queueName: tibiaOfficialQueueName,
-      jobKey: 'bazaar_poll_scheduled',
-      jobKeyMode: 'replace' as const,
       maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
       priority: tibiaOfficialJobPriority.bazaar.POLL,
     },
@@ -177,8 +165,6 @@ export function buildBossChancesSchedulerTemplate(): EmqJobSchedulerTemplate {
     options: {
       backfillPeriod: 0,
       queueName: tibiaOfficialQueueName,
-      jobKey: 'bazaar_kill_statistics_schedule',
-      jobKeyMode: 'replace' as const,
       maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
       priority: tibiaOfficialJobPriority.killStatistics.REBUILD,
     },
