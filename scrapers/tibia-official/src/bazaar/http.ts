@@ -204,7 +204,8 @@ async function rejectNonOkTibiaHtmlResponse(
   const raw = await consumeBodyForErrorClassification(response)
   const cloudflareChallenge =
     isCfMitigatedChallengeHeader(response.headers) ||
-    responseBodyIndicatesCloudflareJsChallenge(raw)
+    responseBodyIndicatesCloudflareJsChallenge(raw) ||
+    (response.status === 403 && urlHint.includes('tibia.com'))
   throw bazaarBlockedError({
     phase,
     status: response.status,
@@ -225,8 +226,8 @@ export function logTibiaOfficialBazaarHttpBlocked(err: unknown): void {
   const proxy = isTibiaFetchProxyEnvSet() ? 'on' : 'off'
   const cf = m.includes('cloudflare_challenge')
   const tail = cf
-    ? ` — Cloudflare JS challenge (${code}); elephantmq backoff + cooldown`
-    : ' — elephantmq worker will rate-limit backoff'
+    ? ` — Cloudflare JS challenge (${code}); worker rate-limit cooldown`
+    : ' — worker rate-limit cooldown'
   console.warn(`[bazaar] Tibia returned HTTP ${code} (tibia_fetch_proxy=${proxy})${tail}`)
 }
 

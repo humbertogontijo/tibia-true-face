@@ -65,8 +65,18 @@ export const workerAppConfig = {
         1000,
       ),
       /**
-       * After a Bazaar HTTP failure classified as Cloudflare’s JS challenge (403/`cf-mitigated`), sleep this long on the worker
-       * before throwing `RateLimitError` — extra backoff on top of ElephantMQ rate limiting (default 120s). Set to `0` to disable.
+       * After Tibia bazaar HTTP 403/429, {@link Worker.rateLimit} blocks this worker for
+       * this many ms before the job is moved back to wait (default 120s). The EMQ limiter
+       * (`BAZAAR_EMQ_RATE_LIMIT_*`) only paces steady-state throughput (~1 job/s).
+       */
+      httpBlockedCooldownMs: optionalEnvIntAtLeast(
+        'BAZAAR_HTTP_BLOCKED_COOLDOWN_MS',
+        120_000,
+        0,
+      ),
+      /**
+       * When the error is classified as Cloudflare’s JS challenge, use at least this
+       * cooldown (default 120s). Falls back to {@link httpBlockedCooldownMs} when higher.
        */
       cloudflareChallengeCooldownMs: optionalEnvIntAtLeast(
         'BAZAAR_CLOUDFLARE_CHALLENGE_COOLDOWN_MS',

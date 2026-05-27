@@ -140,8 +140,11 @@ export async function withJobLogs(
     logJobResult({ worker, task, jobId, result: out })
   } catch (error) {
     if (error instanceof RateLimitError) {
+      const cooldownMs = (error as RateLimitError & { cooldownMs?: number }).cooldownMs
+      const cooldownPart =
+        cooldownMs != null && cooldownMs > 0 ? ` cooldown_ms=${String(cooldownMs)}` : ''
       console.warn(
-        `${LOG_PREFIX} event=job_rate_limit worker=${worker} task=${task} job_id=${String(jobId)}`,
+        `${LOG_PREFIX} event=job_rate_limit worker=${worker} task=${task} job_id=${String(jobId)}${cooldownPart}`,
       )
       throw error
     }
