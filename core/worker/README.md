@@ -10,7 +10,7 @@ ElephantMQ **workers** (consumers) and EMQ-related helpers for Tibia.com bazaar,
 
 - **`emq/`** — shared connection options, repeatable `JobScheduler` templates (elephantmq `RepeatOptions`: `every` / `pattern`), enqueue helpers, per-queue `Worker` concurrency.
 
-- **`tibia-official/`** — Tibia.com HTML scraping (character trade poll/parse, worlds guard, kill statistics) on the `tibia_official` queue with concurrency 1.
+- **`tibia-official/`** — Tibia.com HTML scraping (character trade poll/parse, kill statistics) on the `tibia_official` queue with concurrency 1.
 
 - **`aggregation/`** — rarity catalog + point stats maintenance workers.
 
@@ -26,7 +26,7 @@ The HTTP API in **`core/api`** does **not** load workers.
 
 ## Scripts
 
-- **`core/worker` dev** — `bun run --cwd core/worker dev` (or **`bun run dev:worker`** from repo root via **`apps/worker`**) — watches `worker-entry.ts`.
+- **`core/worker` dev** — `bun run dev:worker` from repo root (runs **`apps/worker`** on Node with `tsx`; required for `TIBIA_FETCH_PROXY` SOCKS — Bun lacks SOCKS support).
 
 - **`emq-bootstrap`** — `bun run --cwd core/worker emq-bootstrap` — optional one-off seed path (also invoked after `packages/db` migrate when appropriate).
 

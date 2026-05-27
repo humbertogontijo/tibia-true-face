@@ -1,5 +1,5 @@
 # Tailscale userspace + SOCKS5 on :1080 (exit node via TS_EXTRA_ARGS).
-# Worker uses TIBIA_FETCH_PROXY=socks5://…:1080 with socks-proxy-agent + fetch dispatcher.
+# Worker uses TIBIA_FETCH_PROXY=socks5://…:1080 with socks-proxy-agent (Node worker only).
 #
 # Docs: https://tailscale.com/docs/concepts/userspace-networking
 FROM tailscale/tailscale:stable

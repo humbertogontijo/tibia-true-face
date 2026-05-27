@@ -8,7 +8,7 @@ Typical layout:
 
 1. **Home**: Tailscale exit node (`--advertise-exit-node`), approved in admin.
 2. **Railway**: deploy this service; persist **`/var/lib/tailscale`**.
-3. **Worker / fullstack**: **`TIBIA_FETCH_PROXY=socks5://<service>.railway.internal:1080`** (or **`socks5h://`**). The app uses **`fetch-socks`** + Bun `fetch` **`dispatcher`** (`scrapers/tibia-official/src/bazaar/http.ts`). Do not rely on `socks-proxy-agent` under Bun — it is often ignored.
+3. **Worker / fullstack**: **`TIBIA_FETCH_PROXY=socks5://<service>.railway.internal:1080`** (or **`socks5h://`**). Run the worker on **Node** (`apps/worker`); it uses **`socks-proxy-agent`** as the `fetch` **`dispatcher`** (`scrapers/tibia-official/src/bazaar/http.ts`). Bun does not support SOCKS ([oven-sh/bun#16812](https://github.com/oven-sh/bun/issues/16812)).
 
 ### Debug from the container
 

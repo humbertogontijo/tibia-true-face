@@ -42,8 +42,6 @@ export const workerAppConfig = {
         60_000,
       ),
       skipPastBackfill: optionalEnvFlag('BAZAAR_SKIP_PAST_BACKFILL'),
-      skipServerSaveGuard: false,
-      skipWorldsGuard: false,
     },
     /** Chunk size when enqueueing many parse jobs (Flow-style bulk adds). */
     flowProducer: {

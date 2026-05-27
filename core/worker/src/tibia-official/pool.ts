@@ -50,7 +50,7 @@ async function rethrowEmqRateLimitWhenTibiaBazaarBlocked(err: unknown): Promise<
 }
 
 /**
- * Tibia.com HTML scraping (character trade, worlds guard, kill statistics) via `@tibia-true-face/tibia-official`.
+ * Tibia.com HTML scraping (character trade, kill statistics) via `@tibia-true-face/tibia-official`.
  * Concurrency is fixed at 1 so poll, parse, and kill-stats never overlap.
  */
 export async function startTibiaOfficialWorkerPool(args: {

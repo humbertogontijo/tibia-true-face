@@ -1,5 +1,5 @@
 import UserAgent from 'user-agents'
-import { socksDispatcher } from 'fetch-socks'
+import { SocksProxyAgent } from 'socks-proxy-agent'
 
 const REQUEST_TIMEOUT_MS = 25_000
 
@@ -39,7 +39,7 @@ export function auctionListPageUrl(
   return `https://www.tibia.com/charactertrade/?subtopic=${subtopic}&currentpage=${pageIndex}`
 }
 
-/** Tibia game worlds overview (online counts); used by bazaar poll guards. */
+/** Tibia game worlds overview (online counts). */
 export const WORLDS_LIST_URL =
   'https://www.tibia.com/community/?subtopic=worlds'
 
@@ -94,23 +94,8 @@ function defaultRefererForTibiaUrl(url: string): string {
   return TIBIA_SITE_ROOT
 }
 
-type TibiaSocksProxyConfig = {
-  type: 5
-  host: string
-  port: number
-  userId?: string
-  password?: string
-}
-
-/**
- * SOCKS5 / SOCKS5h only (`socks5h://` accepted; hostname resolution follows undici/fetch-socks).
- * Uses `fetch-socks` because Bun's `fetch` often ignores `socks-proxy-agent` dispatchers.
- */
-export function parseTibiaSocksProxyConfig(): TibiaSocksProxyConfig | undefined {
-  const raw = process.env.TIBIA_FETCH_PROXY?.trim()
-  if (!raw) return undefined
-
-  let url = raw
+function normalizeTibiaFetchProxyUrl(raw: string): string {
+  let url = raw.trim()
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
     url = `socks5://${url}`
   }
@@ -118,59 +103,40 @@ export function parseTibiaSocksProxyConfig(): TibiaSocksProxyConfig | undefined 
   const lower = url.toLowerCase()
   if (!lower.startsWith('socks5://') && !lower.startsWith('socks5h://')) {
     throw new Error(
-      `TIBIA_FETCH_PROXY must be socks5:// or socks5h:// (HTTP CONNECT removed). Got: ${raw.slice(0, 96)}`,
+      `TIBIA_FETCH_PROXY must be socks5:// or socks5h://. Got: ${raw.slice(0, 96)}`,
     )
   }
 
-  const parsed = new URL(url)
-  const port = parsed.port ? Number(parsed.port) : 1080
-  if (!Number.isFinite(port) || port <= 0) {
-    throw new Error(`TIBIA_FETCH_PROXY has invalid port: ${parsed.port}`)
-  }
-
-  const proxy: TibiaSocksProxyConfig = {
-    type: 5,
-    host: parsed.hostname,
-    port,
-  }
-  if (parsed.username) {
-    proxy.userId = decodeURIComponent(parsed.username)
-  }
-  if (parsed.password) {
-    proxy.password = decodeURIComponent(parsed.password)
-  }
-  return proxy
+  return url
 }
 
 type TibiaFetchInit = RequestInit & {
-  dispatcher?: ReturnType<typeof socksDispatcher>
+  dispatcher?: SocksProxyAgent
 }
 
-let cachedSocksDispatcher: ReturnType<typeof socksDispatcher> | undefined
-let cachedSocksProxyKey: string | undefined
+let cachedProxyAgent: SocksProxyAgent | undefined
+let cachedProxyUrl: string | undefined
 
-function socksProxyCacheKey(proxy: TibiaSocksProxyConfig): string {
-  return `${proxy.host}:${String(proxy.port)}:${proxy.userId ?? ''}`
-}
+/** One SOCKS agent per process; Node `fetch` accepts it as undici `dispatcher`. */
+function getTibiaSocksProxyAgent(): SocksProxyAgent | undefined {
+  const raw = process.env.TIBIA_FETCH_PROXY?.trim()
+  if (!raw) return undefined
 
-/** One socks dispatcher per process (Bun's undici Agent has no reliable `close()`). */
-function getTibiaSocksDispatcher(): ReturnType<typeof socksDispatcher> | undefined {
-  const proxy = parseTibiaSocksProxyConfig()
-  if (!proxy) return undefined
-  const key = socksProxyCacheKey(proxy)
-  if (cachedSocksDispatcher && cachedSocksProxyKey === key) {
-    return cachedSocksDispatcher
+  const url = normalizeTibiaFetchProxyUrl(raw)
+  if (cachedProxyAgent && cachedProxyUrl === url) {
+    return cachedProxyAgent
   }
-  cachedSocksDispatcher = socksDispatcher(proxy)
-  cachedSocksProxyKey = key
-  return cachedSocksDispatcher
+
+  cachedProxyAgent = new SocksProxyAgent(url)
+  cachedProxyUrl = url
+  return cachedProxyAgent
 }
 
 function beginTibiaFetch(base: RequestInit): {
   init: TibiaFetchInit
   end: () => void
 } {
-  const dispatcher = getTibiaSocksDispatcher()
+  const dispatcher = getTibiaSocksProxyAgent()
   if (!dispatcher) {
     return { init: base, end: () => undefined }
   }
