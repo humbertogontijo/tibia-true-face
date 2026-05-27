@@ -8,6 +8,7 @@ export { snowflakeColumn } from './snowflakeColumn'
 export {
   upsertFromAuction,
   updateAuctionsFromListBlocks,
+  auctionIdsNotYetInDb,
 } from './auctionPersist'
 export {
   replaceCharacterInputCompendium,

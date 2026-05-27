@@ -10,7 +10,7 @@ ElephantMQ **workers** (consumers) and EMQ-related helpers for Tibia.com bazaar,
 
 - **`emq/`** — shared connection options, repeatable `JobScheduler` templates (elephantmq `RepeatOptions`: `every` / `pattern`), enqueue helpers, per-queue `Worker` concurrency.
 
-- **`tibia-official/`** — Tibia.com HTML scraping (character trade poll/parse, kill statistics) on the `tibia_official` queue with concurrency 1.
+- **`tibia-official/`** — Tibia.com HTML scraping (character trade poll/parse, kill statistics) on the `tibia_official` queue with concurrency 1. Bazaar poll mirrors exevo-pan: server-save blockout + worlds guard, 5m repeat, list delays (500/1000 ms) and detail delays (500/1500 ms) during UTC server-save hour, parse only for auctions not yet in DB.
 
 - **`aggregation/`** — rarity catalog + point stats maintenance workers.
 

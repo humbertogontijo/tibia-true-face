@@ -51,6 +51,8 @@ async function rethrowEmqRateLimitWhenTibiaBazaarBlocked(err: unknown): Promise<
 
 /**
  * Tibia.com HTML scraping (character trade, kill statistics) via `@tibia-true-face/tibia-official`.
+ * Bazaar poll flow follows exevo-pan timing: server-save / worlds preflight, list pages with
+ * {@link bazaarListPageDelayMs}, then parse jobs only for ids not yet in DB at {@link bazaarDetailRequestDelayMs}.
  * Concurrency is fixed at 1 so poll, parse, and kill-stats never overlap.
  */
 export async function startTibiaOfficialWorkerPool(args: {

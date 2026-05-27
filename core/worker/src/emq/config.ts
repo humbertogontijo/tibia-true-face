@@ -42,6 +42,10 @@ export const workerAppConfig = {
         60_000,
       ),
       skipPastBackfill: optionalEnvFlag('BAZAAR_SKIP_PAST_BACKFILL'),
+      /** exevo: exit during UTC server-save blockout (15m before – 5m after). */
+      skipServerSaveGuard: optionalEnvFlag('BAZAAR_SKIP_SERVER_SAVE_GUARD'),
+      /** exevo: exit when worlds list has offline / unknown online counts. */
+      skipWorldsGuard: optionalEnvFlag('BAZAAR_SKIP_WORLDS_GUARD'),
     },
     /** Chunk size when enqueueing many parse jobs (Flow-style bulk adds). */
     flowProducer: {

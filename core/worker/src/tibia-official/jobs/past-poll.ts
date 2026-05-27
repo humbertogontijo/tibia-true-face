@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm'
 import type { WorkerJobContext } from '../../emq/context'
 import { PAST_LIST_INGEST_STATE_KEY } from '../constants'
 import { payloadsForAuctionIds } from '../enqueue-parse-jobs'
+import { runBazaarPollPreflight } from '../bazaar-poll-preflight'
 import { collectNewAuctionIdsFromList } from '../collect-new-auction-ids'
 
 export async function runPastPollJob(
@@ -23,6 +24,11 @@ export async function runPastPollJob(
     .limit(1)
   if (existing?.value === '1') {
     return { enqueued: 0, skip: 'past_list_already_ingested' }
+  }
+
+  const preflight = await runBazaarPollPreflight(ctx)
+  if (!preflight.ok) {
+    return { enqueued: 0, skip: preflight.skip }
   }
 
   const enqueued = await collectNewAuctionIdsFromList(ctx, {

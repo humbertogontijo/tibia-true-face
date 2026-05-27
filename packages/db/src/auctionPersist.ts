@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import {
   parsedAuctionToAuctionScalarColumns,
   type AuctionListBlock,
@@ -138,6 +138,18 @@ export async function upsertFromAuction(
     .limit(1)
 
   return out!
+}
+
+/** Auction ids from a list page that have no `auction` row yet (exevo `newAuctionIds`). */
+export async function auctionIdsNotYetInDb(db: Db, ids: number[]): Promise<number[]> {
+  if (ids.length === 0) return []
+  const unique = [...new Set(ids)]
+  const rows = await db
+    .select({ auctionId: auction.auctionId })
+    .from(auction)
+    .where(inArray(auction.auctionId, unique))
+  const known = new Set(rows.map((r) => r.auctionId))
+  return unique.filter((id) => !known.has(id))
 }
 
 /** Applies list-page bid snapshots to existing auction rows (no full parse). */
