@@ -21,7 +21,7 @@ function optionalEnvIntAtLeast(name: string, defaultValue: number, min: number):
   return Number.isFinite(n) ? Math.max(min, Math.floor(n)) : defaultValue
 }
 
-/** Default bazaar POLL row: `RepeatOptions.every` / JobScheduler `every` (milliseconds). */
+/** Default bazaar POLL interval (ms); mapped to a UTC cron pattern in `buildBazaarPollSchedulerTemplate`. */
 export const BAZAAR_POLL_DEFAULT_REPEAT_EVERY_MS = 5 * 60 * 1000
 
 /**
@@ -34,7 +34,7 @@ export const workerAppConfig = {
   bazaar: {
     poll: {
       /**
-       * JobScheduler repeat interval; passed as elephantmq `RepeatOptions.every` (`BAZAAR_POLL_REPEAT_EVERY_MS`, min 60s).
+       * JobScheduler repeat interval; converted to a UTC cron `pattern` (`BAZAAR_POLL_REPEAT_EVERY_MS`, min 60s).
        */
       repeatEveryMs: optionalEnvIntAtLeast(
         'BAZAAR_POLL_REPEAT_EVERY_MS',

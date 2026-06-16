@@ -138,14 +138,28 @@ export function buildAggregationSchedulerTemplates(
   return items
 }
 
-/** Bazaar POLL repeatable row using `every` ms (aligned with worker `poll.repeatEveryMs`). */
+/**
+ * UTC cron for bazaar POLL from {@link workerAppConfig.bazaar.poll.repeatEveryMs}
+ * (minute granularity, min 1 minute). Uses `pattern` like other schedulers — elephantmq
+ * `every` pre-advance has been unreliable for this queue while cron iterations work.
+ */
+export function bazaarPollCronPattern(repeatEveryMs: number): string {
+  const ms = Math.max(60_000, Math.floor(repeatEveryMs))
+  const minutes = Math.max(1, Math.floor(ms / 60_000))
+  if (minutes >= 60) {
+    const hours = Math.max(1, Math.floor(ms / 3_600_000))
+    return `0 */${hours} * * *`
+  }
+  return `*/${minutes} * * * *`
+}
+
+/** Bazaar POLL repeatable row (cron, aligned with worker `poll.repeatEveryMs`). */
 export function buildBazaarPollSchedulerTemplate(
   repeatEveryMs: number,
 ): EmqJobSchedulerTemplate {
-  const every = Math.max(60_000, Math.floor(repeatEveryMs))
   return {
     task: tibiaOfficialTaskIdentifiers.bazaar.POLL,
-    every,
+    pattern: bazaarPollCronPattern(repeatEveryMs),
     identifier: 'bazaar_poll_cron',
     options: {
       backfillPeriod: 0,
