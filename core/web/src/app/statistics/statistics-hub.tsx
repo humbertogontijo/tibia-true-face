@@ -17,8 +17,10 @@ import {
   displayNameForRarityCatalogEntry,
   isBazaarVocationSlug,
 } from '@tibia-true-face/shared'
+import { AchievementSpoilerTooltip } from '@/components/achievement-spoiler-tooltip'
 import { PageHeader } from '@/components/page-header'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
+import { resolveAchievementCatalogEntry } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
 import {
   Accordion,
   AccordionContent,
@@ -380,16 +382,24 @@ export function StatisticsHub({
                       <TableBody>
                         {catalogRows.map((row) => {
                           const label = catalogDisplayName(row.slug)
-                          const showKey = label !== row.slug
+                          const nameContent = (
+                            <span className="font-medium leading-snug">{label}</span>
+                          )
                           return (
                             <TableRow key={`${query.catalogDomain}:${row.slug}`}>
                               <TableCell className="max-w-[min(28rem,55vw)]">
-                                <div className="font-medium leading-snug">{label}</div>
-                                {showKey ? (
-                                  <div className="mt-0.5 wrap-break-word font-mono text-xs text-muted-foreground">
-                                    {row.slug}
-                                  </div>
-                                ) : null}
+                                {query.catalogDomain === 'achievement' ? (
+                                  <AchievementSpoilerTooltip
+                                    spoiler={
+                                      resolveAchievementCatalogEntry(wiki, row.slug)?.spoiler
+                                    }
+                                    triggerClassName="font-medium text-foreground border-muted-foreground/40"
+                                  >
+                                    {nameContent}
+                                  </AchievementSpoilerTooltip>
+                                ) : (
+                                  nameContent
+                                )}
                               </TableCell>
                               <TableCell className="text-right tabular-nums">
                                 {fmtPct.format(row.populationPct)}%
