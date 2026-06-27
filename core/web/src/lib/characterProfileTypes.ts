@@ -12,6 +12,7 @@ import type {
 
 export type {
   AchievementCategory,
+  BazaarItemRow,
   BazaarOutfitEntry,
   BazaarStoreItemRow,
   BestiaryProgress,
@@ -58,11 +59,6 @@ export type BazaarAuctionListCharacter = {
   gemRegular?: number | null
   gemGreater?: number | null
   featuredItems: string[]
-  /**
-   * Population % of characters holding each featured item (same order as {@link featuredItems}).
-   * From `rarity_catalog` metric `item`; omitted when the list response did not load item stats.
-   */
-  featuredItemPopulationPcts?: (number | null)[]
   /** Quest line keys from the auction scrape (for rarity tinting). */
   questLines?: string[]
   /** Population % per quest line (same order as {@link questLines}). */
@@ -81,7 +77,7 @@ export type BazaarAuctionListCharacter = {
 }
 
 export type CharacterAchievementRow = {
-  slug: string
+  achievementId: string
   displayName: string
   description: string | null
   /** How to obtain (TibiaWiki); may include `[[link]]` markup. */
@@ -95,14 +91,14 @@ export type CharacterAchievementRow = {
 }
 
 /** API payload before client enrichment from TibiaWiki catalog. */
-export type AchievementSlugSourceRow = {
-  slug: string
+export type AchievementIdSourceRow = {
+  achievementId: string
   source: 'auction' | 'paste'
 }
 
 export type CharacterAchievementsResponse = {
-  /** Merged slugs with source; distinct from {@link PublicCharacter.achievements} (raw slug array on the character row). */
-  slugSources: AchievementSlugSourceRow[]
-  pastedAchievements: AchievementSlugSourceRow[]
-  auctionAchievements: AchievementSlugSourceRow[]
+  /** Merged achievement ids with source. */
+  idSources: AchievementIdSourceRow[]
+  pastedAchievements: AchievementIdSourceRow[]
+  auctionAchievements: AchievementIdSourceRow[]
 }

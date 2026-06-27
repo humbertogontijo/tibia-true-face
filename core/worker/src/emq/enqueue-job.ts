@@ -4,7 +4,8 @@ export type EnqueueJobSpec = {
   queueName: string
   runAt?: Date
   jobKey?: string
-  jobKeyMode?: 'replace' | 'preserve_run_at' | 'unsafe_dedupe'
+  /** `replace` — swap delayed row; `keep_last_if_active` — never run polls in parallel. */
+  jobKeyMode?: 'replace' | 'preserve_run_at' | 'unsafe_dedupe' | 'keep_last_if_active'
   priority?: number
   maxAttempts?: number
 }
@@ -27,6 +28,8 @@ export async function enqueueOnQueues(
   if (spec.jobKey) {
     if (spec.jobKeyMode === 'replace') {
       opts.deduplication = { id: spec.jobKey, replace: true }
+    } else if (spec.jobKeyMode === 'keep_last_if_active') {
+      opts.deduplication = { id: spec.jobKey, keepLastIfActive: true }
     } else {
       opts.deduplication = { id: spec.jobKey }
     }

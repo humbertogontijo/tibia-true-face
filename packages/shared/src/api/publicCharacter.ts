@@ -6,7 +6,8 @@ import type {
   BosstiaryProgress,
   BosstiaryStep,
 } from '../bestiaryBosstiary'
-import type { BazaarOutfitEntry, BazaarStoreItemRow } from '../characterBazaarFields'
+import type { BazaarOutfitEntry, BazaarItemRow, BazaarStoreItemRow } from '../characterBazaarFields'
+import { normalizeBazaarItemRows } from '../characterBazaarFields'
 import type { CharacterOutfit } from '../characterOutfit'
 
 const characterOutfitSchema: z.ZodType<CharacterOutfit> = z.object({
@@ -60,9 +61,20 @@ const bazaarOutfitEntrySchema: z.ZodType<BazaarOutfitEntry> = z.object({
 })
 
 const bazaarStoreItemRowSchema: z.ZodType<BazaarStoreItemRow> = z.object({
-  name: z.string(),
+  itemKey: z.string(),
   amount: z.number(),
 })
+
+const bazaarItemRowSchema: z.ZodType<BazaarItemRow> = bazaarStoreItemRowSchema
+
+const bazaarItemsFieldSchema = z
+  .array(z.union([z.string(), bazaarItemRowSchema]))
+  .nullable()
+  .optional()
+  .transform((rows) => {
+    if (rows == null) return rows
+    return normalizeBazaarItemRows(rows)
+  })
 
 /** Population % per slug from GET /characters/:id (`rarityPopulationPcts`). */
 export const characterRarityPopulationPctsSchema = z
@@ -70,7 +82,6 @@ export const characterRarityPopulationPctsSchema = z
     achievement: z.record(z.string(), z.number()).optional(),
     bestiary: z.record(z.string(), z.number()).optional(),
     bosstiary: z.record(z.string(), z.number()).optional(),
-    item: z.record(z.string(), z.number()).optional(),
     quest: z.record(z.string(), z.number()).optional(),
     outfit: z.record(z.string(), z.number()).optional(),
     mount: z.record(z.string(), z.number()).optional(),
@@ -124,7 +135,8 @@ export const publicCharacterSchema = z
     animusMasteries: z.number().nullable().optional(),
     imbuements: z.array(z.string()).nullable().optional(),
     quests: z.array(z.string()).nullable().optional(),
-    items: z.array(z.string()).nullable().optional(),
+    featuredItems: z.array(z.string()).nullable().optional(),
+    items: bazaarItemsFieldSchema,
     gemLesser: z.number().nullable().optional(),
     gemRegular: z.number().nullable().optional(),
     gemGreater: z.number().nullable().optional(),

@@ -16,7 +16,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import type {
-  AchievementSlugSourceRow,
+  AchievementIdSourceRow,
   CharacterAchievementsResponse,
   PublicCharacter,
 } from '@/lib/characterProfileTypes'
@@ -31,7 +31,7 @@ export default function PublicCharacterPage() {
   const { data: session } = authClient.useSession()
 
   const [character, setCharacter] = useState<PublicCharacter | null>(null)
-  const [rawAchievements, setRawAchievements] = useState<AchievementSlugSourceRow[]>([])
+  const [rawAchievements, setRawAchievements] = useState<AchievementIdSourceRow[]>([])
   const [error, setError] = useState<string | null>(null)
   const [canEdit, setCanEdit] = useState(false)
 
@@ -89,7 +89,7 @@ export default function PublicCharacterPage() {
         `/characters/${encodeURIComponent(character.id)}/achievements`,
       )
       if (cancelled) return
-      setRawAchievements(res.data?.slugSources ?? [])
+      setRawAchievements(res.data?.idSources ?? [])
     })()
     return () => {
       cancelled = true

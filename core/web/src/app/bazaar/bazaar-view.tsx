@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import {
   useCallback,
   useEffect,
@@ -12,24 +13,25 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { usePathname, useRouter } from '@/i18n/navigation'
 import type { AuctionListingSnapshot } from '@/components/auction-view'
-import { BazaarAdvancedFilters } from '@/components/bazaar-advanced-filters'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { api } from '@/lib/api'
 import { getPublicApiUrl } from '@/lib/public-api-url'
 import type {
-  AchievementSlugSourceRow,
+  AchievementIdSourceRow,
   CharacterAchievementsResponse,
   PublicCharacter,
 } from '@/lib/characterProfileTypes'
 import {
+  bazaarOutfitGenderTintFromGenders,
   bazaarSortOrderOptions,
   BAZAAR_LIST_PAGE_SIZE,
   bazaarStateFromSearchParams,
   composeBazaarSort,
   defaultBazaarListFilters,
   filtersToPathQuery,
+  normalizeBazaarListFilters,
   parseBazaarSort,
   sanitizeBazaarWorldFilter,
   toBazaarAuctionsApiQuery,
@@ -49,7 +51,16 @@ import {
   type BazaarListMeta,
 } from './bazaar-view-model'
 import { useBazaarWikiPicks } from './use-bazaar-wiki-picks'
+import { useTibiaWikiCatalogLoading } from '@/components/tibia-wiki-catalog-provider'
 import { ChevronDown } from 'lucide-react'
+
+const BazaarAdvancedFilters = dynamic(
+  () =>
+    import('@/components/bazaar-advanced-filters').then((m) => ({
+      default: m.BazaarAdvancedFilters,
+    })),
+  { ssr: false },
+)
 
 export type { BazaarAuctionRow, BazaarListMeta } from './bazaar-view-model'
 
@@ -97,7 +108,7 @@ export function BazaarView(props: {
     useState<AuctionListingSnapshot | null>(null)
   const [profileCharacter, setProfileCharacter] = useState<PublicCharacter | null>(null)
   const [rawProfileAchievements, setRawProfileAchievements] = useState<
-    AchievementSlugSourceRow[]
+    AchievementIdSourceRow[]
   >([])
 
   const tierLabel = useCallback(
@@ -117,9 +128,12 @@ export function BazaarView(props: {
     mountPickItems,
     storeMountPickItems,
     questPickItems,
-    featuredItemPickItems,
-    itemTradeRarityPopulationPct,
-  } = useBazaarWikiPicks(tierLabel, filters.outfitGender)
+  } = useBazaarWikiPicks(
+    tierLabel,
+    bazaarOutfitGenderTintFromGenders(filters.outfitGenders),
+    advancedFiltersOpen,
+  )
+  const wikiCatalogLoading = useTibiaWikiCatalogLoading({ enabled: advancedFiltersOpen })
 
   const worldOptions = useTibiaWorldOptions(props.worldOptions)
   const worldNameSet = useMemo(() => new Set(worldOptions), [worldOptions])
@@ -133,40 +147,56 @@ export function BazaarView(props: {
   const refetch = useCallback(async (
     filterOverride?: BazaarListFilters,
     pageOverride?: number,
+    scope?: 'current' | 'historical' | 'both',
   ) => {
     const base = getPublicApiUrl()
     const f = filterOverride ?? filtersRef.current
     const pg = pageOverride ?? pageRef.current
+    const fetchScope = scope ?? 'both'
     setListRefreshing(true)
     try {
-      const [c, h] = await Promise.all([
-        fetch(
-          `${base}/api/bazaar/auctions?${toBazaarAuctionsApiQuery('current', f, pg)}`,
-        ).then((r) => r.json()) as Promise<{
-          auctions?: BazaarAuctionRow[]
-          total?: number
-          truncated?: boolean
-        }>,
-        fetch(
-          `${base}/api/bazaar/auctions?${toBazaarAuctionsApiQuery('historical', f, pg)}`,
-        ).then((r) => r.json()) as Promise<{
-          auctions?: BazaarAuctionRow[]
-          total?: number
-          truncated?: boolean
-        }>,
-      ])
-      const curA = c.auctions ?? []
-      const histA = h.auctions ?? []
-      setCurrent(curA)
-      setHistorical(histA)
-      setCurrentMeta({
-        total: typeof c.total === 'number' ? c.total : curA.length,
-        truncated: Boolean(c.truncated),
-      })
-      setHistoricalMeta({
-        total: typeof h.total === 'number' ? h.total : histA.length,
-        truncated: Boolean(h.truncated),
-      })
+      const tasks: Promise<void>[] = []
+      if (fetchScope === 'both' || fetchScope === 'current') {
+        tasks.push(
+          fetch(
+            `${base}/api/bazaar/auctions?${toBazaarAuctionsApiQuery('current', f, pg)}`,
+          )
+            .then((r) => r.json())
+            .then((c: {
+              auctions?: BazaarAuctionRow[]
+              total?: number
+              truncated?: boolean
+            }) => {
+              const curA = c.auctions ?? []
+              setCurrent(curA)
+              setCurrentMeta({
+                total: typeof c.total === 'number' ? c.total : curA.length,
+                truncated: Boolean(c.truncated),
+              })
+            }),
+        )
+      }
+      if (fetchScope === 'both' || fetchScope === 'historical') {
+        tasks.push(
+          fetch(
+            `${base}/api/bazaar/auctions?${toBazaarAuctionsApiQuery('historical', f, pg)}`,
+          )
+            .then((r) => r.json())
+            .then((h: {
+              auctions?: BazaarAuctionRow[]
+              total?: number
+              truncated?: boolean
+            }) => {
+              const histA = h.auctions ?? []
+              setHistorical(histA)
+              setHistoricalMeta({
+                total: typeof h.total === 'number' ? h.total : histA.length,
+                truncated: Boolean(h.truncated),
+              })
+            }),
+        )
+      }
+      await Promise.all(tasks)
     } catch {
       /* ignore */
     } finally {
@@ -188,7 +218,7 @@ export function BazaarView(props: {
   useEffect(() => {
     const sp = Object.fromEntries(searchParams.entries())
     const { filters: nextFilters, view: nextView, page: urlPage } =
-      bazaarStateFromSearchParams(sp)
+      bazaarStateFromSearchParams(sp, wikiCatalog)
     const world =
       worldNameSet.size === 0
         ? nextFilters.world.trim()
@@ -214,7 +244,12 @@ export function BazaarView(props: {
       lastBazaarFetchFiltersKeyRef.current = fetchKey
       void refetch(merged, urlPage)
     }
-  }, [searchParams, worldNameSet, refetch])
+  }, [searchParams, worldNameSet, refetch, wikiCatalog])
+
+  useEffect(() => {
+    if (!wikiCatalog) return
+    setFilters((f) => normalizeBazaarListFilters(wikiCatalog, f))
+  }, [wikiCatalog])
 
   useEffect(() => {
     if (worldNameSet.size === 0) return
@@ -260,6 +295,21 @@ export function BazaarView(props: {
     })
   }, [])
 
+  const switchTab = useCallback(
+    (nextTab: Tab) => {
+      setPage(1)
+      setTab(nextTab)
+      const stale =
+        nextTab === 'current'
+          ? current.length === 0 && currentMeta.total > 0
+          : historical.length === 0 && historicalMeta.total > 0
+      if (stale) {
+        void refetch(undefined, 1, nextTab)
+      }
+    },
+    [current.length, currentMeta.total, historical.length, historicalMeta.total, refetch],
+  )
+
   const rows = tab === 'current' ? current : historical
   const tabMeta = tab === 'current' ? currentMeta : historicalMeta
 
@@ -302,7 +352,7 @@ export function BazaarView(props: {
       return
     }
     setProfileCharacter(ch.data)
-    setRawProfileAchievements(ach.data?.slugSources ?? [])
+    setRawProfileAchievements(ach.data?.idSources ?? [])
     setProfileLoading(false)
   }, [t])
 
@@ -376,10 +426,7 @@ export function BazaarView(props: {
                 type="button"
                 variant={tab === 'current' ? 'default' : 'outline'}
                 size="sm"
-                onClick={() => {
-                  setPage(1)
-                  setTab('current')
-                }}
+                onClick={() => switchTab('current')}
               >
                 {t('current', { count: currentMeta.total.toLocaleString() })}
               </Button>
@@ -387,10 +434,7 @@ export function BazaarView(props: {
                 type="button"
                 variant={tab === 'historical' ? 'default' : 'outline'}
                 size="sm"
-                onClick={() => {
-                  setPage(1)
-                  setTab('historical')
-                }}
+                onClick={() => switchTab('historical')}
               >
                 {t('historical', { count: historicalMeta.total.toLocaleString() })}
               </Button>
@@ -411,30 +455,31 @@ export function BazaarView(props: {
             </summary>
             <Card className="w-full max-w-full gap-0 py-0 sm:gap-0 sm:py-0">
               <CardContent className="space-y-2 px-2 pb-2.5 pt-2.5 sm:space-y-3 sm:px-3 sm:pb-3 sm:pt-3 md:space-y-4 md:px-4 md:pb-4 md:pt-4">
-                <BazaarAdvancedFilters
-                  compact={!isMdUp}
-                  defaultAccordionValues={defaultAccordionOpenRef.current}
-                  filters={filters}
-                  setFilters={setFilters}
-                  parsedSort={parsedSort}
-                  sortOrderChoices={sortOrderChoices}
-                  onSortFieldChange={onSortFieldChange}
-                  onSortOrderChange={onSortOrderChange}
-                  worldOptions={worldOptions}
-                  worldNameSet={worldNameSet}
-                  wikiCatalog={wikiCatalog}
-                  achievementPickItems={achievementPickItems}
-                  bestiaryPickItems={bestiaryPickItems}
-                  bosstiaryPickItems={bosstiaryPickItems}
-                  outfitPickItems={outfitPickItems}
-                  storeOutfitPickItems={storeOutfitPickItems}
-                  outfitTradeRarityPopulationPct={outfitTradeRarityPopulationPct}
-                  mountPickItems={mountPickItems}
-                  storeMountPickItems={storeMountPickItems}
-                  questPickItems={questPickItems}
-                  featuredItemPickItems={featuredItemPickItems}
-                  itemTradeRarityPopulationPct={itemTradeRarityPopulationPct}
-                />
+                {advancedFiltersOpen ? (
+                  <BazaarAdvancedFilters
+                    compact={!isMdUp}
+                    defaultAccordionValues={defaultAccordionOpenRef.current}
+                    filters={filters}
+                    setFilters={setFilters}
+                    parsedSort={parsedSort}
+                    sortOrderChoices={sortOrderChoices}
+                    onSortFieldChange={onSortFieldChange}
+                    onSortOrderChange={onSortOrderChange}
+                    worldOptions={worldOptions}
+                    worldNameSet={worldNameSet}
+                    wikiCatalog={wikiCatalog}
+                    wikiCatalogLoading={wikiCatalogLoading}
+                    achievementPickItems={achievementPickItems}
+                    bestiaryPickItems={bestiaryPickItems}
+                    bosstiaryPickItems={bosstiaryPickItems}
+                    outfitPickItems={outfitPickItems}
+                    storeOutfitPickItems={storeOutfitPickItems}
+                    outfitTradeRarityPopulationPct={outfitTradeRarityPopulationPct}
+                    mountPickItems={mountPickItems}
+                    storeMountPickItems={storeMountPickItems}
+                    questPickItems={questPickItems}
+                  />
+                ) : null}
               </CardContent>
             </Card>
           </details>

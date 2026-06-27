@@ -152,6 +152,27 @@ export async function auctionIdsNotYetInDb(db: Db, ids: number[]): Promise<numbe
   return unique.filter((id) => !known.has(id))
 }
 
+/** Existing auctions whose `items` jsonb still stores legacy string keys (no stack amounts). */
+export async function auctionIdsWithLegacyItemsJson(
+  db: Db,
+  ids: number[],
+): Promise<number[]> {
+  if (ids.length === 0) return []
+  const unique = [...new Set(ids)]
+  const rows = await db
+    .select({ auctionId: auction.auctionId, items: auction.items })
+    .from(auction)
+    .where(inArray(auction.auctionId, unique))
+
+  return rows
+    .filter((row) => {
+      const items = row.items
+      if (!items?.length) return true
+      return items.some((entry) => typeof entry === 'string')
+    })
+    .map((row) => row.auctionId)
+}
+
 /** Applies list-page bid snapshots to existing auction rows (no full parse). */
 export async function updateAuctionsFromListBlocks(
   db: Db,

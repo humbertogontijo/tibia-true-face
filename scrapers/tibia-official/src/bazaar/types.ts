@@ -47,6 +47,7 @@ export type ParsedBazaarAuction = {
   bossPoints: number
   huntingTaskPoints: number
   skills: CharacterSkillsObject
+  /** Tibia client achievement ids from the listing (wiki `achievementid`). */
   achievements: string[]
   charmExpansion: boolean
   charmPointsTotal: number
@@ -56,10 +57,13 @@ export type ParsedBazaarAuction = {
   animusMasteries: number
   imbuements: string[]
   quests: string[]
-  items: string[]
+  /** All tradeable character items from Item Summary (paginated). */
+  items: { itemKey: string; amount: number }[]
+  /** Up to four seller-picked highlight slots from the auction header. */
+  featuredItems: string[]
   gems: { lesser: number; regular: number; greater: number }
   greaterGems: string[]
-  storeItems: { name: string; amount: number }[]
+  storeItems: { itemKey: string; amount: number }[]
   outfits: Outfit[]
   storeOutfits: Outfit[]
   mounts: string[]

@@ -13,9 +13,17 @@ function readConcurrencyEnv(names: readonly string[], defaultValue: number, min:
   return defaultValue
 }
 
-/** Tibia.com HTML worker (`tibia_official` queue): fixed `concurrency` 1. */
+/**
+ * Tibia.com HTML worker (`tibia_official` queue) `concurrency`.
+ * Default 1 so Tibia HTTP jobs do not overlap (403/429 pacing). Env: `BAZAAR_WORKER_CONCURRENCY`,
+ * `API_WORKER_BAZAAR_CONCURRENCY`.
+ */
 export function bazaarWorkerConcurrency(): number {
-  return 1
+  return readConcurrencyEnv(
+    ['BAZAAR_WORKER_CONCURRENCY', 'API_WORKER_BAZAAR_CONCURRENCY'],
+    1,
+    1,
+  )
 }
 
 /** Aggregation queue worker `concurrency`; env `API_WORKER_AGGREGATION_CONCURRENCY`. */
@@ -26,9 +34,4 @@ export function aggregationWorkerConcurrency(): number {
 /** Tibia Data queue worker `concurrency`; env `API_WORKER_TIBIA_DATA_CONCURRENCY`. */
 export function tibiaDataWorkerConcurrency(): number {
   return readConcurrencyEnv(['API_WORKER_TIBIA_DATA_CONCURRENCY'], 10, 1)
-}
-
-/** TibiaWiki queue worker `concurrency`; env `API_WORKER_TIBIA_WIKI_CONCURRENCY`. */
-export function tibiaWikiWorkerConcurrency(): number {
-  return readConcurrencyEnv(['API_WORKER_TIBIA_WIKI_CONCURRENCY'], 2, 1)
 }

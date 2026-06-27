@@ -1,31 +1,39 @@
 import type { Queue } from 'elephantmq'
-import { CHARACTER_TRADE_SUBTOPIC_CURRENT } from '@tibia-true-face/tibia-official'
-import { enqueueBazaarParseJobsInChunks } from '@tibia-true-face/emq-enqueue'
+import {
+  CHARACTER_TRADE_SUBTOPIC_CURRENT,
+  resolveAuctionListLastPageIndex,
+} from '@tibia-true-face/tibia-official'
+import { enqueueBazaarListPageJobs } from '@tibia-true-face/emq-enqueue'
+import { bazaarListPageDelayMs } from '@tibia-true-face/shared'
 import type { WorkerJobContext } from '../../emq/context'
-import { runBazaarPollPreflight } from '../bazaar-poll-preflight'
-import { payloadsForAuctionIds } from '../enqueue-parse-jobs'
-import { collectNewAuctionIdsFromList } from '../collect-new-auction-ids'
+import { runBazaarPollServerSaveGate } from '../bazaar-poll-gate'
 
 export async function runPollJob(
   ctx: WorkerJobContext,
   tibiaOfficialQueue: Queue,
-): Promise<{ enqueued: number } | { enqueued: 0; skip: string }> {
-  const preflight = await runBazaarPollPreflight(ctx)
-  if (!preflight.ok) {
-    return { enqueued: 0, skip: preflight.skip }
+): Promise<
+  { listPagesEnqueued: number; lastPageIndex: number } | { listPagesEnqueued: 0; skip: string }
+> {
+  const gate = runBazaarPollServerSaveGate(ctx)
+  if (!gate.ok) {
+    return { listPagesEnqueued: 0, skip: gate.skip }
   }
 
-  const enqueued = await collectNewAuctionIdsFromList(ctx, {
+  const maxPages = ctx.config.bazaar.poll.maxListPages
+  const { lastPageIndex } = await resolveAuctionListLastPageIndex({
     listSubtopic: CHARACTER_TRADE_SUBTOPIC_CURRENT,
-    onPageAuctionIds: async ({ auctionIds }) => {
-      const payloads = payloadsForAuctionIds(auctionIds)
-      await enqueueBazaarParseJobsInChunks(
-        tibiaOfficialQueue,
-        payloads,
-        ctx.config.bazaar.flowProducer.bulkChunkSize,
-      )
-    },
+    maxPages: maxPages > 0 ? maxPages : undefined,
   })
 
-  return { enqueued }
+  const listPagesEnqueued = await enqueueBazaarListPageJobs(
+    tibiaOfficialQueue,
+    lastPageIndex,
+    { pageDelayMs: bazaarListPageDelayMs() },
+  )
+
+  console.log(
+    `[bazaar] poll planned list_pages=${String(listPagesEnqueued)} last_page=${String(lastPageIndex)}`,
+  )
+
+  return { listPagesEnqueued, lastPageIndex }
 }

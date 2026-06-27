@@ -4,6 +4,7 @@ import { Press_Start_2P } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages, getTranslations, setRequestLocale } from 'next-intl/server'
 import { DomainRarityPopulationProvider } from '@/components/domain-rarity-population-provider'
+import { TibiaWikiCatalogProvider } from '@/components/tibia-wiki-catalog-provider'
 import { Nav } from '@/components/nav'
 import { ThemeProvider } from '@/components/theme-provider'
 import './globals.css'
@@ -51,6 +52,7 @@ export default async function RootLayout({
         <NextIntlClientProvider messages={messages}>
           <ThemeProvider>
             <DomainRarityPopulationProvider>
+            <TibiaWikiCatalogProvider>
             <Nav />
             <main
               id="main-content"
@@ -61,6 +63,7 @@ export default async function RootLayout({
                 {children}
               </div>
             </main>
+            </TibiaWikiCatalogProvider>
             </DomainRarityPopulationProvider>
           </ThemeProvider>
         </NextIntlClientProvider>

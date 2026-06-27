@@ -19,6 +19,7 @@
     "@tibia-true-face/shared": "workspace:*"
   },
   "scripts": {
+    "build-catalog": "bun run scripts/build-catalog.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test src"
   },

@@ -5,10 +5,13 @@ export type SortDir = 'asc' | 'desc'
 export type AchievementSortKey =
   | 'name'
   | 'category'
+  | 'grade'
   | 'points'
   | 'onA'
   | 'onB'
+  | 'availability'
   | 'populationPct'
+  | 'coOccurrencePct'
 export type HuntSortKey = 'name' | 'sideA' | 'sideB' | 'populationPct'
 
 /** Prefer TibiaWiki name; else auction display name; never lead with raw slug when a name exists. */

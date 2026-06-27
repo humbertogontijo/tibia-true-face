@@ -1,6 +1,7 @@
 /**
  * Application settings consumed by elephantmq workers ({@link WorkerOptions}, {@link Job} repeat / scheduler).
- * Env flags: `BAZAAR_SKIP_*`, `BAZAAR_POLL_REPEAT_EVERY_MS`, `BAZAAR_EMQ_*`, `BOSS_CHANCES_*`, `API_WORKER_*_CONCURRENCY`.
+ * Env flags: `BAZAAR_SKIP_*`, `BAZAAR_POLL_REPEAT_EVERY_MS`, `BAZAAR_EMQ_*`, `BAZAAR_WORKER_CONCURRENCY`, `BOSS_CHANCES_*`, `API_WORKER_*_CONCURRENCY`.
+ * Set `BAZAAR_SKIP_SCRAPE=1` only when Tibia HTTP should not run in this process (e.g. API-only deploy).
  */
 
 function optionalEnvFlag(name: string): boolean {
@@ -26,12 +27,16 @@ export const BAZAAR_POLL_DEFAULT_REPEAT_EVERY_MS = 5 * 60 * 1000
 
 /**
  * Default {@link import('elephantmq').WorkerOptions.lockDuration} for long-running scraper handlers
- * (character trade, wiki, data domains, aggregation).
+ * (character trade, data domains, aggregation).
  */
 export const EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS = 900_000
 
 export const workerAppConfig = {
   bazaar: {
+    /**
+     * When set, skip the `tibia_official` worker pool (no bazaar poll/parse in this process).
+     */
+    skipScrape: optionalEnvFlag('BAZAAR_SKIP_SCRAPE'),
     poll: {
       /**
        * JobScheduler repeat interval; converted to a UTC cron `pattern` (`BAZAAR_POLL_REPEAT_EVERY_MS`, min 60s).
@@ -41,11 +46,12 @@ export const workerAppConfig = {
         BAZAAR_POLL_DEFAULT_REPEAT_EVERY_MS,
         60_000,
       ),
-      skipPastBackfill: optionalEnvFlag('BAZAAR_SKIP_PAST_BACKFILL'),
       /** exevo: exit during UTC server-save blockout (15m before – 5m after). */
       skipServerSaveGuard: optionalEnvFlag('BAZAAR_SKIP_SERVER_SAVE_GUARD'),
-      /** exevo: exit when worlds list has offline / unknown online counts. */
-      skipWorldsGuard: optionalEnvFlag('BAZAAR_SKIP_WORLDS_GUARD'),
+      /**
+       * Optional cap on list pages per poll (0 = all). Use `BAZAAR_MAX_LIST_PAGES=5` for smoke tests only.
+       */
+      maxListPages: optionalEnvIntAtLeast('BAZAAR_MAX_LIST_PAGES', 0, 0),
     },
     /** Chunk size when enqueueing many parse jobs (Flow-style bulk adds). */
     flowProducer: {

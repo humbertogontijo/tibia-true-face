@@ -53,6 +53,19 @@ export function dedupeCompendiumAchievementSlugs(slugs: readonly string[]): stri
   return out
 }
 
+/** Deduplicates Tibia client achievement ids before compendium batch insert. */
+export function dedupeCompendiumAchievementIds(ids: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of ids) {
+    const id = String(raw).trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    out.push(id)
+  }
+  return out
+}
+
 /** Slug from human-readable achievement title, safe for DB indexes. */
 export function achievementSlugForStorage(title: string): string {
   return normalizeStorageSlug(achievementTextToSlug(title))

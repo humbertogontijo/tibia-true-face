@@ -78,6 +78,34 @@
       "when": 1788000000000,
       "tag": "0010_rename_emq_bazaar_queue_to_tibia_official",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1789000000000,
+      "tag": "0011_auction_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1790000000000,
+      "tag": "0012_auction_store_items_item_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1791000000000,
+      "tag": "0013_compendium_achievement_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1792000000000,
+      "tag": "0014_auction_items_amount",
+      "breakpoints": true
     }
   ]
 }

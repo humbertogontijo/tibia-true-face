@@ -1,10 +1,12 @@
 import { and, eq } from 'drizzle-orm'
 import type { BestiaryEntry, BestiaryProgress, BosstiaryProgress } from '@tibia-true-face/shared'
 import {
-  dedupeCompendiumAchievementSlugs,
+  dedupeCompendiumAchievementIds,
   normalizeBestiaryEntrySlug,
   normalizeBosstiaryEntrySlug,
 } from '@tibia-true-face/shared'
+import { filterValidAchievementIds } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
+import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
   compendiumAchievements,
@@ -18,9 +20,15 @@ type Db = PostgresJsDatabase<typeof schema>
 
 /** Owner/paste compendium only (no `auction` listing rows). */
 export type CharacterInputCompendium = {
+  /** Tibia client achievement ids. */
   inputAchievements: string[] | null
   inputBestiary: BestiaryProgress | null
   inputBosstiary: BosstiaryProgress | null
+}
+
+function achievementIdsFromInput(tokens: readonly string[]): string[] {
+  const wiki = getPublicWikiCatalog()
+  return dedupeCompendiumAchievementIds(filterValidAchievementIds(wiki, tokens))
 }
 
 /**
@@ -32,7 +40,7 @@ export async function loadCharacterInputCompendium(
   characterId: string,
 ): Promise<CharacterInputCompendium> {
   const ach = await db
-    .select({ slug: compendiumAchievements.slug })
+    .select({ achievementId: compendiumAchievements.achievementId })
     .from(compendiumAchievements)
     .where(
       and(
@@ -67,7 +75,6 @@ export async function loadCharacterInputCompendium(
         slug: r.slug,
         step: r.step as BestiaryEntry['step'],
         kills: r.kills,
-        name: r.displayName ?? '',
         masteryUnlocked: r.masteryUnlocked,
       }),
     ),
@@ -78,12 +85,11 @@ export async function loadCharacterInputCompendium(
       slug: r.slug,
       step: r.step as BosstiaryProgress['entries'][0]['step'],
       kills: r.kills,
-      name: r.displayName ?? '',
     })),
   }
 
   return {
-    inputAchievements: ach.map((r) => r.slug),
+    inputAchievements: ach.map((r) => r.achievementId),
     inputBestiary,
     inputBosstiary,
   }
@@ -94,7 +100,7 @@ export async function replaceCharacterInputCompendium(
   characterId: string,
   input: CharacterInputCompendium,
 ) {
-  const ach = dedupeCompendiumAchievementSlugs(input.inputAchievements ?? [])
+  const ach = achievementIdsFromInput(input.inputAchievements ?? [])
   const best = input.inputBestiary
   const boss = input.inputBosstiary
 
@@ -128,7 +134,7 @@ export async function replaceCharacterInputCompendium(
 
     if (ach.length) {
       await tx.insert(compendiumAchievements).values(
-        ach.map((slug) => ({ ownerKind: owner, ownerId: characterId, slug })),
+        ach.map((achievementId) => ({ ownerKind: owner, ownerId: characterId, achievementId })),
       )
     }
 
@@ -141,7 +147,6 @@ export async function replaceCharacterInputCompendium(
           step: e.step,
           kills: e.kills,
           masteryUnlocked: e.masteryUnlocked,
-          displayName: e.name,
         })),
       )
     }
@@ -154,7 +159,6 @@ export async function replaceCharacterInputCompendium(
           slug: normalizeBosstiaryEntrySlug(e),
           step: e.step,
           kills: e.kills,
-          displayName: e.name,
         })),
       )
     }

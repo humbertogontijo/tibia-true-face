@@ -8,34 +8,9 @@ export const BAZAAR_RARITY_THRESHOLDS = {
   uncommonMaxPopulationPct: 4,
 } as const
 
-/** Wiki `levelrequired` at or above this uses a slightly rarer tint in the item picker (display only). */
-export const BAZAAR_ITEM_HIGH_LEVEL_FOR_EXTRA_RARITY = 400
+type BazaarVisualTier = 0 | 1 | 2 | 3 | 4
 
-/**
- * Multiplier applied to population % for high-level items so label tint shifts toward rarer colors.
- * Does not change `rarity_catalog` or API data.
- */
-export const BAZAAR_HIGH_LEVEL_ITEM_POPULATION_TINT_SCALE = 0.65
-
-/**
- * Effective population % for bazaar item label tint. High `levelrequired` scales % down so the
- * rarity tier (mythic / rare / uncommon / common) shifts toward rarer colors without touching stored metrics.
- */
-export function effectiveBazaarItemPopulationPctForTint(
-  populationPct: number,
-  levelRequired: number | null | undefined,
-): number {
-  if (
-    levelRequired == null ||
-    !Number.isFinite(levelRequired) ||
-    levelRequired < BAZAAR_ITEM_HIGH_LEVEL_FOR_EXTRA_RARITY
-  ) {
-    return populationPct
-  }
-  return populationPct * BAZAAR_HIGH_LEVEL_ITEM_POPULATION_TINT_SCALE
-}
-
-function tierOf(populationPct: number | null | undefined): 0 | 1 | 2 | 3 | 4 {
+function tierOf(populationPct: number | null | undefined): BazaarVisualTier {
   if (populationPct == null || !Number.isFinite(populationPct)) return 0
   const { mythicMaxPopulationPct, rareMaxPopulationPct, uncommonMaxPopulationPct } =
     BAZAAR_RARITY_THRESHOLDS
@@ -45,15 +20,41 @@ function tierOf(populationPct: number | null | undefined): 0 | 1 | 2 | 3 | 4 {
   return 1
 }
 
+/** Map TibiaWiki `upgradeclass` to the same visual tiers as population-% rarity styling. */
+export function bazaarItemUpgradeClassTier(
+  upgradeclass: number | null | undefined,
+): BazaarVisualTier {
+  if (upgradeclass == null || !Number.isFinite(upgradeclass) || upgradeclass < 1) return 0
+  if (upgradeclass >= 4) return 4
+  if (upgradeclass >= 3) return 3
+  if (upgradeclass >= 2) return 2
+  return 1
+}
+
 /** Pixel-sprite slots (featured item, outfit/mount icons). */
 export function bazaarRaritySlotClass(populationPct: number | null | undefined): string {
   switch (tierOf(populationPct)) {
     case 4:
-      return 'ring-2 ring-amber-500/90 ring-offset-2 ring-offset-background shadow-[0_0_12px_rgba(245,158,11,0.35)]'
+      return 'ring-2 ring-amber-500/90 ring-offset-2 ring-offset-visual-slot shadow-[0_0_12px_rgba(245,158,11,0.35)]'
     case 3:
-      return 'ring-2 ring-violet-500/75 ring-offset-1 ring-offset-background'
+      return 'ring-2 ring-violet-500/75 ring-offset-1 ring-offset-visual-slot'
     case 2:
-      return 'ring-2 ring-sky-500/55 ring-offset-1 ring-offset-background'
+      return 'ring-2 ring-sky-500/55 ring-offset-1 ring-offset-visual-slot'
+    default:
+      return ''
+  }
+}
+
+export function bazaarItemUpgradeClassSlotClass(
+  upgradeclass: number | null | undefined,
+): string {
+  switch (bazaarItemUpgradeClassTier(upgradeclass)) {
+    case 4:
+      return 'ring-2 ring-amber-500/90 ring-offset-2 ring-offset-visual-slot shadow-[0_0_12px_rgba(245,158,11,0.35)]'
+    case 3:
+      return 'ring-2 ring-violet-500/75 ring-offset-1 ring-offset-visual-slot'
+    case 2:
+      return 'ring-2 ring-sky-500/55 ring-offset-1 ring-offset-visual-slot'
     default:
       return ''
   }
@@ -76,6 +77,21 @@ export function bazaarRarityTableRowClass(populationPct: number | null | undefin
 /** Inline labels (quest lines, compact achievement names). */
 export function bazaarRarityTextClass(populationPct: number | null | undefined): string {
   switch (tierOf(populationPct)) {
+    case 4:
+      return 'text-amber-600 dark:text-amber-400 font-medium'
+    case 3:
+      return 'text-violet-600 dark:text-violet-400'
+    case 2:
+      return 'text-sky-700 dark:text-sky-400'
+    default:
+      return ''
+  }
+}
+
+export function bazaarItemUpgradeClassTextClass(
+  upgradeclass: number | null | undefined,
+): string {
+  switch (bazaarItemUpgradeClassTier(upgradeclass)) {
     case 4:
       return 'text-amber-600 dark:text-amber-400 font-medium'
     case 3:

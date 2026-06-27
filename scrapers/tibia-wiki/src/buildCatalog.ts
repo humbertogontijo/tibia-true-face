@@ -2,8 +2,8 @@ import {
   decodeHtmlEntities,
   inferAchievementCategory,
   normalizeAchievementTitleForSlug,
+  correctedAchievementPoints,
 } from '@tibia-true-face/shared'
-import { BAZAAR_ITEM_MIN_UPGRADE_CLASS } from './bazaarItemWikiThreshold'
 import { achievementSlugForStorage } from './slug'
 import type {
   AchievementCatalogEntry,
@@ -44,17 +44,24 @@ function parseAchievement(raw: Record<string, unknown>): AchievementCatalogEntry
     spoiler,
     relatedpages,
   })
+  const wikiPoints =
+    pointsRaw != null && pointsRaw !== '' && !Number.isNaN(Number(pointsRaw))
+      ? Number(pointsRaw)
+      : null
+  const achievementIdRaw = raw.achievementid
+  const achievementId =
+    achievementIdRaw != null && String(achievementIdRaw).trim() !== ''
+      ? String(achievementIdRaw).trim()
+      : null
   return {
     slug,
+    achievementId,
     name,
     grade:
       gradeRaw != null && gradeRaw !== '' && !Number.isNaN(Number(gradeRaw))
         ? Number(gradeRaw)
         : null,
-    points:
-      pointsRaw != null && pointsRaw !== '' && !Number.isNaN(Number(pointsRaw))
-        ? Number(pointsRaw)
-        : null,
+    points: correctedAchievementPoints(slug, wikiPoints),
     secret: secretRaw === 'yes' || secretRaw === true,
     description,
     spoiler,
@@ -115,7 +122,15 @@ function parseItem(raw: Record<string, unknown>): ItemCatalogEntry | null {
     const n = Number(ucRaw)
     if (!Number.isNaN(n)) upgradeclass = n
   }
-  if (upgradeclass == null || upgradeclass < BAZAAR_ITEM_MIN_UPGRADE_CLASS) return null
+
+  const itemidRaw = raw.itemid
+  let itemid: string | null = null
+  if (Array.isArray(itemidRaw) && itemidRaw.length > 0) {
+    itemid = String(itemidRaw[0]).trim() || null
+  } else if (itemidRaw != null && String(itemidRaw).trim() !== '') {
+    itemid = String(itemidRaw).trim()
+  }
+  if (!itemid) return null
 
   const lrRaw = raw.levelrequired
   let levelrequired: number | null = null
@@ -125,14 +140,6 @@ function parseItem(raw: Record<string, unknown>): ItemCatalogEntry | null {
       const n = Number(m[0])
       if (Number.isFinite(n)) levelrequired = n
     }
-  }
-
-  const itemidRaw = raw.itemid
-  let itemid: string | null = null
-  if (Array.isArray(itemidRaw) && itemidRaw.length > 0) {
-    itemid = String(itemidRaw[0]).trim() || null
-  } else if (itemidRaw != null && String(itemidRaw).trim() !== '') {
-    itemid = String(itemidRaw).trim()
   }
 
   return {
@@ -193,6 +200,18 @@ function dedupeBySlug<T extends { slug: string }>(rows: T[], getSlug: (r: T) => 
   return out
 }
 
+function dedupeItemsByClientId(rows: ItemCatalogEntry[]): ItemCatalogEntry[] {
+  const seen = new Set<string>()
+  const out: ItemCatalogEntry[] = []
+  for (const row of rows) {
+    const id = row.itemid?.trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    out.push(row)
+  }
+  return out
+}
+
 function isBestiaryRow(o: unknown): o is BestiaryCatalogEntry {
   if (!o || typeof o !== 'object') return false
   const r = o as Record<string, unknown>
@@ -212,7 +231,7 @@ export type WikiCatalogSourceSlices = {
   bosstiary: unknown
   outfits: unknown
   mounts: unknown
-  /** `Object` rows with `upgradeclass` ≥ 3 (see {@link BAZAAR_ITEM_MIN_UPGRADE_CLASS} in `bazaarItemWikiThreshold`). */
+  /** Pickupable `Object` rows with a client `itemid` (TibiaWiki `/api/items?expand=true`). */
   items: unknown
   quests: unknown
 }
@@ -288,7 +307,7 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
     const it = parseItem(row as Record<string, unknown>)
     if (it) itemsScratch.push(it)
   }
-  const items = dedupeBySlug(itemsScratch, (r) => r.slug).sort((a, b) =>
+  const items = dedupeItemsByClientId(itemsScratch).sort((a, b) =>
     a.name.localeCompare(b.name),
   )
 
@@ -339,12 +358,15 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
 
 export function toPublicCatalog(c: WikiCatalog): PublicWikiCatalog {
   const achievementBySlug: Record<string, AchievementCatalogEntry> = {}
+  const achievementById: Record<string, AchievementCatalogEntry> = {}
   for (const a of c.achievements) {
     achievementBySlug[a.slug] = a
+    if (a.achievementId) achievementById[a.achievementId] = a
   }
   return {
     achievements: [...c.achievements],
     achievementBySlug,
+    achievementById,
     bestiary: [...c.bestiary],
     bosstiary: [...c.bosstiary],
     outfits: [...c.outfits],

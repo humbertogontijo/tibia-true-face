@@ -8,6 +8,8 @@ import {
 } from 'drizzle-orm'
 import {
   auction,
+  auctionFeaturedItems,
+  auctionItems,
   auctionMounts,
   auctionOutfits,
   auctionStoreItems,
@@ -58,9 +60,19 @@ export type BazaarCompendiumSlugTable =
   | 'compendium_bestiary'
   | 'compendium_bosstiary'
 
+/** Correlated EXISTS: this auction owns the achievement id in compendium (AND across predicates). */
+export function bazaarCompendiumAchievementExists(achievementId: string): SQL {
+  return sql`EXISTS (
+    SELECT 1 FROM compendium_achievements cx
+    WHERE cx.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
+    AND cx.owner_id = ${auction.id}
+    AND cx.achievement_id = ${achievementId}
+  )`
+}
+
 /** Correlated EXISTS: this auction owns the slug in the given compendium table (AND across predicates). */
 export function bazaarCompendiumSlugExists(
-  table: BazaarCompendiumSlugTable,
+  table: Exclude<BazaarCompendiumSlugTable, 'compendium_achievements'>,
   slug: string,
 ): SQL {
   return sql`EXISTS (
@@ -91,9 +103,9 @@ export function bazaarAuctionQuestExists(questKey: string): SQL {
   )`
 }
 
-export function bazaarAuctionFeaturedItemExists(itemKey: string): SQL {
+export function bazaarAuctionCharacterItemExists(itemKey: string): SQL {
   return sql`EXISTS (
-    SELECT 1 FROM auction_featured_items jx
+    SELECT 1 FROM auction_items jx
     WHERE jx.auction_row_id = ${auction.id} AND jx.item_key = ${itemKey}
   )`
 }
@@ -167,19 +179,11 @@ export function serializeAuctionListCharacter(
   listing: Listing,
   c: Char | null,
   counts: CatalogCounts,
-  itemPopulationPctByKey?: Map<string, number>,
   questPopulationPctByKey?: Map<string, number>,
   pointStatSnapshot?: PublicPointStatSnapshot,
+  featuredItemKeys?: readonly string[],
 ) {
-  const rawIcons = listing.items ?? []
-  const featuredItems = Array.isArray(rawIcons)
-    ? rawIcons
-        .filter((s): s is string => typeof s === 'string' && s.trim() !== '')
-        .slice(0, 4)
-    : []
-  const featuredItemPopulationPcts = itemPopulationPctByKey
-    ? featuredItems.map((key) => itemPopulationPctByKey.get(key) ?? null)
-    : undefined
+  const featuredItems = (featuredItemKeys ?? []).slice(0, 4)
   const rawQuests = listing.quests ?? []
   const questLines = Array.isArray(rawQuests)
     ? rawQuests
@@ -224,7 +228,6 @@ export function serializeAuctionListCharacter(
     gemRegular: listing.gemRegular,
     gemGreater: listing.gemGreater,
     featuredItems,
-    ...(featuredItemPopulationPcts != null ? { featuredItemPopulationPcts } : {}),
     ...(questLines.length > 0 ? { questLines } : {}),
     ...(questPopulationPcts != null ? { questPopulationPcts } : {}),
     outfitCount: counts.outfitCount,
@@ -310,6 +313,29 @@ export async function catalogCountsByAuctionRowIds(
   return m
 }
 
+/** Seller-picked highlight item keys for bazaar list cards (up to four per listing). */
+export async function featuredItemsByAuctionRowIds(
+  ids: readonly string[],
+): Promise<Map<string, string[]>> {
+  const m = new Map<string, string[]>()
+  if (ids.length === 0) return m
+  const rows = await db
+    .select({
+      rid: auctionFeaturedItems.auctionRowId,
+      itemKey: auctionFeaturedItems.itemKey,
+    })
+    .from(auctionFeaturedItems)
+    .where(inArray(auctionFeaturedItems.auctionRowId, [...ids]))
+    .orderBy(asc(auctionFeaturedItems.itemKey))
+  for (const row of rows) {
+    const rid = String(row.rid)
+    const list = m.get(rid) ?? []
+    if (list.length < 4) list.push(row.itemKey)
+    m.set(rid, list)
+  }
+  return m
+}
+
 /** `auction.id` in bazaar list queries — rarity join uses `rarity_catalog.holder_count`. */
 export function sqlMinRareAchievementsCount(
   auctionRowIdRef: typeof auction.id,
@@ -321,7 +347,7 @@ export function sqlMinRareAchievementsCount(
   return sql`(
     SELECT COUNT(*)::int
     FROM compendium_achievements ca
-    INNER JOIN rarity_catalog rc ON rc.slug = ca.slug AND rc.metric = 'achievement'
+    INNER JOIN rarity_catalog rc ON rc.slug = ca.achievement_id AND rc.metric = 'achievement'
     WHERE ca.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
       AND ca.owner_id = ${auctionRowIdRef}
       AND (100.0 * rc.holder_count::float / ${denom}::float) <= ${maxPopulationPct}

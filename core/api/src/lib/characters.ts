@@ -1,6 +1,7 @@
 import { and, count, eq, inArray } from 'drizzle-orm'
 import {
-  getEffectiveAchievementSlugs,
+  getAchievementCooccurrencePcts,
+  getEffectiveAchievementIds,
   getEffectiveBestiaryProgress,
   getEffectiveBosstiaryProgress,
   getEffectiveQuestKeys,
@@ -11,7 +12,9 @@ import {
   type Db,
 } from '@tibia-true-face/db'
 import { characterData, characters, userCharacters } from '@tibia-true-face/db/schema'
-import { resolveAchievementCatalogEntry } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
+import {
+  resolveAchievementCatalogEntryById,
+} from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
 import {
   auctionQuestKeysMatchWikiEntry,
   buildWikiQuestEntryByAuctionKeyMap,
@@ -23,6 +26,8 @@ import {
   CHARACTER_PROVENANCE,
   mergeCharacterProvenance,
   type AchievementCategory,
+  type AchievementAvailability,
+  achievementAvailabilityForId,
   type BestiaryProgress,
   type BosstiaryProgress,
   mergeBestiaryProgress,
@@ -33,12 +38,13 @@ import {
   newVerificationToken,
   normalizeSnowflakeInput,
   parseTibiaAchievementPaste,
+  dedupeCompendiumAchievementIds,
 } from '@tibia-true-face/shared'
 import {
   fetchTibiaDataCharacter,
 } from '@tibia-true-face/tibia-data'
 
-import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
+import { getPublicWikiCatalog, type PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 
 import {
   compareSubjectExists,
@@ -207,8 +213,10 @@ export async function verifyUserCharacter(
       .where(eq(characters.id, cid))
   }
 
+  const skipVerificationTokenCheck =
+    process.env.TTF_NEXT_DEV === '1' || process.env.TTF_NEXT_DEV === 'true'
   const comment = full?.character.comment ?? ''
-  if (!comment.includes(link.verificationToken)) {
+  if (!skipVerificationTokenCheck && !comment.includes(link.verificationToken)) {
     return { ok: false as const, error: 'token_mismatch' }
   }
 
@@ -313,7 +321,9 @@ export async function applyAchievementPaste(
     return { ok: false as const, error: 'not_verified' }
   }
 
-  const parsed = parseTibiaAchievementPaste(raw)
+  const wiki = getPublicWikiCatalog()
+  const parsed = parseTibiaAchievementPaste(raw, wiki)
+  const earnedIds = dedupeCompendiumAchievementIds(parsed.earnedIds)
 
   const [before] = await db
     .select()
@@ -324,7 +334,7 @@ export async function applyAchievementPaste(
   const cur = await loadCharacterInputCompendium(db, cid)
   await replaceCharacterInputCompendium(db, cid, {
     ...cur,
-    inputAchievements: parsed.earnedSlugs.filter(Boolean),
+    inputAchievements: earnedIds,
   })
 
   await db
@@ -341,11 +351,11 @@ export async function applyAchievementPaste(
   const warnNoEarnedMarkers =
     parsed.mode === 'html' &&
     parsed.catalog.length > 0 &&
-    parsed.earnedSlugs.length === 0
+    parsed.earnedIds.length === 0
 
   return {
     ok: true as const,
-    count: parsed.earnedSlugs.length,
+    count: earnedIds.length,
     catalogCount: parsed.catalog.length,
     mode: parsed.mode,
     ...(warnNoEarnedMarkers
@@ -429,7 +439,10 @@ export async function applyCharacterInput(
   return { ok: true as const }
 }
 
-function bestiarySlugMapFromProgress(p: BestiaryProgress | null): Map<
+function bestiarySlugMapFromProgress(
+  p: BestiaryProgress | null,
+  wiki: PublicWikiCatalog,
+): Map<
   string,
   { step: number; kills: number; masteryUnlocked: boolean; displayName: string | null }
 > {
@@ -439,30 +452,88 @@ function bestiarySlugMapFromProgress(p: BestiaryProgress | null): Map<
     { step: number; kills: number; masteryUnlocked: boolean; displayName: string | null }
   >()
   for (const e of norm.entries) {
-    m.set(normalizeBestiaryEntrySlug(e), {
+    const slug = normalizeBestiaryEntrySlug(e)
+    const row = wiki.bestiary.find((b) => b.slug === slug)
+    m.set(slug, {
       step: e.step,
       kills: e.kills,
       masteryUnlocked: e.masteryUnlocked,
-      displayName: e.name ?? null,
+      displayName: row?.name ?? slug,
     })
   }
   return m
 }
 
-function bosstiarySlugMapFromProgress(p: BosstiaryProgress | null): Map<
-  string,
-  { step: number; kills: number; displayName: string | null }
-> {
+function bosstiarySlugMapFromProgress(
+  p: BosstiaryProgress | null,
+  wiki: PublicWikiCatalog,
+): Map<string, { step: number; kills: number; displayName: string | null }> {
   const norm = mergeBosstiaryProgress({ entries: [] }, p ?? { entries: [] })
   const m = new Map<string, { step: number; kills: number; displayName: string | null }>()
   for (const e of norm.entries) {
-    m.set(normalizeBosstiaryEntrySlug(e), {
+    const slug = normalizeBosstiaryEntrySlug(e)
+    const row = wiki.bosstiary.find((b) => b.slug === slug)
+    m.set(slug, {
       step: e.step,
       kills: e.kills,
-      displayName: e.name ?? null,
+      displayName: row?.name ?? slug,
     })
   }
   return m
+}
+
+type CompareAchievementRowBase = {
+  /** Tibia client achievement id (`rarity_catalog.slug`). */
+  achievementId: string
+  populationPct: number
+  onA: boolean
+  onB: boolean
+}
+
+export type CompareAchievementRow = CompareAchievementRowBase & {
+  displayName: string
+  spoiler: string | null
+  category: AchievementCategory
+  points: number | null
+  grade: number | null
+  coOccurrencePct: number
+  /** Curated exclusive-group availability for Character A (not from user paste). */
+  availability: AchievementAvailability
+}
+
+async function enrichCompareAchievementRows(
+  db: Db,
+  subjectAchievements: Set<string>,
+  rows: CompareAchievementRowBase[],
+): Promise<{
+  rows: CompareAchievementRow[]
+  cohortSize: number
+  cohortMinOverlap: number
+}> {
+  const wiki = getPublicWikiCatalog()
+  const candidateIds = rows.map((r) => r.achievementId)
+  const { cohortSize, cohortMinOverlap, bySlug } = await getAchievementCooccurrencePcts(
+    db,
+    [...subjectAchievements],
+    candidateIds,
+  )
+  return {
+    cohortSize,
+    cohortMinOverlap,
+    rows: rows.map((r) => {
+      const entry = resolveAchievementCatalogEntryById(wiki, r.achievementId)
+      return {
+        ...r,
+        displayName: entry?.name ?? r.achievementId,
+        spoiler: entry?.spoiler ?? null,
+        category: entry?.category ?? 'misc',
+        points: entry?.points ?? null,
+        grade: entry?.grade ?? null,
+        coOccurrencePct: bySlug.get(r.achievementId) ?? 0,
+        availability: achievementAvailabilityForId(subjectAchievements, r.achievementId, wiki),
+      }
+    }),
+  }
 }
 
 export type CompareCompendiumResult = {
@@ -480,16 +551,11 @@ export type CompareCompendiumResult = {
     onlyA: string[]
     onlyB: string[]
     both: string[]
-    rows: {
-      slug: string
-      populationPct: number
-      onA: boolean
-      onB: boolean
-      displayName: string
-      spoiler: string | null
-      category: AchievementCategory
-      points: number | null
-    }[]
+    /** Profiles with similar achievement progress to Character A (≥85% overlap). */
+    cohortSize: number
+    /** Shared achievements required to enter the cohort. */
+    cohortMinOverlap: number
+    rows: CompareAchievementRow[]
   }
   bestiary: {
     totalA: number
@@ -585,8 +651,10 @@ export async function compareCharacters(
 
   const achSlugs = [...new Set([...setAchA, ...setAchB])]
 
-  const mapBestA = bestiarySlugMapFromProgress(progBestA)
-  const mapBestB = bestiarySlugMapFromProgress(progBestB)
+  const wiki = getPublicWikiCatalog()
+
+  const mapBestA = bestiarySlugMapFromProgress(progBestA, wiki)
+  const mapBestB = bestiarySlugMapFromProgress(progBestB, wiki)
   const setBestA = new Set(mapBestA.keys())
   const setBestB = new Set(mapBestB.keys())
   const onlyBestA = [...setBestA].filter((s) => !setBestB.has(s)).sort((x, y) => x.localeCompare(y))
@@ -594,8 +662,8 @@ export async function compareCharacters(
   const bothBest = [...setBestA].filter((s) => setBestB.has(s)).sort((x, y) => x.localeCompare(y))
   const bestSlugs = [...new Set([...setBestA, ...setBestB])]
 
-  const mapBossA = bosstiarySlugMapFromProgress(progBossA)
-  const mapBossB = bosstiarySlugMapFromProgress(progBossB)
+  const mapBossA = bosstiarySlugMapFromProgress(progBossA, wiki)
+  const mapBossB = bosstiarySlugMapFromProgress(progBossB, wiki)
   const setBossA = new Set(mapBossA.keys())
   const setBossB = new Set(mapBossB.keys())
   const onlyBossA = [...setBossA].filter((s) => !setBossB.has(s)).sort((x, y) => x.localeCompare(y))
@@ -612,7 +680,6 @@ export async function compareCharacters(
     getRarityCatalogPctsForMetric(db, 'quest', questSlugs, totalCharacters),
   ])
 
-  const wiki = getPublicWikiCatalog()
   const questAuctionMap = buildWikiQuestEntryByAuctionKeyMap(wiki)
 
   const canonQuestA = canonicalAuctionQuestSlugSet(setQuestA, questAuctionMap)
@@ -627,21 +694,20 @@ export async function compareCharacters(
     .filter((s) => canonQuestB.has(s))
     .sort((x, y) => x.localeCompare(y))
 
-  const achRows = [...new Set([...setAchA, ...setAchB])]
+  const achRowBases = [...new Set([...setAchA, ...setAchB])]
     .sort((x, y) => x.localeCompare(y))
-    .map((slug) => {
-      const entry = resolveAchievementCatalogEntry(wiki, slug)
-      return {
-        slug,
-        populationPct: achPop.get(slug) ?? 0,
-        onA: setAchA.has(slug),
-        onB: setAchB.has(slug),
-        displayName: entry?.name ?? slug,
-        spoiler: entry?.spoiler ?? null,
-        category: entry?.category ?? 'misc',
-        points: entry?.points ?? null,
-      }
-    })
+    .map((achievementId) => ({
+      achievementId,
+      populationPct: achPop.get(achievementId) ?? 0,
+      onA: setAchA.has(achievementId),
+      onB: setAchB.has(achievementId),
+    }))
+
+  const { rows: achRows, cohortSize, cohortMinOverlap } = await enrichCompareAchievementRows(
+    db,
+    setAchA,
+    achRowBases,
+  )
 
   const bestRows = [...new Set([...setBestA, ...setBestB])]
     .sort((x, y) => x.localeCompare(y))
@@ -738,6 +804,8 @@ export async function compareCharacters(
       onlyA: onlyAchA,
       onlyB: onlyAchB,
       both: bothAch,
+      cohortSize,
+      cohortMinOverlap,
       rows: achRows,
     },
     bestiary: {
@@ -803,29 +871,31 @@ export async function compareCharacterWithCatalog(
   const wiki = getPublicWikiCatalog()
   const questAuctionKeysLower = new Set([...setQuestA].map((k) => k.toLowerCase()))
 
-  const mapBestA = bestiarySlugMapFromProgress(progBestA)
-  const mapBossA = bosstiarySlugMapFromProgress(progBossA)
+  const mapBestA = bestiarySlugMapFromProgress(progBestA, wiki)
+  const mapBossA = bosstiarySlugMapFromProgress(progBossA, wiki)
   const setBestA = new Set(mapBestA.keys())
   const setBossA = new Set(mapBossA.keys())
 
   const achSeen = new Set<string>()
-  const achRows: CompareCompendiumResult['achievements']['rows'] = []
+  const achRowBases: CompareAchievementRowBase[] = []
   for (const entry of wiki.achievements) {
-    const slug = entry.slug
-    if (achSeen.has(slug)) continue
-    achSeen.add(slug)
-    achRows.push({
-      slug,
-      populationPct: achPct[slug] ?? 0,
-      onA: setAchA.has(slug),
+    const achievementId = entry.achievementId?.trim()
+    if (!achievementId || achSeen.has(achievementId)) continue
+    achSeen.add(achievementId)
+    achRowBases.push({
+      achievementId,
+      populationPct: achPct[achievementId] ?? 0,
+      onA: setAchA.has(achievementId),
       onB: false,
-      displayName: entry.name ?? slug,
-      spoiler: entry.spoiler ?? null,
-      category: entry.category,
-      points: entry.points ?? null,
     })
   }
-  achRows.sort((x, y) => x.slug.localeCompare(y.slug))
+  achRowBases.sort((x, y) => x.achievementId.localeCompare(y.achievementId))
+
+  const { rows: achRows, cohortSize, cohortMinOverlap } = await enrichCompareAchievementRows(
+    db,
+    setAchA,
+    achRowBases,
+  )
 
   const questSeen = new Set<string>()
   const questRows: CompareCompendiumResult['quests']['rows'] = []
@@ -895,6 +965,8 @@ export async function compareCharacterWithCatalog(
       onlyA: [],
       onlyB: [],
       both: [],
+      cohortSize,
+      cohortMinOverlap,
       rows: achRows,
     },
     bestiary: {

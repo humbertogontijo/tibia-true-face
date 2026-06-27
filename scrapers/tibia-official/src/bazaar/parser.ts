@@ -25,6 +25,7 @@ import type {
   ParsedBazaarAuction,
 } from './types'
 import {
+  parseCharacterItemsFromHtml,
   parseMountsFromHtml,
   parseOutfitsFromHtml,
   parseStoreItemsFromHtml,
@@ -91,10 +92,13 @@ function parseBazaarKillsCell(text: string): number {
 }
 
 import {
+  dedupeCompendiumAchievementIds,
   achievementSlugForStorage,
   achievementTextToSlug,
   normalizeStorageSlug,
 } from '@tibia-true-face/shared'
+import { resolveAchievementIdForAuctionTitle } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
+import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import type { BestiaryProgress, BestiaryStep, BosstiaryProgress, BosstiaryStep } from '@tibia-true-face/shared'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -283,7 +287,7 @@ export class AuctionHtmlParser {
     )
   }
 
-  items($: CheerioAPI): string[] {
+  featuredItems($: CheerioAPI): string[] {
     const itemImages = $('.AuctionItemsViewBox > .CVIcon')
     const itemArray: string[] = []
     itemImages.each((_, element) => {
@@ -397,7 +401,6 @@ export class AuctionHtmlParser {
         slug: bestiarySlugForAuctionName(name),
         step,
         kills,
-        name,
         masteryUnlocked,
       })
     })
@@ -418,7 +421,7 @@ export class AuctionHtmlParser {
       const kills = parseBazaarKillsCell($(tds[1]).text())
       const name = $(tds[2]).text().trim()
       if (!name) return
-      entries.push({ slug: bosstiarySlugForAuctionName(name), step, kills, name })
+      entries.push({ slug: bosstiarySlugForAuctionName(name), step, kills })
     })
     return { entries }
   }
@@ -436,7 +439,8 @@ export class AuctionHtmlParser {
 
   /** Store / outfit / mount lists embedded in the main auction HTML (page 1 of each section). */
   parseExtrasFromEmbeddedPages($: CheerioAPI): {
-    storeItems: { name: string; amount: number }[]
+    storeItems: { itemKey: string; amount: number }[]
+    characterItems: { itemKey: string; amount: number }[]
     outfits: Outfit[]
     storeOutfits: Outfit[]
     mounts: string[]
@@ -445,6 +449,9 @@ export class AuctionHtmlParser {
     return {
       storeItems: parseStoreItemsFromHtml(
         $(`#StoreItemSummary .TableContent tbody .BlockPage`).html() ?? '',
+      ),
+      characterItems: parseCharacterItemsFromHtml(
+        $(`#ItemSummary .TableContent tbody .BlockPage`).html() ?? '',
       ),
       outfits: parseOutfitsFromHtml(
         $(`#Outfits .TableContent tbody .BlockPage`).html() ?? '',
@@ -467,7 +474,8 @@ export class AuctionHtmlParser {
     requestDelay: number,
     characterTradeSubtopic: CharacterTradeSubtopic,
   ): Promise<{
-    storeItems: { name: string; amount: number }[]
+    storeItems: { itemKey: string; amount: number }[]
+    characterItems: { itemKey: string; amount: number }[]
     outfits: Outfit[]
     storeOutfits: Outfit[]
     mounts: string[]
@@ -476,6 +484,7 @@ export class AuctionHtmlParser {
     const embedded = this.parseExtrasFromEmbeddedPages($)
     const lastIndexes = {
       storeItems: this.boxSectionLastIndex('StoreItemSummary', $),
+      characterItems: this.boxSectionLastIndex('ItemSummary', $),
       mounts: this.boxSectionLastIndex('Mounts', $),
       storeMounts: this.boxSectionLastIndex('StoreMounts', $),
       outfits: this.boxSectionLastIndex('Outfits', $),
@@ -495,6 +504,13 @@ export class AuctionHtmlParser {
     let storeItems = embedded.storeItems
     for (let p = 2; p <= lastIndexes.storeItems; p += 1) {
       storeItems = storeItems.concat(parseStoreItemsFromHtml(await fetchPage(p, 'storeItems')))
+    }
+
+    let characterItems = embedded.characterItems
+    for (let p = 2; p <= lastIndexes.characterItems; p += 1) {
+      characterItems = characterItems.concat(
+        parseCharacterItemsFromHtml(await fetchPage(p, 'items')),
+      )
     }
 
     let outfits = embedded.outfits
@@ -521,7 +537,7 @@ export class AuctionHtmlParser {
       )
     }
 
-    return { storeItems, outfits, storeOutfits, mounts, storeMounts }
+    return { storeItems, characterItems, outfits, storeOutfits, mounts, storeMounts }
   }
 
   /**
@@ -548,7 +564,12 @@ export class AuctionHtmlParser {
     const auctionId = this.id($)
     const header = this.headerParts($)
     const achList = this.allAchievements($)
-    const achievements = achList.map(achievementSlugForStorage)
+    const wiki = getPublicWikiCatalog()
+    const achievements = dedupeCompendiumAchievementIds(
+      achList
+        .map((title) => resolveAchievementIdForAuctionTitle(wiki, title))
+        .filter((id): id is string => Boolean(id)),
+    )
     const extras = options.skipPagedExtras
       ? this.parseExtrasFromEmbeddedPages($)
       : await this.collectPagedExtras(
@@ -582,7 +603,8 @@ export class AuctionHtmlParser {
       animusMasteries: this.animusMasteries($),
       imbuements: this.imbuements($),
       quests: this.completedQuestLines($),
-      items: this.items($),
+      featuredItems: this.featuredItems($),
+      items: extras.characterItems,
       gems: this.gemCount($),
       greaterGems: this.greaterGems($),
       bestiary: this.bestiary($),

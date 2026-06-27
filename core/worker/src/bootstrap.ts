@@ -7,20 +7,17 @@ import { emqConnectionOpts } from './emq/emq'
 import { logEmqRuntimeQueueSnapshot } from './emq/emq-startup-log'
 import { createSharedWorkerPgPool } from './emq/shared-pg-pool'
 import { aggregationQueueName } from './aggregation-queue'
-import {
-  tibiaDataQueueName,
-  tibiaWikiQueueName,
-} from './tibia-scraper-queues'
+import { tibiaDataQueueName } from './tibia-scraper-queues'
 import { startTibiaDataWorkerPool } from './tibia-data/pool'
+import { workerAppConfig } from './emq/config'
 import { startTibiaOfficialWorkerPool } from './tibia-official/pool'
-import { startTibiaWikiWorkerPool } from './tibia-wiki/pool'
 
 export type EmqWorkerRunner = {
   promise: Promise<void>
 }
 
 /**
- * Bootstraps elephantmq workers: tibia-official, aggregation, tibia-data, tibia-wiki.
+ * Bootstraps elephantmq workers: tibia-official (unless `BAZAAR_SKIP_SCRAPE`), aggregation, tibia-data.
  * One shared `pg.Pool` backs every `Queue` / `Worker`.
  */
 export async function bootstrapWorkers(
@@ -34,17 +31,26 @@ export async function bootstrapWorkers(
     [tibiaOfficialQueueName]: new Queue(tibiaOfficialQueueName, clientOpts),
     [aggregationQueueName]: new Queue(aggregationQueueName, clientOpts),
     [tibiaDataQueueName]: new Queue(tibiaDataQueueName, clientOpts),
-    [tibiaWikiQueueName]: new Queue(tibiaWikiQueueName, clientOpts),
   }
   await Promise.all(Object.values(producerQueues).map((q) => q.waitUntilReady()))
 
   const db = createDb(databaseUrl)
 
-  const tibiaOfficial = await startTibiaOfficialWorkerPool({
-    databaseUrl,
-    db,
-    sharedPgPool,
-  })
+  const runners: EmqWorkerRunner[] = []
+
+  if (workerAppConfig.bazaar.skipScrape) {
+    console.log(
+      '[tibia-true-face-worker] skip tibia_official pool (BAZAAR_SKIP_SCRAPE)',
+    )
+  } else {
+    const tibiaOfficial = await startTibiaOfficialWorkerPool({
+      databaseUrl,
+      db,
+      sharedPgPool,
+    })
+    runners.push({ promise: tibiaOfficial.promise })
+  }
+
   const aggregation = await startAggregationWorkerPool({
     databaseUrl,
     db,
@@ -55,19 +61,16 @@ export async function bootstrapWorkers(
     db,
     sharedPgPool,
   })
-  const tibiaWiki = await startTibiaWikiWorkerPool({
-    sharedPgPool,
-  })
 
   await logEmqRuntimeQueueSnapshot({
     databaseUrl,
     queues: producerQueues,
   })
 
-  return [
-    { promise: tibiaOfficial.promise },
+  runners.push(
     { promise: aggregation.promise },
     { promise: tibiaData.promise },
-    { promise: tibiaWiki.promise },
-  ]
+  )
+
+  return runners
 }

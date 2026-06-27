@@ -32,7 +32,7 @@ import {
 import { compareOrdinal } from '@/lib/ordinalStringCompare'
 import { cn } from '@/lib/utils'
 
-export type CatalogPickItem = { slug: string; name: string }
+export type CatalogPickItem = { id: string; name: string }
 
 function bestiarySlugs(p: BestiaryProgress): string[] {
   return [...new Set(p.entries.map((e) => normalizeBestiaryEntrySlug(e)))].sort()
@@ -82,12 +82,12 @@ export function BestiaryInputEditor(props: {
   items: readonly CatalogPickItem[]
   disabled?: boolean
   /** Bazaar listing slugs — cannot remove from selection or edit progress here. */
-  lockedSlugs?: ReadonlySet<string>
+  lockedIds?: ReadonlySet<string>
 }) {
-  const { value, onChange, items, disabled, lockedSlugs = new Set<string>() } = props
+  const { value, onChange, items, disabled, lockedIds = new Set<string>() } = props
   const tc = useTranslations('compendiumInput')
   const tp = useTranslations('profile')
-  const nameBySlug = useMemo(() => new Map(items.map((i) => [i.slug, i.name])), [items])
+  const nameById = useMemo(() => new Map(items.map((i) => [i.id, i.name])), [items])
 
   const slugs = useMemo(() => bestiarySlugs(value), [value])
 
@@ -95,7 +95,7 @@ export function BestiaryInputEditor(props: {
     const next = new Set(nextSlugs)
     for (const e of value.entries) {
       const s = normalizeBestiaryEntrySlug(e)
-      if (lockedSlugs.has(s)) next.add(s)
+      if (lockedIds.has(s)) next.add(s)
     }
     const set = next
     const kept = value.entries.filter((e) => set.has(normalizeBestiaryEntrySlug(e)))
@@ -107,7 +107,6 @@ export function BestiaryInputEditor(props: {
         slug,
         step: 0 as 0 | 1 | 2 | 3 | 4,
         kills: 0,
-        name: nameBySlug.get(slug) ?? slug,
         masteryUnlocked: false,
       }))
     onChange({ entries: [...kept, ...added] })
@@ -125,13 +124,16 @@ export function BestiaryInputEditor(props: {
     () =>
       [...value.entries].sort(
         (a, b) =>
-          compareOrdinal(a.name, b.name) ||
+          compareOrdinal(
+            nameById.get(normalizeBestiaryEntrySlug(a)) ?? normalizeBestiaryEntrySlug(a),
+            nameById.get(normalizeBestiaryEntrySlug(b)) ?? normalizeBestiaryEntrySlug(b),
+          ) ||
           compareOrdinal(
             normalizeBestiaryEntrySlug(a),
             normalizeBestiaryEntrySlug(b),
           ),
       ),
-    [value.entries],
+    [value.entries, nameById],
   )
 
   return (
@@ -143,7 +145,7 @@ export function BestiaryInputEditor(props: {
         onChange={setSlugs}
         items={items}
         searchPlaceholder={tc('searchCreatures')}
-        lockedSlugs={lockedSlugs}
+        lockedIds={lockedIds}
       />
       {sortedEntries.length > 0 ? (
         <CompendiumProgressCollapsible
@@ -155,13 +157,15 @@ export function BestiaryInputEditor(props: {
           <ul className="space-y-3">
             {sortedEntries.map((e) => {
               const slug = normalizeBestiaryEntrySlug(e)
-              const rowLocked = lockedSlugs.has(slug)
+              const rowLocked = lockedIds.has(slug)
               return (
                 <li key={slug}>
                   <Card>
                     <CardContent className="px-3 py-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="font-medium text-foreground">{e.name}</div>
+                        <div className="font-medium text-foreground">
+                          {nameById.get(slug) ?? slug}
+                        </div>
                         {rowLocked ? (
                           <span className="text-xs text-muted-foreground">{tc('lockedBazaarBadge')}</span>
                         ) : null}
@@ -242,12 +246,12 @@ export function BosstiaryInputEditor(props: {
   onChange: (next: BosstiaryProgress) => void
   items: readonly CatalogPickItem[]
   disabled?: boolean
-  lockedSlugs?: ReadonlySet<string>
+  lockedIds?: ReadonlySet<string>
 }) {
-  const { value, onChange, items, disabled, lockedSlugs = new Set<string>() } = props
+  const { value, onChange, items, disabled, lockedIds = new Set<string>() } = props
   const tc = useTranslations('compendiumInput')
   const tp = useTranslations('profile')
-  const nameBySlug = useMemo(() => new Map(items.map((i) => [i.slug, i.name])), [items])
+  const nameById = useMemo(() => new Map(items.map((i) => [i.id, i.name])), [items])
 
   const slugs = useMemo(() => bosstiarySlugs(value), [value])
 
@@ -255,7 +259,7 @@ export function BosstiaryInputEditor(props: {
     const next = new Set(nextSlugs)
     for (const e of value.entries) {
       const s = normalizeBosstiaryEntrySlug(e)
-      if (lockedSlugs.has(s)) next.add(s)
+      if (lockedIds.has(s)) next.add(s)
     }
     const set = next
     const kept = value.entries.filter((e) => set.has(normalizeBosstiaryEntrySlug(e)))
@@ -267,7 +271,6 @@ export function BosstiaryInputEditor(props: {
         slug,
         step: 0 as 0 | 1 | 2 | 3,
         kills: 0,
-        name: nameBySlug.get(slug) ?? slug,
       }))
     onChange({ entries: [...kept, ...added] })
   }
@@ -284,13 +287,16 @@ export function BosstiaryInputEditor(props: {
     () =>
       [...value.entries].sort(
         (a, b) =>
-          compareOrdinal(a.name, b.name) ||
+          compareOrdinal(
+            nameById.get(normalizeBosstiaryEntrySlug(a)) ?? normalizeBosstiaryEntrySlug(a),
+            nameById.get(normalizeBosstiaryEntrySlug(b)) ?? normalizeBosstiaryEntrySlug(b),
+          ) ||
           compareOrdinal(
             normalizeBosstiaryEntrySlug(a),
             normalizeBosstiaryEntrySlug(b),
           ),
       ),
-    [value.entries],
+    [value.entries, nameById],
   )
 
   return (
@@ -302,7 +308,7 @@ export function BosstiaryInputEditor(props: {
         onChange={setSlugs}
         items={items}
         searchPlaceholder={tc('searchBosses')}
-        lockedSlugs={lockedSlugs}
+        lockedIds={lockedIds}
       />
       {sortedEntries.length > 0 ? (
         <CompendiumProgressCollapsible
@@ -314,13 +320,15 @@ export function BosstiaryInputEditor(props: {
           <ul className="space-y-3">
             {sortedEntries.map((e) => {
               const slug = normalizeBosstiaryEntrySlug(e)
-              const rowLocked = lockedSlugs.has(slug)
+              const rowLocked = lockedIds.has(slug)
               return (
                 <li key={slug}>
                   <Card>
                     <CardContent className="px-3 py-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="font-medium text-foreground">{e.name}</div>
+                        <div className="font-medium text-foreground">
+                          {nameById.get(slug) ?? slug}
+                        </div>
                         {rowLocked ? (
                           <span className="text-xs text-muted-foreground">{tc('lockedBazaarBadge')}</span>
                         ) : null}

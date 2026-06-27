@@ -1,11 +1,16 @@
 import type { Job, JobsOptions, Queue } from 'elephantmq'
 import {
+  bazaarListPageEnqueueOpts,
+  bazaarListPageJobId,
   bazaarParseEnqueueOpts,
   bazaarParseJobId,
   buildAuctionParsePayload,
+  buildBazaarListPagePayload,
   tibiaOfficialJobPriority,
   tibiaOfficialSharedJobOpts,
   tibiaOfficialTaskIdentifiers,
+  type BazaarCharacterTradeSubtopic,
+  type BazaarListPageJobPayload,
   type BazaarParseJobPayload,
 } from './tibia-official-queue'
 
@@ -80,4 +85,56 @@ export async function enqueueBazaarAuctionIngest(
     priority,
   )
   return { jobId: String(job.id) }
+}
+
+export type BazaarListPageQueueJobSpec = {
+  name: typeof tibiaOfficialTaskIdentifiers.bazaar.LIST_PAGE
+  data: BazaarListPageJobPayload
+  opts: JobsOptions
+}
+
+export function buildBazaarListPageQueueJobSpec(
+  payload: BazaarListPageJobPayload,
+  pageDelayMs: number,
+): BazaarListPageQueueJobSpec {
+  return {
+    name: tibiaOfficialTaskIdentifiers.bazaar.LIST_PAGE,
+    data: payload,
+    opts: {
+      jobId: bazaarListPageJobId(payload),
+      priority: tibiaOfficialJobPriority.bazaar.LIST_PAGE,
+      attempts: tibiaOfficialSharedJobOpts.maxAttempts,
+      delay: (payload.pageIndex - 1) * pageDelayMs,
+      ...bazaarListPageEnqueueOpts,
+    },
+  }
+}
+
+/**
+ * Enqueues one {@link tibiaOfficialTaskIdentifiers.bazaar.LIST_PAGE} job per page with
+ * staggered `delay` so Tibia list HTTP is spread over time.
+ */
+export async function enqueueBazaarListPageJobs(
+  q: Queue,
+  lastPageIndex: number,
+  options: {
+    characterTradeSubtopic?: BazaarCharacterTradeSubtopic
+    pageDelayMs: number
+    bulkChunkSize?: number
+  },
+): Promise<number> {
+  const bulkChunkSize = options.bulkChunkSize ?? 100
+  const jobs: BazaarListPageQueueJobSpec[] = []
+  for (let pageIndex = 1; pageIndex <= lastPageIndex; pageIndex++) {
+    jobs.push(
+      buildBazaarListPageQueueJobSpec(
+        buildBazaarListPagePayload(pageIndex, lastPageIndex, options.characterTradeSubtopic),
+        options.pageDelayMs,
+      ),
+    )
+  }
+  for (let i = 0; i < jobs.length; i += bulkChunkSize) {
+    await q.addBulk(jobs.slice(i, i + bulkChunkSize))
+  }
+  return lastPageIndex
 }

@@ -34,14 +34,14 @@ async function auctionRowIdForTibiaAuctionId(
   return row?.id ?? null
 }
 
-export async function getEffectiveAchievementSlugsForTibiaAuction(
+export async function getEffectiveAchievementIdsForTibiaAuction(
   db: Db,
   tibiaAuctionId: number,
 ): Promise<Set<string>> {
   const auctionRowId = await auctionRowIdForTibiaAuctionId(db, tibiaAuctionId)
   if (!auctionRowId) return new Set()
   const rows = await db
-    .select({ slug: compendiumAchievements.slug })
+    .select({ achievementId: compendiumAchievements.achievementId })
     .from(compendiumAchievements)
     .where(
       and(
@@ -49,7 +49,7 @@ export async function getEffectiveAchievementSlugsForTibiaAuction(
         eq(compendiumAchievements.ownerId, auctionRowId),
       ),
     )
-  return new Set(rows.map((r) => r.slug).filter(Boolean))
+  return new Set(rows.map((r) => r.achievementId).filter(Boolean))
 }
 
 export async function getEffectiveQuestKeysForTibiaAuction(
@@ -95,7 +95,6 @@ export async function getEffectiveBestiaryProgressForTibiaAuction(
       step: compendiumBestiary.step,
       kills: compendiumBestiary.kills,
       masteryUnlocked: compendiumBestiary.masteryUnlocked,
-      displayName: compendiumBestiary.displayName,
     })
     .from(compendiumBestiary)
     .where(
@@ -111,7 +110,6 @@ export async function getEffectiveBestiaryProgressForTibiaAuction(
       slug: r.slug,
       step: r.step as BestiaryEntry['step'],
       kills: r.kills,
-      name: r.displayName ?? '',
       masteryUnlocked: r.masteryUnlocked,
     }
     acc = mergeBestiaryProgress(acc, {
@@ -133,7 +131,6 @@ export async function getEffectiveBosstiaryProgressForTibiaAuction(
       slug: compendiumBosstiary.slug,
       step: compendiumBosstiary.step,
       kills: compendiumBosstiary.kills,
-      displayName: compendiumBosstiary.displayName,
     })
     .from(compendiumBosstiary)
     .where(
@@ -149,7 +146,6 @@ export async function getEffectiveBosstiaryProgressForTibiaAuction(
       slug: r.slug,
       step: r.step as BosstiaryProgress['entries'][0]['step'],
       kills: r.kills,
-      name: r.displayName ?? '',
     }
     acc = mergeBosstiaryProgress(acc, {
       entries: [{ ...e, slug: normalizeBosstiaryEntrySlug(e) }],
@@ -158,13 +154,13 @@ export async function getEffectiveBosstiaryProgressForTibiaAuction(
   return acc
 }
 
-export async function getEffectiveAchievementSlugs(
+export async function getEffectiveAchievementIds(
   db: Db,
   characterId: string,
 ): Promise<Set<string>> {
   const [fromInput, charRow] = await Promise.all([
     db
-      .select({ slug: compendiumAchievements.slug })
+      .select({ achievementId: compendiumAchievements.achievementId })
       .from(compendiumAchievements)
       .where(
         and(
@@ -183,7 +179,7 @@ export async function getEffectiveAchievementSlugs(
   const fromAuctions =
     linkedAuctionId != null
       ? await db
-          .select({ slug: compendiumAchievements.slug })
+          .select({ achievementId: compendiumAchievements.achievementId })
           .from(compendiumAchievements)
           .innerJoin(auction, eq(compendiumAchievements.ownerId, auction.id))
           .where(
@@ -195,7 +191,7 @@ export async function getEffectiveAchievementSlugs(
       : []
 
   return new Set(
-    [...fromInput, ...fromAuctions].map((r) => r.slug).filter(Boolean),
+    [...fromInput, ...fromAuctions].map((r) => r.achievementId).filter(Boolean),
   )
 }
 
@@ -257,7 +253,6 @@ export async function getEffectiveBestiaryProgress(
         step: compendiumBestiary.step,
         kills: compendiumBestiary.kills,
         masteryUnlocked: compendiumBestiary.masteryUnlocked,
-        displayName: compendiumBestiary.displayName,
       })
       .from(compendiumBestiary)
       .where(
@@ -277,7 +272,6 @@ export async function getEffectiveBestiaryProgress(
             step: compendiumBestiary.step,
             kills: compendiumBestiary.kills,
             masteryUnlocked: compendiumBestiary.masteryUnlocked,
-            displayName: compendiumBestiary.displayName,
           })
           .from(compendiumBestiary)
           .innerJoin(auction, eq(compendiumBestiary.ownerId, auction.id))
@@ -295,7 +289,6 @@ export async function getEffectiveBestiaryProgress(
       slug: r.slug,
       step: r.step as BestiaryEntry['step'],
       kills: r.kills,
-      name: r.displayName ?? '',
       masteryUnlocked: r.masteryUnlocked,
     }
     acc = mergeBestiaryProgress(acc, {
@@ -309,7 +302,6 @@ export async function getEffectiveBestiaryProgress(
       slug: r.slug,
       step: r.step as BestiaryEntry['step'],
       kills: r.kills,
-      name: r.displayName ?? '',
       masteryUnlocked: r.masteryUnlocked,
     }
     inputAcc = mergeBestiaryProgress(inputAcc, {
@@ -341,7 +333,7 @@ export async function getLinkedAuctionCompendiumSlugSets(
 
   const [achRows, bestRows, bossRows] = await Promise.all([
     db
-      .select({ slug: compendiumAchievements.slug })
+      .select({ achievementId: compendiumAchievements.achievementId })
       .from(compendiumAchievements)
       .innerJoin(auction, eq(compendiumAchievements.ownerId, auction.id))
       .where(
@@ -376,14 +368,13 @@ export async function getLinkedAuctionCompendiumSlugSets(
     [...new Set(slugs.filter(Boolean))].sort((a, b) => a.localeCompare(b))
 
   return {
-    achievements: uniqSortSlugs(achRows.map((r) => r.slug)),
+    achievements: uniqSortSlugs(achRows.map((r) => r.achievementId)),
     bestiary: uniqSortSlugs(
       bestRows.map((r) =>
         normalizeBestiaryEntrySlug({
           slug: r.slug ?? '',
           step: 0,
           kills: 0,
-          name: '',
           masteryUnlocked: false,
         }),
       ),
@@ -394,7 +385,6 @@ export async function getLinkedAuctionCompendiumSlugSets(
           slug: r.slug ?? '',
           step: 0,
           kills: 0,
-          name: '',
         }),
       ),
     ),
@@ -416,7 +406,6 @@ export async function getEffectiveBosstiaryProgress(
         slug: compendiumBosstiary.slug,
         step: compendiumBosstiary.step,
         kills: compendiumBosstiary.kills,
-        displayName: compendiumBosstiary.displayName,
       })
       .from(compendiumBosstiary)
       .where(
@@ -435,7 +424,6 @@ export async function getEffectiveBosstiaryProgress(
             slug: compendiumBosstiary.slug,
             step: compendiumBosstiary.step,
             kills: compendiumBosstiary.kills,
-            displayName: compendiumBosstiary.displayName,
           })
           .from(compendiumBosstiary)
           .innerJoin(auction, eq(compendiumBosstiary.ownerId, auction.id))
@@ -453,7 +441,6 @@ export async function getEffectiveBosstiaryProgress(
       slug: r.slug,
       step: r.step as BosstiaryProgress['entries'][0]['step'],
       kills: r.kills,
-      name: r.displayName ?? '',
     }
     acc = mergeBosstiaryProgress(acc, {
       entries: [{ ...e, slug: normalizeBosstiaryEntrySlug(e) }],
@@ -466,7 +453,6 @@ export async function getEffectiveBosstiaryProgress(
       slug: r.slug,
       step: r.step as BosstiaryProgress['entries'][0]['step'],
       kills: r.kills,
-      name: r.displayName ?? '',
     }
     inputAcc = mergeBosstiaryProgress(inputAcc, {
       entries: [{ ...e, slug: normalizeBosstiaryEntrySlug(e) }],

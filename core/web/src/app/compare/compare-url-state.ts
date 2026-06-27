@@ -11,11 +11,13 @@ import type {
 } from './compare-helpers'
 
 export type AchievementTabFilters = {
-  slug?: string[]
+  achievementId?: string[]
   category?: string[]
   onA?: string[]
   onB?: string[]
+  availability?: string[]
   populationPct?: string[]
+  coOccurrencePct?: string[]
 }
 
 export type HuntTabFilters = {
@@ -59,7 +61,17 @@ const TAB_SET = new Set<string>(['achievements', 'bestiary', 'bosstiary', 'quest
 const DIR_SET = new Set<string>(['asc', 'desc'])
 const YN = new Set<string>(['y', 'n'])
 
-const ACH_COL = new Set<string>(['name', 'category', 'points', 'onA', 'onB', 'populationPct'])
+const ACH_COL = new Set<string>([
+  'name',
+  'category',
+  'grade',
+  'points',
+  'onA',
+  'onB',
+  'availability',
+  'populationPct',
+  'coOccurrencePct',
+])
 const HUNT_COL = new Set<string>(['name', 'sideA', 'sideB', 'populationPct'])
 const QUEST_COL = new Set<string>(['name', 'onA', 'onB', 'populationPct'])
 
@@ -119,11 +131,13 @@ function filtersFromSearchParams(
 ): CompareAllTabFilters {
   return {
     achievements: {
-      slug: parseCsvList(get('fach_slug')),
+      achievementId: parseCsvList(get('fach_id')),
       category: parseCsvList(get('fach_cat')),
       onA: parseYnList(get('fach_ya')),
       onB: parseYnList(get('fach_yb')),
+      availability: parseCsvList(get('fach_avail')),
       populationPct: parseCsvList(get('fach_pop')),
+      coOccurrencePct: parseCsvList(get('fach_cohort')),
     },
     bestiary: {
       slug: parseCsvList(get('fbst_slug')),
@@ -226,11 +240,13 @@ function appendCsvIfAny(p: URLSearchParams, key: string, xs: string[] | undefine
 
 function serializeFilters(p: URLSearchParams, f: CompareAllTabFilters) {
   const a = f.achievements
-  appendCsvIfAny(p, 'fach_slug', a.slug)
+  appendCsvIfAny(p, 'fach_id', a.achievementId)
   appendCsvIfAny(p, 'fach_cat', a.category)
   appendCsvIfAny(p, 'fach_ya', a.onA)
   appendCsvIfAny(p, 'fach_yb', a.onB)
+  appendCsvIfAny(p, 'fach_avail', a.availability)
   appendCsvIfAny(p, 'fach_pop', a.populationPct)
+  appendCsvIfAny(p, 'fach_cohort', a.coOccurrencePct)
 
   const b = f.bestiary
   appendCsvIfAny(p, 'fbst_slug', b.slug)

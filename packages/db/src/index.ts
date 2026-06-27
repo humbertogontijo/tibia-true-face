@@ -9,6 +9,7 @@ export {
   upsertFromAuction,
   updateAuctionsFromListBlocks,
   auctionIdsNotYetInDb,
+  auctionIdsWithLegacyItemsJson,
 } from './auctionPersist'
 export {
   replaceCharacterInputCompendium,
@@ -17,8 +18,8 @@ export {
 export type { CharacterInputCompendium, CompendiumSnapshot } from './compendiumSync'
 export { replaceAuctionRelationsFromParsed } from './auctionSnapshot'
 export {
-  getEffectiveAchievementSlugs,
-  getEffectiveAchievementSlugsForTibiaAuction,
+  getEffectiveAchievementIds,
+  getEffectiveAchievementIdsForTibiaAuction,
   getEffectiveBestiaryProgress,
   getEffectiveBestiaryProgressForTibiaAuction,
   getEffectiveBosstiaryProgress,
@@ -28,12 +29,17 @@ export {
   getLinkedAuctionCompendiumSlugSets,
 } from './effectiveCompendium'
 export {
+  getAchievementCooccurrencePcts,
+  achievementCohortMinOverlap,
+  ACHIEVEMENT_COHORT_MIN_OVERLAP_RATIO,
+  type AchievementCooccurrenceResult,
+} from './achievementCooccurrence'
+export {
   getRarityCatalogPctsForMetric,
   rebuildRarityCatalog,
   liveAchievementHolderCountsBySlug,
   liveBestiaryHolderCountsBySlug,
   liveBosstiaryHolderCountsBySlug,
-  liveItemHolderCountsBySlug,
   liveQuestHolderCountsBySlug,
   liveOutfitHolderCountsBySlug,
   liveMountHolderCountsBySlug,

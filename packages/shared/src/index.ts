@@ -13,8 +13,6 @@ export * from './catalog/types'
 export * from './catalog/creatureSlug'
 export type { PublicWikiCatalog } from './catalog/wikiCatalogTypes'
 export {
-  BAZAAR_ITEM_TRADE_RARITY_UPGRADE_CLASS,
-  bazaarItemTradeRarityEligible,
   bazaarMountRaritySlug,
   bazaarTradeItemKey,
   expandCommaSeparatedMountClientIds,
@@ -25,6 +23,31 @@ export {
   type AchievementCategory,
   type AchievementCategoryInput,
 } from './catalog/achievementCategory'
+export {
+  ACHIEVEMENT_POINTS_CORRECTIONS,
+  correctedAchievementPoints,
+} from './catalog/achievementPointsCorrections'
+export {
+  ACHIEVEMENT_EXCLUSIVE_GROUPS,
+  achievementAvailabilityBySlug,
+  achievementAvailabilityForId,
+  achievementAvailabilityForSlug,
+  buildAchievementExclusiveGroupIndex,
+  exclusiveGroupIdForAchievementSlug,
+  slugsInSameExclusiveGroup,
+  type AchievementAvailability,
+  type AchievementExclusiveGroup,
+  type AchievementExclusiveGroupIndex,
+} from './catalog/achievementExclusiveGroups'
+export {
+  OUTFIT_FULL_ADDON_TIER,
+  buildAchievementCompendiumLinkMaps,
+  isOutfitFullAddonFilterKey,
+  syncCompendiumOnAchievementIdsChange,
+  syncCompendiumOnOutfitKeysChange,
+  syncCompendiumOnMountIdsChange,
+  type AchievementCompendiumLinkMaps,
+} from './catalog/achievementCompendiumLinks'
 export {
   displayNameForRarityCatalogEntry,
 } from './catalog/rarityCatalogDisplayName'

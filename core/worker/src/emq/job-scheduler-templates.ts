@@ -1,18 +1,17 @@
 import {
   TIBIA_BOSS_CHANCES_FETCH_CRON_UTC,
   TIBIA_DATA_DOMAIN_IDS,
-  TIBIA_WIKI_DOMAIN_IDS,
   type DomainScheduleCron,
   type TibiaDataDomainId,
-  type TibiaWikiDomainId,
 } from '@tibia-true-face/shared'
 import { tibiaDataDomainSchedules } from '@tibia-true-face/tibia-data'
-import { tibiaWikiDomainSchedules } from '@tibia-true-face/tibia-wiki'
+import type { DeduplicationOptions } from 'elephantmq'
 import {
   tibiaOfficialJobPriority,
   tibiaOfficialQueueName,
   tibiaOfficialSharedJobOpts,
   tibiaOfficialTaskIdentifiers,
+  bazaarPollDeduplication,
 } from '@tibia-true-face/emq-enqueue'
 import {
   aggregationQueueName,
@@ -25,16 +24,14 @@ import {
   tibiaDataQueueName,
   tibiaDataSharedJobOpts,
   tibiaDataTaskId,
-  tibiaWikiJobPriority,
-  tibiaWikiQueueName,
-  tibiaWikiSharedJobOpts,
-  tibiaWikiTaskId,
 } from '../tibia-scraper-queues'
 
 type EmqJobSchedulerTemplateBase = {
   task: string
   /** Passed to {@link import('elephantmq').JobScheduler} `upsertJobScheduler` `templateId`. */
   identifier: string
+  /** Optional elephantmq deduplication (use `keepLastIfActive`, not `replace`, on schedulers). */
+  deduplication?: DeduplicationOptions
   options: {
     backfillPeriod?: number
     queueName: string
@@ -82,20 +79,6 @@ export function buildTibiaDataSchedulerTemplates(): EmqJobSchedulerTemplate[] {
       queueName: tibiaDataQueueName,
       maxAttempts: tibiaDataSharedJobOpts.maxAttempts,
       priority: tibiaDataJobPriority.DEFAULT,
-    },
-  }))
-}
-
-export function buildTibiaWikiSchedulerTemplates(): EmqJobSchedulerTemplate[] {
-  return TIBIA_WIKI_DOMAIN_IDS.map((domain: TibiaWikiDomainId) => ({
-    task: tibiaWikiTaskId(domain),
-    pattern: utcCronPattern(tibiaWikiDomainSchedules[domain]),
-    identifier: `tibia_wiki_${domain}_cron`,
-    options: {
-      backfillPeriod: 0,
-      queueName: tibiaWikiQueueName,
-      maxAttempts: tibiaWikiSharedJobOpts.maxAttempts,
-      priority: tibiaWikiJobPriority.DOMAIN,
     },
   }))
 }
@@ -161,6 +144,7 @@ export function buildBazaarPollSchedulerTemplate(
     task: tibiaOfficialTaskIdentifiers.bazaar.POLL,
     pattern: bazaarPollCronPattern(repeatEveryMs),
     identifier: 'bazaar_poll_cron',
+    deduplication: bazaarPollDeduplication,
     options: {
       backfillPeriod: 0,
       queueName: tibiaOfficialQueueName,

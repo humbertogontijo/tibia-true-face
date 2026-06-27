@@ -5,16 +5,18 @@
 import * as cheerio from 'cheerio'
 import type { CheerioAPI } from 'cheerio'
 import type { Element } from 'domhandler'
-import { achievementSlugForStorage, dedupeCompendiumAchievementSlugs } from './achievementSlug'
+import { dedupeCompendiumAchievementIds } from './achievementSlug'
 import type { ParsedAchievementCatalog } from './achievementTypes'
+import { resolveAchievementIdForAuctionTitle } from './catalog/achievementCatalogLookup'
+import type { PublicWikiCatalog } from './catalog/wikiCatalogTypes'
 
 export type { ParsedAchievementCatalog }
 
 export type ParsedAchievementPaste = {
   /** All achievements referenced (catalog upserts) */
   catalog: ParsedAchievementCatalog[]
-  /** Slugs the character has unlocked (bazaar + paste columns) */
-  earnedSlugs: string[]
+  /** Tibia client achievement ids the character has unlocked */
+  earnedIds: string[]
   /** How the paste was interpreted */
   mode: 'html' | 'structured' | 'legacy'
 }
@@ -42,14 +44,39 @@ function parseStructuredFieldLine(line: string): { key: string; value: string } 
   return { key, value }
 }
 
+function pushParsedAchievement(
+  wiki: PublicWikiCatalog | null,
+  catalog: ParsedAchievementCatalog[],
+  earnedIds: string[],
+  title: string,
+  description: string | null,
+  grade: number | null,
+  secret: boolean,
+  earned: boolean,
+) {
+  const achievementId = resolveAchievementIdForAuctionTitle(wiki, title)
+  if (!achievementId) return
+  catalog.push({
+    achievementId,
+    displayName: title.trim(),
+    description,
+    grade,
+    secret,
+  })
+  if (earned) earnedIds.push(achievementId)
+}
+
 /** DevTools / console style blocks: `Achievement` (earned) vs `Achievement:` (catalog only). */
-function parseStructuredText(raw: string): ParsedAchievementPaste | null {
+function parseStructuredText(
+  raw: string,
+  wiki: PublicWikiCatalog | null,
+): ParsedAchievementPaste | null {
   const lines = raw.split(/\r?\n/)
   /** Header line: exactly `Achievement` or `Achievement:` (optional spaces) */
   const headerRe = /^\s*Achievement\s*(?::\s*)?$/
   let sawHeader = false
   const catalog: ParsedAchievementCatalog[] = []
-  const earnedSlugs: string[] = []
+  const earnedIds: string[] = []
 
   let i = 0
   while (i < lines.length) {
@@ -73,27 +100,25 @@ function parseStructuredText(raw: string): ParsedAchievementPaste | null {
     }
     const title = fields.title
     if (!title) continue
-    const slug = achievementSlugForStorage(title)
-    if (!slug) continue
     const description = fields.description?.trim() ?? null
     const gradeRaw = fields.grade
     const g = gradeRaw != null && gradeRaw !== '' ? parseInt(gradeRaw, 10) : NaN
     const grade = Number.isFinite(g) && g >= 1 && g <= 4 ? g : null
     const secret = fields.secret != null ? parseBool(fields.secret) : false
-    catalog.push({
-      slug,
-      displayName: title.trim(),
+    pushParsedAchievement(
+      wiki,
+      catalog,
+      earnedIds,
+      title,
       description,
       grade,
       secret,
-    })
-    if (!catalogOnly) {
-      earnedSlugs.push(slug)
-    }
+      !catalogOnly,
+    )
   }
 
   if (!sawHeader || catalog.length === 0) return null
-  return { catalog, earnedSlugs: dedupeCompendiumAchievementSlugs(earnedSlugs), mode: 'structured' }
+  return { catalog, earnedIds: dedupeCompendiumAchievementIds(earnedIds), mode: 'structured' }
 }
 
 function isCompletionImageInFirstCell($: CheerioAPI, img: Element): boolean {
@@ -109,12 +134,12 @@ function isCompletionImageInFirstCell($: CheerioAPI, img: Element): boolean {
   return false
 }
 
-function parseHtmlTable(raw: string): ParsedAchievementPaste | null {
+function parseHtmlTable(raw: string, wiki: PublicWikiCatalog | null): ParsedAchievementPaste | null {
   if (!/<\s*table/i.test(raw) && !/<\s*tr/i.test(raw)) return null
   const $ = cheerio.load(raw)
   let grade: number | null = null
   const catalog: ParsedAchievementCatalog[] = []
-  const earnedSlugs: string[] = []
+  const earnedIds: string[] = []
   let sawAchievementRow = false
 
   $('tr').each((_, tr) => {
@@ -146,16 +171,6 @@ function parseHtmlTable(raw: string): ParsedAchievementPaste | null {
     descClone.find('img').remove()
     const description = trimStr(descClone.text()) || null
 
-    const slug = achievementSlugForStorage(title)
-    if (!slug) return
-    catalog.push({
-      slug,
-      displayName: title,
-      description,
-      grade,
-      secret,
-    })
-
     const imgs = $first.find('img').toArray()
     const completionImg = imgs.some((im) =>
       isCompletionImageInFirstCell($, im),
@@ -172,17 +187,17 @@ function parseHtmlTable(raw: string): ParsedAchievementPaste | null {
     } else {
       earned = completionImg
     }
-    if (earned) earnedSlugs.push(slug)
+    pushParsedAchievement(wiki, catalog, earnedIds, title, description, grade, secret, earned)
   })
 
   if (!sawAchievementRow) return null
-  return { catalog, earnedSlugs: dedupeCompendiumAchievementSlugs(earnedSlugs), mode: 'html' }
+  return { catalog, earnedIds: dedupeCompendiumAchievementIds(earnedIds), mode: 'html' }
 }
 
 /** Plain names, one per line (bazaar-style). */
-function parseLegacyLines(raw: string): ParsedAchievementPaste {
+function parseLegacyLines(raw: string, wiki: PublicWikiCatalog | null): ParsedAchievementPaste {
   const lines = raw.split(/\r?\n/)
-  const earnedSlugs: string[] = []
+  const earnedIds: string[] = []
   const catalog: ParsedAchievementCatalog[] = []
   for (const line of lines) {
     let t = trimStr(line)
@@ -195,24 +210,15 @@ function parseLegacyLines(raw: string): ParsedAchievementPaste {
     if (/^Display Character Achievements/i.test(t)) continue
     if (/^Grade\s*\d+$/i.test(t)) continue
     if (/^title\s*:/i.test(t)) continue
-    const slug = achievementSlugForStorage(t)
-    if (!slug) continue
-    earnedSlugs.push(slug)
-    catalog.push({
-      slug,
-      displayName: t,
-      description: null,
-      grade: null,
-      secret: false,
-    })
+    pushParsedAchievement(wiki, catalog, earnedIds, t, null, null, false, true)
   }
   const catSeen = new Map<string, ParsedAchievementCatalog>()
   for (const c of catalog) {
-    if (!catSeen.has(c.slug)) catSeen.set(c.slug, c)
+    if (!catSeen.has(c.achievementId)) catSeen.set(c.achievementId, c)
   }
   return {
     catalog: [...catSeen.values()],
-    earnedSlugs: dedupeCompendiumAchievementSlugs(earnedSlugs),
+    earnedIds: dedupeCompendiumAchievementIds(earnedIds),
     mode: 'legacy',
   }
 }
@@ -221,12 +227,15 @@ function parseLegacyLines(raw: string): ParsedAchievementPaste {
  * Full paste: prefers HTML tables, then structured `Achievement` blocks, else legacy lines.
  * HTML rows without a completion image in the first column only populate the catalog.
  */
-export function parseTibiaAchievementPaste(raw: string): ParsedAchievementPaste {
-  const html = parseHtmlTable(raw)
+export function parseTibiaAchievementPaste(
+  raw: string,
+  wiki: PublicWikiCatalog | null,
+): ParsedAchievementPaste {
+  const html = parseHtmlTable(raw, wiki)
   if (html?.catalog.length) return html
 
-  const structured = parseStructuredText(raw)
+  const structured = parseStructuredText(raw, wiki)
   if (structured?.catalog.length) return structured
 
-  return parseLegacyLines(raw)
+  return parseLegacyLines(raw, wiki)
 }

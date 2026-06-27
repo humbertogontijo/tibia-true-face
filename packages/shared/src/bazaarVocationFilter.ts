@@ -48,6 +48,21 @@ export function bazaarVocationDbValues(slug: BazaarVocationSlug): readonly strin
   }
 }
 
+/** Comma-separated vocation slugs (`druid,knight`). */
+export function parseBazaarVocationSlugList(raw: string | undefined): BazaarVocationSlug[] {
+  if (!raw?.trim()) return []
+  const out: BazaarVocationSlug[] = []
+  const seen = new Set<string>()
+  for (const part of raw.split(',')) {
+    const t = part.trim()
+    if (isBazaarVocationSlug(t) && !seen.has(t)) {
+      seen.add(t)
+      out.push(t)
+    }
+  }
+  return out
+}
+
 export const bazaarVocationFilterOptions: { value: BazaarVocationSlug; label: string }[] = [
   { value: 'druid', label: 'Druid' },
   { value: 'knight', label: 'Knight' },

@@ -21,10 +21,9 @@ function outfitRowsFromTibiaWikiOutfitsJson(raw: unknown): OutfitRow[] {
   for (const o of raw) {
     if (!o || typeof o !== 'object') continue
     const r = o as Record<string, unknown>
-    if (r.templateType !== 'Outfit') continue
     const name = String(r.name ?? '').trim()
-    const male = Number(r.male_id)
-    const female = Number(r.female_id)
+    const male = Number(r.male_id ?? r.male)
+    const female = Number(r.female_id ?? r.female)
     if (!name || !Number.isFinite(male) || !Number.isFinite(female)) continue
     rows.push({ name, male, female })
   }

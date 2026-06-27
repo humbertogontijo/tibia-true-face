@@ -10,7 +10,10 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { RefreshCw } from 'lucide-react'
-import { resolveAchievementCatalogEntry } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
+import {
+  filterValidAchievementIds,
+  resolveAchievementCatalogEntryById,
+} from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
 import { authClient } from '@/lib/auth-client'
 import { api } from '@/lib/api'
 import { AchievementPasteEditor } from '@/components/achievement-paste-editor'
@@ -49,7 +52,7 @@ import { compareOrdinal } from '@/lib/ordinalStringCompare'
 import { accountCharacterEditPath, publicCharacterPath } from '@/lib/routes'
 import { previewAchievementPaste } from './achievement-paste-actions'
 
-function sameSortedSlugs(a: string[], b: string[]) {
+function sameSortedIds(a: string[], b: string[]) {
   if (a.length !== b.length) return false
   const sa = [...a].sort((x, y) => x.localeCompare(y))
   const sb = [...b].sort((x, y) => x.localeCompare(y))
@@ -98,8 +101,8 @@ export default function CharacterEditPage() {
   const [token, setToken] = useState<string | null>(null)
   const [tokenResolved, setTokenResolved] = useState(false)
   const [paste, setPaste] = useState('')
-  const [selectedAchievementSlugs, setSelectedAchievementSlugs] = useState<string[]>([])
-  const [savedAchievementSlugs, setSavedAchievementSlugs] = useState<string[]>([])
+  const [selectedAchievementIds, setSelectedAchievementIds] = useState<string[]>([])
+  const [savedAchievementIds, setSavedAchievementIds] = useState<string[]>([])
   const [achievementPickItems, setAchievementPickItems] = useState<CatalogPickItem[]>([])
   const [bestiaryPickItems, setBestiaryPickItems] = useState<CatalogPickItem[]>([])
   const [bosstiaryPickItems, setBosstiaryPickItems] = useState<CatalogPickItem[]>([])
@@ -129,7 +132,7 @@ export default function CharacterEditPage() {
   const [tibiaDataRefreshing, setTibiaDataRefreshing] = useState(false)
 
   const wikiCatalog = useTibiaWikiCatalog()
-  const lockedAchievementSlugs = useMemo(
+  const lockedAchievementIds = useMemo(
     () => new Set(compendiumAuctionLockLists.achievements),
     [compendiumAuctionLockLists.achievements],
   )
@@ -151,21 +154,23 @@ export default function CharacterEditPage() {
   const selectedAchievementsWikiPoints = useMemo(() => {
     if (!wikiCatalog) return 0
     let sum = 0
-    for (const slug of selectedAchievementSlugs) {
-      const entry = resolveAchievementCatalogEntry(wikiCatalog, slug)
+    for (const id of selectedAchievementIds) {
+      const entry = resolveAchievementCatalogEntryById(wikiCatalog, id)
       sum += entry?.points ?? 0
     }
     return sum
-  }, [wikiCatalog, selectedAchievementSlugs])
+  }, [wikiCatalog, selectedAchievementIds])
 
   const achievementCatalogItems = useMemo((): CatalogPickItem[] => {
     const raw: CatalogPickItem[] =
       achievementPickItems.length > 0
         ? achievementPickItems
-        : [...(wikiCatalog?.achievements ?? [])].map((a) => ({
-            slug: a.slug,
-            name: a.name,
-          }))
+        : ([...(wikiCatalog?.achievements ?? [])]
+            .map((a) => {
+              const id = a.achievementId?.trim()
+              return id ? { id, name: a.name } : null
+            })
+            .filter(Boolean) as CatalogPickItem[])
     return [...raw].sort((a, b) => compareOrdinal(a.name, b.name))
   }, [achievementPickItems, wikiCatalog])
 
@@ -174,7 +179,7 @@ export default function CharacterEditPage() {
       bestiaryPickItems.length > 0
         ? bestiaryPickItems
         : [...(wikiCatalog?.bestiary ?? [])].map((b) => ({
-            slug: b.slug,
+            id: b.slug,
             name: b.name,
           }))
     return [...raw].sort((a, b) => compareOrdinal(a.name, b.name))
@@ -185,7 +190,7 @@ export default function CharacterEditPage() {
       bosstiaryPickItems.length > 0
         ? bosstiaryPickItems
         : [...(wikiCatalog?.bosstiary ?? [])].map((b) => ({
-            slug: b.slug,
+            id: b.slug,
             name: b.name,
           }))
     return [...raw].sort((a, b) => compareOrdinal(a.name, b.name))
@@ -335,8 +340,8 @@ export default function CharacterEditPage() {
       ]
         .filter(Boolean)
         .sort((a, b) => a.localeCompare(b))
-      setSelectedAchievementSlugs(achMerged)
-      setSavedAchievementSlugs(achMerged)
+      setSelectedAchievementIds(achMerged)
+      setSavedAchievementIds(achMerged)
       const bi = d.bestiary ?? { entries: [] }
       const bo = d.bosstiary ?? { entries: [] }
       setInputBestiary(structuredClone(bi))
@@ -366,9 +371,10 @@ export default function CharacterEditPage() {
         setAchievementPickItems(
           Array.isArray(ach)
             ? (ach
-                .map((row: { slug?: string; name?: string }) =>
-                  row?.slug ? { slug: row.slug, name: row.name ?? row.slug } : null,
-                )
+                .map((row: { achievementId?: string; name?: string }) => {
+                  const id = row?.achievementId?.trim()
+                  return id ? { id, name: row.name ?? id } : null
+                })
                 .filter(Boolean) as CatalogPickItem[])
             : [],
         )
@@ -376,7 +382,7 @@ export default function CharacterEditPage() {
           Array.isArray(best)
             ? (best
                 .map((row: { slug?: string; name?: string }) =>
-                  row?.slug ? { slug: row.slug, name: row.name ?? row.slug } : null,
+                  row?.slug ? { id: row.slug, name: row.name ?? row.slug } : null,
                 )
                 .filter(Boolean) as CatalogPickItem[])
             : [],
@@ -385,7 +391,7 @@ export default function CharacterEditPage() {
           Array.isArray(boss)
             ? (boss
                 .map((row: { slug?: string; name?: string }) =>
-                  row?.slug ? { slug: row.slug, name: row.name ?? row.slug } : null,
+                  row?.slug ? { id: row.slug, name: row.name ?? row.slug } : null,
                 )
                 .filter(Boolean) as CatalogPickItem[])
             : [],
@@ -417,9 +423,9 @@ export default function CharacterEditPage() {
           if (myGen !== achievementParseGen.current || !data) return
           // parseTibiaAchievementPaste always returns an object; junk HTML (e.g. a lone <br>)
           // yields empty catalog + earned and must not wipe server-loaded or manually picked slugs.
-          if (data.earnedSlugs.length === 0 && data.catalog.length === 0) return
-          const fromPaste = [...new Set(data.earnedSlugs)].filter(Boolean)
-          setSelectedAchievementSlugs((prev) => {
+          if (data.earnedIds.length === 0 && data.catalog.length === 0) return
+          const fromPaste = filterValidAchievementIds(wikiCatalog, data.earnedIds)
+          setSelectedAchievementIds((prev) => {
             const merged = new Set(fromPaste)
             for (const s of prev) merged.add(s)
             for (const s of compendiumAuctionLockLists.achievements) merged.add(s)
@@ -434,11 +440,11 @@ export default function CharacterEditPage() {
       clearTimeout(timer)
       achievementParseGen.current += 1
     }
-  }, [paste, auctionAchievementLockKey])
+  }, [paste, auctionAchievementLockKey, wikiCatalog, compendiumAuctionLockLists.achievements])
 
-  const achievementInputDirty = !sameSortedSlugs(
-    selectedAchievementSlugs,
-    savedAchievementSlugs,
+  const achievementInputDirty = !sameSortedIds(
+    selectedAchievementIds,
+    savedAchievementIds,
   )
   const bestiaryInputDirty = stableBestiaryKey(inputBestiary) !== stableBestiaryKey(savedBestiary)
   const bosstiaryInputDirty =
@@ -521,8 +527,8 @@ export default function CharacterEditPage() {
   async function saveAchievementInput() {
     if (!idPath) return
     setMsg(null)
-    const inputAchievements = selectedAchievementSlugs.filter(
-      (s) => !lockedAchievementSlugs.has(s),
+    const inputAchievements = selectedAchievementIds.filter(
+      (s) => !lockedAchievementIds.has(s),
     )
     const res = await api(`/characters/${idPath}/input`, {
       method: 'PATCH',
@@ -532,8 +538,8 @@ export default function CharacterEditPage() {
     })
     if (res.error) setMsg(res.error)
     else {
-      const next = [...selectedAchievementSlugs].sort((a, b) => a.localeCompare(b))
-      setSavedAchievementSlugs(next)
+      const next = [...selectedAchievementIds].sort((a, b) => a.localeCompare(b))
+      setSavedAchievementIds(next)
       setMsg(t('achievementsSaved'))
     }
   }
@@ -795,14 +801,14 @@ export default function CharacterEditPage() {
                   id="edit-achievement-pick"
                   label={t('pickAchievements')}
                   searchPlaceholder={tComp('searchAchievements')}
-                  value={selectedAchievementSlugs}
+                  value={selectedAchievementIds}
                   onChange={(next) => {
                     const merged = new Set(next)
                     for (const s of compendiumAuctionLockLists.achievements) merged.add(s)
-                    setSelectedAchievementSlugs([...merged].sort((a, b) => a.localeCompare(b)))
+                    setSelectedAchievementIds([...merged].sort((a, b) => a.localeCompare(b)))
                   }}
                   items={achievementCatalogItems}
-                  lockedSlugs={lockedAchievementSlugs}
+                  lockedIds={lockedAchievementIds}
                 />
                 <div className="rounded-md border bg-muted/30 px-3 py-2 text-sm">
                   <p className="font-medium text-foreground">{t('achievementPointsHeading')}</p>
@@ -821,8 +827,8 @@ export default function CharacterEditPage() {
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {t('achievementsSelectedLine', {
-                    selected: selectedAchievementSlugs.length,
-                    saved: savedAchievementSlugs.length,
+                    selected: selectedAchievementIds.length,
+                    saved: savedAchievementIds.length,
                   })}
                 </p>
               </CardContent>
@@ -847,7 +853,7 @@ export default function CharacterEditPage() {
                   value={inputBestiary}
                   onChange={setInputBestiary}
                   items={bestiaryCatalogItems}
-                  lockedSlugs={lockedBestiarySlugs}
+                  lockedIds={lockedBestiarySlugs}
                 />
               </CardContent>
               {bestiaryInputDirty ? (
@@ -871,7 +877,7 @@ export default function CharacterEditPage() {
                   value={inputBosstiary}
                   onChange={setInputBosstiary}
                   items={bosstiaryCatalogItems}
-                  lockedSlugs={lockedBosstiarySlugs}
+                  lockedIds={lockedBosstiarySlugs}
                 />
               </CardContent>
               {bosstiaryInputDirty ? (

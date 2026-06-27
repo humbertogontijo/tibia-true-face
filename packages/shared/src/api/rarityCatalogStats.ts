@@ -43,6 +43,7 @@ const rarityCatalogItemRowSchema = z
     slug: z.string(),
     populationPct: z.number(),
     band: rarityCatalogDiscreteBandSchema,
+    name: z.string().optional(),
   })
   .strict()
 

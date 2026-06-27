@@ -5,7 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./bootstrap": "./src/bootstrap.ts"
+    "./bootstrap": "./src/bootstrap.ts",
+    "./emq/config": "./src/emq/config.ts",
+    "./emq/context": "./src/emq/context.ts",
+    "./emq/worker-concurrency": "./src/emq/worker-concurrency.ts",
+    "./tibia-official/bazaar-http-blocked": "./src/tibia-official/bazaar-http-blocked.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -17,7 +21,6 @@
     "@tibia-true-face/shared": "workspace:*",
     "@tibia-true-face/tibia-data": "workspace:*",
     "@tibia-true-face/tibia-official": "workspace:*",
-    "@tibia-true-face/tibia-wiki": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "elephantmq": "^1.0.3",
     "pg": "^8.13.1"

@@ -15,6 +15,8 @@
   --secondary-foreground: oklch(0.4461 0.0263 256.8018);
   --muted: oklch(0.9846 0.0017 247.8389);
   --muted-foreground: oklch(0.5510 0.0234 264.3637);
+  --visual-slot: color-mix(in oklch, var(--card) 68%, white);
+  --visual-slot-foreground: var(--card-foreground);
   --accent: oklch(0.9514 0.0250 236.8242);
   --accent-foreground: oklch(0.3791 0.1378 265.5222);
   --destructive: oklch(0.6368 0.2078 25.3313);
@@ -117,6 +119,8 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-visual-slot: var(--visual-slot);
+  --color-visual-slot-foreground: var(--visual-slot-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -325,4 +329,16 @@
 @utility font-black {
   --tw-font-weight: 400;
   font-weight: 400;
+}
+
+@utility bg-visual-slot {
+  background-color: var(--visual-slot);
+}
+
+@utility text-visual-slot-foreground {
+  color: var(--visual-slot-foreground);
+}
+
+@utility ring-offset-visual-slot {
+  --tw-ring-offset-color: var(--visual-slot);
 }

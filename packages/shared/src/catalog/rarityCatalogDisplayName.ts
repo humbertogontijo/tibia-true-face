@@ -1,5 +1,7 @@
 import type { RarityCatalogMetric } from '../bazaarListQuery'
-import { resolveAchievementCatalogEntry } from './achievementCatalogLookup'
+import {
+  resolveAchievementCatalogEntryById,
+} from './achievementCatalogLookup'
 import {
   outfitRarityWikiRowForLookTypeId,
   parseOutfitExactAddonCatalogSlug,
@@ -79,7 +81,7 @@ export function displayNameForRarityCatalogEntry(
   if (!catalog) return slug
   switch (metric) {
     case 'achievement':
-      return resolveAchievementCatalogEntry(catalog, slug)?.name ?? slug
+      return resolveAchievementCatalogEntryById(catalog, slug)?.name ?? slug
     case 'bestiary': {
       const lower = slug.toLowerCase()
       const b = catalog.bestiary.find((x) => x.slug === slug || x.slug.toLowerCase() === lower)

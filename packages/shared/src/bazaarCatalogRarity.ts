@@ -44,6 +44,31 @@ export function parseBazaarCatalogRarityBand(
   return isBazaarCatalogRarityBand(t) ? t : null
 }
 
+/** Comma-separated rarity bands (`mythic,rare`). */
+export function parseBazaarCatalogRarityBandList(
+  raw: string | undefined,
+): BazaarCatalogRarityBand[] {
+  if (!raw?.trim()) return []
+  const out: BazaarCatalogRarityBand[] = []
+  const seen = new Set<string>()
+  for (const part of raw.split(',')) {
+    const band = parseBazaarCatalogRarityBand(part)
+    if (band && !seen.has(band)) {
+      seen.add(band)
+      out.push(band)
+    }
+  }
+  return out
+}
+
+/** Widest cumulative % threshold when multiple bands are selected (OR inclusion). */
+export function bazaarCatalogRarityBandListMaxPopulationPct(
+  bands: readonly BazaarCatalogRarityBand[],
+): number | null {
+  if (bands.length === 0) return null
+  return Math.max(...bands.map((b) => bazaarCatalogRarityBandMaxPopulationPct(b)))
+}
+
 /**
  * Entries with global population % **at or below** this value match the band (and all rarer bands).
  * @example rare band includes mythic (stricter % cutoff).

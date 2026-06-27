@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { and, asc, count, eq, ilike } from 'drizzle-orm'
 import {
-  getEffectiveAchievementSlugs,
+  getEffectiveAchievementIds,
   getEffectiveBestiaryProgress,
   getEffectiveBosstiaryProgress,
   getLinkedAuctionCompendiumSlugSets,
@@ -11,8 +11,6 @@ import {
   loadCharacterInputCompendium,
 } from '@tibia-true-face/db'
 import {
-  bazaarItemTradeRarityEligible,
-  bazaarTradeItemKey,
   expandOutfitRarityQueryKeys,
   formatAuctionCompareSubjectId,
   normalizeSnowflakeInput,
@@ -496,7 +494,7 @@ charactersRoutes.get('/characters/:id/achievements', async (c) => {
   if (!ch) return c.json({ error: 'not_found' }, 404)
 
   const pastedRows = await db
-    .select({ slug: compendiumAchievements.slug })
+    .select({ achievementId: compendiumAchievements.achievementId })
     .from(compendiumAchievements)
     .where(
       and(
@@ -504,10 +502,10 @@ charactersRoutes.get('/characters/:id/achievements', async (c) => {
         eq(compendiumAchievements.ownerId, cid),
       ),
     )
-  const bazaarSlugRows =
+  const bazaarIdRows =
     ch.auctionId != null
       ? await db
-          .select({ slug: compendiumAchievements.slug })
+          .select({ achievementId: compendiumAchievements.achievementId })
           .from(compendiumAchievements)
           .innerJoin(auction, eq(compendiumAchievements.ownerId, auction.id))
           .where(
@@ -518,23 +516,23 @@ charactersRoutes.get('/characters/:id/achievements', async (c) => {
           )
       : []
 
-  const pastedSlugs = pastedRows.map((r) => r.slug)
-  const auctionSlugs = bazaarSlugRows.map((r) => r.slug)
-  const pasteSet = new Set(pastedSlugs)
-  const mergedSlugs = [...new Set([...auctionSlugs, ...pastedSlugs])].sort((a, b) =>
+  const pastedIds = pastedRows.map((r) => r.achievementId)
+  const auctionIds = bazaarIdRows.map((r) => r.achievementId)
+  const pasteSet = new Set(pastedIds)
+  const mergedIds = [...new Set([...auctionIds, ...pastedIds])].sort((a, b) =>
     a.localeCompare(b),
   )
 
-  const rows = mergedSlugs.map((slug) => ({
-    slug,
-    source: pasteSet.has(slug) ? ('paste' as const) : ('auction' as const),
+  const rows = mergedIds.map((achievementId) => ({
+    achievementId,
+    source: pasteSet.has(achievementId) ? ('paste' as const) : ('auction' as const),
   }))
 
   const pastedAchievements = rows.filter((r) => r.source === 'paste')
   const fromBazaarAchievements = rows.filter((r) => r.source === 'auction')
 
   return c.json({
-    slugSources: rows,
+    idSources: rows,
     pastedAchievements,
     auctionAchievements: fromBazaarAchievements,
   })
@@ -609,7 +607,7 @@ charactersRoutes.get('/characters/:id', async (c) => {
   const totalCharacters = Number(totRow?.n ?? 0)
   let rarityPopulationPcts: Record<string, Record<string, number>> | undefined
   if (totalCharacters > 0) {
-    const achSlugs = [...(await getEffectiveAchievementSlugs(db, cid))]
+    const achIds = [...(await getEffectiveAchievementIds(db, cid))]
     const bestSlugs = bestiary.entries
       .map((e) => e.slug)
       .filter((s): s is string => typeof s === 'string' && s.length > 0)
@@ -618,9 +616,6 @@ charactersRoutes.get('/characters/:id', async (c) => {
       .filter((s): s is string => typeof s === 'string' && s.length > 0)
     const questKeys = Array.isArray(listing?.quests)
       ? listing.quests.filter((q): q is string => typeof q === 'string' && q.trim() !== '')
-      : []
-    const itemKeys = Array.isArray(listing?.items)
-      ? listing.items.filter((q): q is string => typeof q === 'string' && q.trim() !== '')
       : []
     const wikiCatalog = getPublicWikiCatalog()
     const outfitKeysRaw = [
@@ -636,18 +631,6 @@ charactersRoutes.get('/characters/:id', async (c) => {
       wikiCatalog.outfits,
       merged.sex ?? null,
     )
-    const itemByTradeKey = new Map<
-      string,
-      (typeof wikiCatalog.items)[number]
-    >()
-    for (const it of wikiCatalog.items) {
-      const k = bazaarTradeItemKey(it)
-      if (k) itemByTradeKey.set(k, it)
-    }
-    const itemKeysForRarity = itemKeys.filter((k) => {
-      const it = itemByTradeKey.get(k)
-      return it != null && bazaarItemTradeRarityEligible(it)
-    })
     const mountKeys = [
       ...(listingCatalog?.mounts ?? []),
       ...(listingCatalog?.storeMounts ?? []),
@@ -659,22 +642,18 @@ charactersRoutes.get('/characters/:id', async (c) => {
       achP,
       bestP,
       bossP,
-      itemP,
       questP,
       outfitP,
       mountP,
     ] = await Promise.all([
-      achSlugs.length > 0
-        ? getRarityCatalogPctsForMetric(db, 'achievement', achSlugs, totalCharacters)
+      achIds.length > 0
+        ? getRarityCatalogPctsForMetric(db, 'achievement', achIds, totalCharacters)
         : Promise.resolve(new Map<string, number>()),
       bestSlugs.length > 0
         ? getRarityCatalogPctsForMetric(db, 'bestiary', bestSlugs, totalCharacters)
         : Promise.resolve(new Map<string, number>()),
       bossSlugs.length > 0
         ? getRarityCatalogPctsForMetric(db, 'bosstiary', bossSlugs, totalCharacters)
-        : Promise.resolve(new Map<string, number>()),
-      itemKeysForRarity.length > 0
-        ? getRarityCatalogPctsForMetric(db, 'item', itemKeysForRarity, totalCharacters)
         : Promise.resolve(new Map<string, number>()),
       questKeys.length > 0
         ? getRarityCatalogPctsForMetric(db, 'quest', questKeys, totalCharacters)
@@ -691,7 +670,6 @@ charactersRoutes.get('/characters/:id', async (c) => {
       ...(achP.size > 0 ? { achievement: toRecord(achP) } : {}),
       ...(bestP.size > 0 ? { bestiary: toRecord(bestP) } : {}),
       ...(bossP.size > 0 ? { bosstiary: toRecord(bossP) } : {}),
-      ...(itemP.size > 0 ? { item: toRecord(itemP) } : {}),
       ...(questP.size > 0 ? { quest: toRecord(questP) } : {}),
       ...(outfitP.size > 0 ? { outfit: toRecord(outfitP) } : {}),
       ...(mountP.size > 0 ? { mount: toRecord(mountP) } : {}),
@@ -716,6 +694,8 @@ charactersRoutes.get('/characters/:id', async (c) => {
     ...ch,
     ...auctionListingFieldsForPublicResponse(listing),
     ...(listingCatalog ?? {
+      featuredItems: null,
+      items: null,
       outfits: null,
       storeOutfits: null,
       mounts: null,

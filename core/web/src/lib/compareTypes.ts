@@ -1,4 +1,4 @@
-import type { AchievementCategory, CharacterCompletenessInput } from '@tibia-true-face/shared'
+import type { AchievementCategory, CharacterCompletenessInput, AchievementAvailability } from '@tibia-true-face/shared'
 
 export type CompareCompletenessBreakdown = CharacterCompletenessInput & {
   ratio: number | null
@@ -22,15 +22,20 @@ export type CompareCompendiumResponse = {
     onlyB: string[]
     both: string[]
     rows: {
-      slug: string
+      achievementId: string
       populationPct: number
+      coOccurrencePct: number
       onA: boolean
       onB: boolean
       displayName: string
       spoiler: string | null
       category: AchievementCategory
       points: number | null
+      grade: number | null
+      availability: AchievementAvailability
     }[]
+    cohortSize: number
+    cohortMinOverlap: number
   }
   bestiary: {
     totalA: number

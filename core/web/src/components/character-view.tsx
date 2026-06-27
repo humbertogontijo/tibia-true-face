@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import {
   BookOpen,
   ChevronDown,
+  Flag,
   Gem,
   Package,
   ScrollText,
@@ -42,13 +43,15 @@ import { cn } from '@/lib/utils'
 import { publicCharacterToCardModel } from '@/lib/publicCharacterToCardModel'
 import { bazaarOutfitListingPopulationPct } from '@/lib/bazaarOutfitListingRarity'
 import type {
-  AchievementSlugSourceRow,
+  AchievementIdSourceRow,
   CharacterAchievementRow,
   PublicCharacter,
 } from '@/lib/characterProfileTypes'
+import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import {
   BESTIARY_STEP_ORDER,
   BOSSTIARY_STEP_ORDER,
+  BAZAAR_IMBUEMENT_TYPES_TOTAL,
   bestiaryCountsByStep,
   bosstiaryCountsByStep,
   type BestiaryProgress,
@@ -61,6 +64,8 @@ import {
 } from '@/lib/outfitLookTypes'
 import {
   CharacterBazaarSnapshotSection,
+  CharacterListingImbuementsTable,
+  CharacterListingQuestsTable,
   CharacterListingServicesContent,
   CharacterListingStoreExtrasContent,
   hasCharacterListingExtras,
@@ -78,15 +83,31 @@ function skillLabel(key: string): string {
   return key.slice(0, 1).toUpperCase() + key.slice(1)
 }
 
-function sortedBestiaryEntries(p: BestiaryProgress) {
+function bestiaryDisplayName(catalog: PublicWikiCatalog | null, slug: string | undefined): string {
+  const s = slug?.trim()
+  if (!s) return '—'
+  return catalog?.bestiary.find((b) => b.slug === s)?.name ?? s
+}
+
+function bosstiaryDisplayName(catalog: PublicWikiCatalog | null, slug: string | undefined): string {
+  const s = slug?.trim()
+  if (!s) return '—'
+  return catalog?.bosstiary.find((b) => b.slug === s)?.name ?? s
+}
+
+function sortedBestiaryEntries(p: BestiaryProgress, catalog: PublicWikiCatalog | null) {
   return [...p.entries].sort(
-    (a, b) => a.step - b.step || compareOrdinal(a.name, b.name),
+    (a, b) =>
+      a.step - b.step ||
+      compareOrdinal(bestiaryDisplayName(catalog, a.slug), bestiaryDisplayName(catalog, b.slug)),
   )
 }
 
-function sortedBosstiaryEntries(p: BosstiaryProgress) {
+function sortedBosstiaryEntries(p: BosstiaryProgress, catalog: PublicWikiCatalog | null) {
   return [...p.entries].sort(
-    (a, b) => a.step - b.step || compareOrdinal(a.name, b.name),
+    (a, b) =>
+      a.step - b.step ||
+      compareOrdinal(bosstiaryDisplayName(catalog, a.slug), bosstiaryDisplayName(catalog, b.slug)),
   )
 }
 
@@ -166,8 +187,8 @@ function mergedCharacterRarityPct(
 
 export type CharacterViewProps = {
   character: PublicCharacter
-  /** Slug + source; mapped to TibiaWiki display name, spoiler tooltip, etc. inside the view. */
-  achievements: AchievementSlugSourceRow[]
+  /** Tibia client achievement id + source; mapped to TibiaWiki display name, spoiler tooltip, etc. inside the view. */
+  achievements: AchievementIdSourceRow[]
   /** `full` = public page; `compact` = modal / preview (denser, less detail). */
   variant: 'full' | 'compact'
   /** When true, skips the Outfit card (e.g. overview already shows the outfit). */
@@ -202,6 +223,7 @@ export function CharacterView({
   className,
 }: CharacterViewProps) {
   const t = useTranslations('profile')
+  const ts = useTranslations('snapshot')
   const tc = useTranslations('common')
   const preview = resolveCharacterOutfitPreview(character.outfit)
   const catalog = useTibiaWikiCatalog()
@@ -285,11 +307,11 @@ export function CharacterView({
                 const achPct = mergedCharacterRarityPct(
                   mergePopulationPct,
                   'achievement',
-                  row.slug,
-                  rarity?.achievement?.[row.slug],
+                  row.achievementId,
+                  rarity?.achievement?.[row.achievementId],
                 )
                 return (
-                <span key={`${row.slug}-${row.source}`}>
+                <span key={`${row.achievementId}-${row.source}`}>
                   {i > 0 ? <span> · </span> : null}
                   <AchievementSpoilerTooltip spoiler={row.spoiler}>
                     <span className={cn(bazaarRarityTextClass(achPct))}>{row.displayName}</span>
@@ -331,6 +353,12 @@ export function CharacterView({
   const hasHuntingLog =
     Boolean(character.bestiary?.entries.length) ||
     Boolean(character.bosstiary?.entries.length)
+  const listingImbuementCount = character.imbuements?.length ?? 0
+  const listingQuestCount = character.quests?.length ?? 0
+  const listingQuestTotal = catalog?.quests.length ?? 0
+  const listingTableScrollClass = cn(
+    isDialog ? 'max-h-[min(34vh,16rem)] overflow-y-auto' : 'max-h-96 overflow-y-auto',
+  )
 
   return (
     <div
@@ -542,12 +570,12 @@ export function CharacterView({
                         const achPct = mergedCharacterRarityPct(
                           mergePopulationPct,
                           'achievement',
-                          row.slug,
-                          rarity?.achievement?.[row.slug],
+                          row.achievementId,
+                          rarity?.achievement?.[row.achievementId],
                         )
                         return (
                         <TableRow
-                          key={`${row.slug}-${row.source}`}
+                          key={`${row.achievementId}-${row.source}`}
                           className={bazaarRarityTableRowClass(achPct)}
                         >
                           <TableCell className={cn('text-sm', bazaarRarityTextClass(achPct))}>
@@ -646,7 +674,7 @@ export function CharacterView({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {sortedBestiaryEntries(character.bestiary).map((row, i) => {
+                        {sortedBestiaryEntries(character.bestiary, catalog).map((row, i) => {
                           const bk = row.slug?.trim() || null
                           const bestiaryPct = mergedCharacterRarityPct(
                             mergePopulationPct,
@@ -654,9 +682,10 @@ export function CharacterView({
                             bk,
                             bk ? rarity?.bestiary?.[bk] : undefined,
                           )
+                          const displayName = bestiaryDisplayName(catalog, row.slug)
                           return (
                           <TableRow
-                            key={`${row.slug ?? row.name}-${row.step}-${i}`}
+                            key={`${row.slug ?? displayName}-${row.step}-${i}`}
                             className={bazaarRarityTableRowClass(bestiaryPct)}
                           >
                             <TableCell className="tabular-nums">
@@ -666,7 +695,7 @@ export function CharacterView({
                               {row.kills.toLocaleString()}
                             </TableCell>
                             <TableCell className={cn('text-sm', bazaarRarityTextClass(bestiaryPct))}>
-                              {row.name}
+                              {displayName}
                             </TableCell>
                             <TableCell>
                               {row.masteryUnlocked ? (
@@ -718,7 +747,7 @@ export function CharacterView({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {sortedBosstiaryEntries(character.bosstiary).map((row, i) => {
+                        {sortedBosstiaryEntries(character.bosstiary, catalog).map((row, i) => {
                           const sk = row.slug?.trim() || null
                           const bosstiaryPct = mergedCharacterRarityPct(
                             mergePopulationPct,
@@ -726,9 +755,10 @@ export function CharacterView({
                             sk,
                             sk ? rarity?.bosstiary?.[sk] : undefined,
                           )
+                          const displayName = bosstiaryDisplayName(catalog, row.slug)
                           return (
                           <TableRow
-                            key={`${row.slug ?? row.name}-${row.step}-${i}`}
+                            key={`${row.slug ?? displayName}-${row.step}-${i}`}
                             className={bazaarRarityTableRowClass(bosstiaryPct)}
                           >
                             <TableCell className="tabular-nums">
@@ -738,7 +768,7 @@ export function CharacterView({
                               {row.kills.toLocaleString()}
                             </TableCell>
                             <TableCell className={cn('text-sm', bazaarRarityTextClass(bosstiaryPct))}>
-                              {row.name}
+                              {displayName}
                             </TableCell>
                           </TableRow>
                           )
@@ -766,6 +796,58 @@ export function CharacterView({
               <CharacterListingServicesContent c={character} />
             </div>
           </SiteSection>
+          {listingImbuementCount > 0 ? (
+            <SiteSection
+              size={sectionSize}
+              icon={Sparkles}
+              eyebrow={t('storeEyebrow')}
+              title={ts('imbuements')}
+              description={`${listingImbuementCount}/${BAZAAR_IMBUEMENT_TYPES_TOTAL}`}
+            >
+              <Card className="overflow-hidden gap-0 py-0 sm:gap-0 sm:py-0">
+                <CardContent className="p-0">
+                  <div
+                    className={cn(
+                      'px-2 pb-3 pt-2 sm:px-4',
+                      isDialog && 'pb-2',
+                      'font-sans text-xs antialiased',
+                    )}
+                  >
+                    <CharacterListingImbuementsTable
+                      character={character}
+                      scrollClassName={listingTableScrollClass}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </SiteSection>
+          ) : null}
+          {listingQuestCount > 0 ? (
+            <SiteSection
+              size={sectionSize}
+              icon={Flag}
+              eyebrow={t('storeEyebrow')}
+              title={ts('questsFlags')}
+              description={`${listingQuestCount}/${listingQuestTotal}`}
+            >
+              <Card className="overflow-hidden gap-0 py-0 sm:gap-0 sm:py-0">
+                <CardContent className="p-0">
+                  <div
+                    className={cn(
+                      'px-2 pb-3 pt-2 sm:px-4',
+                      isDialog && 'pb-2',
+                      'font-sans text-xs antialiased',
+                    )}
+                  >
+                    <CharacterListingQuestsTable
+                      character={character}
+                      scrollClassName={listingTableScrollClass}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </SiteSection>
+          ) : null}
           <SiteSection
             size={sectionSize}
             icon={Package}

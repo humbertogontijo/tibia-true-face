@@ -15,6 +15,8 @@ if (!databaseUrl) {
   throw new Error('DATABASE_URL is required')
 }
 
+const dev = resolveNextDevMode()
+
 const runners = await bootstrapWorkers(databaseUrl)
 for (const runner of runners) {
   runner.promise.catch((err: unknown) => {
@@ -23,7 +25,6 @@ for (const runner of runners) {
   })
 }
 
-const dev = resolveNextDevMode()
 const port = Number(process.env.PORT ?? 3000)
 if (!dev) {
   const buildIdPath = path.join(coreWebDir, '.next', 'BUILD_ID')

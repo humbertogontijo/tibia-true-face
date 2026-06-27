@@ -21,18 +21,18 @@ export type BazaarListMeta = { total: number; truncated: boolean }
 export function buildOutfitPickItems(
   outfits: readonly OutfitCatalogEntry[] | undefined,
   tierLabel: (tier: number) => string,
-): { slug: string; name: string }[] {
+): { id: string; name: string }[] {
   if (!outfits?.length) return []
   const seen = new Set<string>()
-  const rows: { slug: string; name: string }[] = []
+  const rows: { id: string; name: string }[] = []
   for (const o of outfits) {
     const lookKey = outfitRarityFilterLookKeyFromWikiRow(o)
     if (!lookKey) continue
     for (let tier = 0; tier <= 3; tier++) {
-      const slug = `${lookKey}:${tier}`
-      if (seen.has(slug)) continue
-      seen.add(slug)
-      rows.push({ slug, name: `${o.name} (${tierLabel(tier)})` })
+      const pickId = `${lookKey}:${tier}`
+      if (seen.has(pickId)) continue
+      seen.add(pickId)
+      rows.push({ id: pickId, name: `${o.name} (${tierLabel(tier)})` })
     }
   }
   return rows.sort((a, b) => a.name.localeCompare(b.name))

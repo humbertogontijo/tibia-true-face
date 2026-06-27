@@ -8,12 +8,16 @@ export type BazaarAccordionItemValue =
   | 'outfits'
   | 'mounts'
   | 'quests'
-  | 'featured'
+  | 'characterItems'
 
 const D = defaultBazaarListFilters
 
 function nonempty(s: string): boolean {
   return s.trim().length > 0
+}
+
+function arrayDirty(a: readonly string[]): boolean {
+  return a.length > 0
 }
 
 function arraysDiffer(
@@ -40,11 +44,11 @@ export function bazaarAccomplishmentsSectionDirty(f: BazaarListFilters): boolean
     nonempty(f.maxCharmPoints) ||
     nonempty(f.minBossPoints) ||
     nonempty(f.maxBossPoints) ||
-    f.achievementSlugs.length > 0 ||
+    f.achievementIds.length > 0 ||
     f.bestiarySlugs.length > 0 ||
     f.bosstiarySlugs.length > 0 ||
     nonempty(f.minRareAchievements) ||
-    nonempty(f.achievementRarity)
+    arrayDirty(f.achievementRarities)
   )
 }
 
@@ -56,15 +60,15 @@ export function bazaarStatsSectionDirty(f: BazaarListFilters): boolean {
   return (
     nonempty(f.q) ||
     nonempty(f.world) ||
-    nonempty(f.vocation) ||
+    arrayDirty(f.vocations) ||
     nonempty(f.minLevel) ||
     nonempty(f.maxLevel) ||
     nonempty(f.minAnimusMasteries) ||
     nonempty(f.maxAnimusMasteries) ||
-    nonempty(f.skillKey) ||
+    arrayDirty(f.skillKeys) ||
     nonempty(f.minSkill) ||
     nonempty(f.maxSkill) ||
-    f.battleyeFilter !== D.battleyeFilter ||
+    arrayDirty(f.battleyeTypes) ||
     arraysDiffer(f.transferTypes, D.transferTypes)
   )
 }
@@ -74,8 +78,8 @@ export function bazaarOutfitsSectionDirty(f: BazaarListFilters): boolean {
     f.outfitKeys.length > 0 ||
     f.storeOutfitKeys.length > 0 ||
     nonempty(f.minRareOutfits) ||
-    nonempty(f.outfitRarity) ||
-    f.outfitGender !== D.outfitGender
+    arrayDirty(f.outfitRarities) ||
+    arrayDirty(f.outfitGenders)
   )
 }
 
@@ -84,7 +88,7 @@ export function bazaarMountsSectionDirty(f: BazaarListFilters): boolean {
     f.mountIds.length > 0 ||
     f.storeMountIds.length > 0 ||
     nonempty(f.minRareMounts) ||
-    nonempty(f.mountRarity)
+    arrayDirty(f.mountRarities)
   )
 }
 
@@ -92,8 +96,8 @@ export function bazaarQuestsSectionDirty(f: BazaarListFilters): boolean {
   return f.questKeys.length > 0
 }
 
-export function bazaarFeaturedSectionDirty(f: BazaarListFilters): boolean {
-  return f.featuredItemKeys.length > 0
+export function bazaarCharacterItemsSectionDirty(f: BazaarListFilters): boolean {
+  return f.characterItemKeys.length > 0
 }
 
 export function bazaarDirtyAccordionSections(
@@ -106,6 +110,6 @@ export function bazaarDirtyAccordionSections(
   if (bazaarOutfitsSectionDirty(f)) out.push('outfits')
   if (bazaarMountsSectionDirty(f)) out.push('mounts')
   if (bazaarQuestsSectionDirty(f)) out.push('quests')
-  if (bazaarFeaturedSectionDirty(f)) out.push('featured')
+  if (bazaarCharacterItemsSectionDirty(f)) out.push('characterItems')
   return out
 }

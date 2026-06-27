@@ -17,7 +17,6 @@ export type BestiaryEntry = {
   slug?: string
   step: BestiaryStep
   kills: number
-  name: string
   masteryUnlocked: boolean
 }
 
@@ -30,7 +29,6 @@ export type BosstiaryEntry = {
   slug?: string
   step: BosstiaryStep
   kills: number
-  name: string
 }
 
 export type BosstiaryProgress = {

@@ -1,10 +1,11 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslations } from 'next-intl'
 import { ImageOff } from 'lucide-react'
 import { BazaarCatalogMultiSelect } from '@/components/bazaar-catalog-multi-select'
+import { BazaarStaticFilterMultiToggleGroup, BazaarStaticFilterToggleGroup } from '@/components/bazaar-static-filter-toggle'
 import { MinMaxFilter } from '@/components/min-max-filter'
 import {
   Accordion,
@@ -33,7 +34,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 import {
   bazaarSortFieldOptions,
-  type BazaarBattleyeFilter,
+  BAZAAR_DEFAULT_RARE_COUNT_BAND,
   type BazaarListFilters,
   type BazaarSortDir,
   type BazaarSortField,
@@ -51,9 +52,14 @@ import {
 } from '@/lib/bazaar-filter-gifs'
 import { BAZAAR_TRANSFER_TYPE_FILTERS } from '@tibia-true-face/tibia-data'
 import { cn } from '@/lib/utils'
+import { fetchWikiItemPicks } from '@/lib/wiki-item-picks-api'
 import {
   BAZAAR_SKILL_FILTER_KEYS,
   bazaarVocationFilterOptions,
+  buildAchievementCompendiumLinkMaps,
+  syncCompendiumOnAchievementIdsChange,
+  syncCompendiumOnMountIdsChange,
+  syncCompendiumOnOutfitKeysChange,
 } from '@tibia-true-face/shared'
 import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 
@@ -84,17 +90,6 @@ const GIF_ICON_CLASS =
 const BAZAAR_SELECT_NO_FILTER = '__bazaar_no_filter__' as const
 
 const BAZAAR_RARITY_SELECT_VALUES = ['mythic', 'rare', 'uncommon'] as const
-
-function BazaarVocationAnyGlyph() {
-  return (
-    <span
-      aria-hidden
-      className="flex size-6 shrink-0 items-center justify-center rounded border border-border/50 bg-muted/30 text-sm font-semibold leading-none tabular-nums text-muted-foreground"
-    >
-      *
-    </span>
-  )
-}
 
 function FilterSectionHeroIcon(props: { src: string | null }) {
   return (
@@ -183,7 +178,7 @@ function BazaarRareCatalogCountFields(props: {
   filters: BazaarListFilters
   setFilters: React.Dispatch<React.SetStateAction<BazaarListFilters>>
   minKey: 'minRareAchievements' | 'minRareMounts' | 'minRareOutfits'
-  bandKey: 'achievementRarity' | 'mountRarity' | 'outfitRarity'
+  bandsKey: 'achievementRarities' | 'mountRarities' | 'outfitRarities'
   minLabel: string
   bandLabel: string
   hint: string
@@ -194,13 +189,13 @@ function BazaarRareCatalogCountFields(props: {
     filters,
     setFilters,
     minKey,
-    bandKey,
+    bandsKey,
     minLabel,
     bandLabel,
     hint,
   } = props
   const minVal = filters[minKey]
-  const bandVal = filters[bandKey]
+  const bandVal = filters[bandsKey]
   return (
     <Field orientation="vertical" className="min-w-0 gap-2">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -209,40 +204,39 @@ function BazaarRareCatalogCountFields(props: {
           <Input
             id={`${idPrefix}-min`}
             inputMode="numeric"
-            placeholder={t('any')}
+            placeholder={t('minRareCountPlaceholder')}
             value={minVal}
             onChange={(e) => {
               const v = e.target.value.replace(/\D/g, '').slice(0, 3)
-              setFilters((f) => ({ ...f, [minKey]: v }))
+              setFilters((f) => {
+                const bands = f[bandsKey]
+                const nextBands =
+                  v.trim() && bands.length === 0
+                    ? [BAZAAR_DEFAULT_RARE_COUNT_BAND]
+                    : bands
+                return { ...f, [minKey]: v, [bandsKey]: nextBands }
+              })
             }}
           />
         </Field>
-        <Field orientation="vertical" className="min-w-0 gap-1.5">
-          <FieldLabel htmlFor={`${idPrefix}-band`}>{bandLabel}</FieldLabel>
-          <Select
-            value={bandVal.trim() ? bandVal : BAZAAR_SELECT_NO_FILTER}
-            onValueChange={(v) => {
-              const nextBand = v === BAZAAR_SELECT_NO_FILTER ? '' : v
-              setFilters((f) => ({
-                ...f,
-                [bandKey]: nextBand,
-                ...(nextBand === '' ? { [minKey]: '' } : {}),
-              }))
-            }}
-          >
-            <SelectTrigger id={`${idPrefix}-band`} className={triggerFull}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={BAZAAR_SELECT_NO_FILTER}>{t('any')}</SelectItem>
-              {BAZAAR_RARITY_SELECT_VALUES.map((v) => (
-                <SelectItem key={v} value={v}>
-                  {t(`rarityBand.${v}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <BazaarStaticFilterMultiToggleGroup
+          id={`${idPrefix}-band`}
+          label={bandLabel}
+          value={bandVal}
+          onValueChange={(bands) =>
+            setFilters((f) => ({
+              ...f,
+              [bandsKey]: bands,
+              ...(bands.length === 0 ? { [minKey]: '' } : {}),
+            }))
+          }
+          options={BAZAAR_RARITY_SELECT_VALUES.map((v) => ({
+            value: v,
+            label: t(`rarityBand.${v}`),
+            ariaLabel: t(`rarityBand.${v}`),
+          }))}
+          compact
+        />
       </div>
       <FieldDescription className="text-xs">{hint}</FieldDescription>
     </Field>
@@ -288,17 +282,16 @@ export type BazaarAdvancedFiltersProps = BazaarBidSortFiltersProps & {
   worldOptions: string[]
   worldNameSet: Set<string>
   wikiCatalog: PublicWikiCatalog | null
-  achievementPickItems: { slug: string; name: string }[]
-  bestiaryPickItems: { slug: string; name: string }[]
-  bosstiaryPickItems: { slug: string; name: string }[]
-  outfitPickItems: { slug: string; name: string }[]
-  storeOutfitPickItems: { slug: string; name: string }[]
-  mountPickItems: { slug: string; name: string }[]
-  storeMountPickItems: { slug: string; name: string }[]
-  questPickItems: { slug: string; name: string }[]
-  featuredItemPickItems: { slug: string; name: string }[]
+  wikiCatalogLoading?: boolean
+  achievementPickItems: { id: string; name: string }[]
+  bestiaryPickItems: { id: string; name: string }[]
+  bosstiaryPickItems: { id: string; name: string }[]
+  outfitPickItems: { id: string; name: string }[]
+  storeOutfitPickItems: { id: string; name: string }[]
+  mountPickItems: { id: string; name: string }[]
+  storeMountPickItems: { id: string; name: string }[]
+  questPickItems: { id: string; name: string }[]
   outfitTradeRarityPopulationPct?: Record<string, number>
-  itemTradeRarityPopulationPct?: Record<string, number>
 }
 
 export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
@@ -312,6 +305,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
     worldOptions,
     worldNameSet,
     wikiCatalog,
+    wikiCatalogLoading = false,
     achievementPickItems,
     bestiaryPickItems,
     bosstiaryPickItems,
@@ -320,14 +314,40 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
     mountPickItems,
     storeMountPickItems,
     questPickItems,
-    featuredItemPickItems,
     outfitTradeRarityPopulationPct,
-    itemTradeRarityPopulationPct,
     parsedSort,
     sortOrderChoices,
     onSortFieldChange,
     onSortOrderChange,
   } = props
+
+  const compendiumLinkMaps = useMemo(
+    () => (wikiCatalog ? buildAchievementCompendiumLinkMaps(wikiCatalog) : null),
+    [wikiCatalog],
+  )
+
+  const searchCharacterItems = useCallback(
+    async (q: string, selectedIds: readonly string[]) => {
+      const qq = q.trim()
+      if (!qq && selectedIds.length === 0) {
+        return { items: [], upgradeClassById: {} }
+      }
+      return fetchWikiItemPicks({
+        q: qq || undefined,
+        ids: !qq && selectedIds.length > 0 ? selectedIds : undefined,
+      })
+    },
+    [],
+  )
+
+  const characterItemRemoteSearch = useMemo(
+    () => ({
+      search: searchCharacterItems,
+      closedHint: tCat('itemSearchClosedHint'),
+      typeToSearchHint: tCat('typeToSearch'),
+    }),
+    [searchCharacterItems, tCat],
+  )
 
   const blockGap = compact ? 'space-y-3' : 'space-y-4'
 
@@ -378,43 +398,33 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                   anyPlaceholder={t('any')}
                   fieldBasis="flex-[1_1_12rem]"
                 />
-                <div className="grid min-w-0 grid-cols-1 gap-3 *:self-start sm:grid-cols-2 sm:gap-4">
-                  <Field orientation="vertical" className="min-w-0 gap-1.5">
-                    <FieldLabel htmlFor="bazaar-sort-field">{t('sortBy')}</FieldLabel>
-                    <Select
-                      value={parsedSort.field}
-                      onValueChange={(v) => onSortFieldChange(v as BazaarSortField)}
-                    >
-                      <SelectTrigger id="bazaar-sort-field" className={triggerFull}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {bazaarSortFieldOptions.map((o) => (
-                          <SelectItem key={o.value} value={o.value}>
-                            {t(`sortFields.${o.value}`)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <Field orientation="vertical" className="min-w-0 gap-1.5">
-                    <FieldLabel htmlFor="bazaar-sort-order">{t('order')}</FieldLabel>
-                    <Select
-                      value={parsedSort.order}
-                      onValueChange={(v) => onSortOrderChange(v as BazaarSortDir)}
-                    >
-                      <SelectTrigger id="bazaar-sort-order" className={triggerFull}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {sortOrderChoices.map((o) => (
-                          <SelectItem key={o.value} value={o.value}>
-                            {t(`sortOrder.${parsedSort.field}.${o.value}`)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                <div className="grid min-w-0 grid-cols-1 gap-3 *:self-start sm:gap-4">
+                  <BazaarStaticFilterToggleGroup
+                    id="bazaar-sort-field"
+                    label={t('sortBy')}
+                    value={parsedSort.field}
+                    onValueChange={(v) => {
+                      if (v) onSortFieldChange(v as BazaarSortField)
+                    }}
+                    options={bazaarSortFieldOptions.map((o) => ({
+                      value: o.value,
+                      label: t(`sortFields.${o.value}`),
+                      ariaLabel: t(`sortFields.${o.value}`),
+                    }))}
+                  />
+                  <BazaarStaticFilterToggleGroup
+                    id="bazaar-sort-order"
+                    label={t('order')}
+                    value={parsedSort.order}
+                    onValueChange={(v) => {
+                      if (v) onSortOrderChange(v as BazaarSortDir)
+                    }}
+                    options={sortOrderChoices.map((o) => ({
+                      value: o.value,
+                      label: t(`sortOrder.${parsedSort.field}.${o.value}`),
+                      ariaLabel: t(`sortOrder.${parsedSort.field}.${o.value}`),
+                    }))}
+                  />
                 </div>
               </div>
             </AccordionPanelBody>
@@ -473,49 +483,31 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field orientation="vertical" className="min-w-0 gap-1.5">
-                    <FieldLabel htmlFor="bazaar-vocation">{t('vocationField')}</FieldLabel>
-                    <Select
-                      value={
-                        filters.vocation === ''
-                          ? BAZAAR_SELECT_NO_FILTER
-                          : filters.vocation
-                      }
-                      onValueChange={(v) =>
-                        setFilters((f) => ({
-                          ...f,
-                          vocation:
-                            v === BAZAAR_SELECT_NO_FILTER ? '' : (v ?? ''),
-                        }))
-                      }
-                    >
-                      <SelectTrigger id="bazaar-vocation" className={triggerFull}>
-                        <SelectValue placeholder={t('anyVocation')} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={BAZAAR_SELECT_NO_FILTER}>
-                          <span className="flex items-center gap-2">
-                            <BazaarVocationAnyGlyph />
-                            {t('anyVocation')}
-                          </span>
-                        </SelectItem>
-                        {bazaarVocationFilterOptions.map((o) => (
-                          <SelectItem key={o.value} value={o.value}>
-                            <span className="flex items-center gap-2">
-                              <img
-                                src={bazaarFilterVocationGifSrc(o.value)}
-                                alt=""
-                                width={24}
-                                height={24}
-                                className="size-6 object-contain [image-rendering:pixelated]"
-                              />
-                              {t(`vocation.${o.value}`)}
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                  <BazaarStaticFilterMultiToggleGroup
+                    id="bazaar-vocation"
+                    label={t('vocationField')}
+                    className="col-span-full"
+                    value={filters.vocations}
+                    onValueChange={(vocations) =>
+                      setFilters((f) => ({ ...f, vocations }))
+                    }
+                    options={bazaarVocationFilterOptions.map((o) => ({
+                      value: o.value,
+                      label: (
+                        <span className="flex items-center gap-1.5">
+                          <img
+                            src={bazaarFilterVocationGifSrc(o.value)}
+                            alt=""
+                            width={20}
+                            height={20}
+                            className="size-5 object-contain [image-rendering:pixelated]"
+                          />
+                          {t(`vocation.${o.value}`)}
+                        </span>
+                      ),
+                      ariaLabel: t(`vocation.${o.value}`),
+                    }))}
+                  />
                 </div>
                 <div className={metricsGrid}>
                   <MinMaxFilter
@@ -547,40 +539,24 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     anyPlaceholder={t('any')}
                   />
                   <div className="col-span-full flex min-w-0 flex-col gap-3">
-                    <Field orientation="vertical" className="min-w-0 gap-1.5">
-                      <FieldLabel htmlFor="bazaar-skill">{t('skillField')}</FieldLabel>
-                      <Select
-                        value={
-                          filters.skillKey === ''
-                            ? BAZAAR_SELECT_NO_FILTER
-                            : filters.skillKey
-                        }
-                        onValueChange={(v) => {
-                          const key =
-                            v === BAZAAR_SELECT_NO_FILTER ? '' : (v ?? '')
-                          setFilters((f) => ({
-                            ...f,
-                            skillKey: key,
-                            minSkill: key ? f.minSkill : '',
-                            maxSkill: key ? f.maxSkill : '',
-                          }))
-                        }}
-                      >
-                        <SelectTrigger id="bazaar-skill" className={triggerFull}>
-                          <SelectValue placeholder={t('anySkill')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={BAZAAR_SELECT_NO_FILTER}>
-                            {t('anySkill')}
-                          </SelectItem>
-                          {BAZAAR_SKILL_FILTER_KEYS.map((k) => (
-                            <SelectItem key={k} value={k}>
-                              {t(`skillKeys.${k}`)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </Field>
+                    <BazaarStaticFilterMultiToggleGroup
+                      id="bazaar-skill"
+                      label={t('skillField')}
+                      value={filters.skillKeys}
+                      onValueChange={(skillKeys) =>
+                        setFilters((f) => ({
+                          ...f,
+                          skillKeys,
+                          minSkill: skillKeys.length > 0 ? f.minSkill : '',
+                          maxSkill: skillKeys.length > 0 ? f.maxSkill : '',
+                        }))
+                      }
+                      options={BAZAAR_SKILL_FILTER_KEYS.map((k) => ({
+                        value: k,
+                        label: t(`skillKeys.${k}`),
+                        ariaLabel: t(`skillKeys.${k}`),
+                      }))}
+                    />
                     <MinMaxFilter
                       idPrefix="bazaar-skill-val"
                       minLabel={t('skillMin')}
@@ -594,56 +570,55 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                         setFilters((f) => ({ ...f, maxSkill }))
                       }
                       anyPlaceholder={t('any')}
-                      disabled={!filters.skillKey}
+                      disabled={filters.skillKeys.length === 0}
                       pairLayout="column"
                       fieldBasis="w-full"
                     />
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-col gap-3">
-                  <Field orientation="vertical" className="min-w-0 gap-1.5">
-                    <FieldLabel htmlFor="bazaar-battleye">{t('battleyeWorld')}</FieldLabel>
-                    <Select
-                      value={filters.battleyeFilter}
-                      onValueChange={(v) =>
-                        setFilters((f) => ({
-                          ...f,
-                          battleyeFilter: v as BazaarBattleyeFilter,
-                        }))
-                      }
-                    >
-                      <SelectTrigger id="bazaar-battleye" className={triggerFull}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="any">{t('battleyeAny')}</SelectItem>
-                        <SelectItem value="release">
-                          <span className="flex items-center gap-2">
+                  <BazaarStaticFilterMultiToggleGroup<'release' | 'dated'>
+                    id="bazaar-battleye"
+                    label={t('battleyeWorld')}
+                    value={filters.battleyeTypes}
+                    onValueChange={(battleyeTypes) =>
+                      setFilters((f) => ({ ...f, battleyeTypes }))
+                    }
+                    options={[
+                      {
+                        value: 'release',
+                        label: (
+                          <span className="flex items-center gap-1.5">
                             <img
                               src={bazaarFilterBattleyeGifSrc('release')!}
                               alt=""
-                              width={24}
-                              height={24}
-                              className="size-6 object-contain [image-rendering:pixelated]"
+                              width={20}
+                              height={20}
+                              className="size-5 object-contain [image-rendering:pixelated]"
                             />
                             {t('battleyeRelease')}
                           </span>
-                        </SelectItem>
-                        <SelectItem value="dated">
-                          <span className="flex items-center gap-2">
+                        ),
+                        ariaLabel: t('battleyeRelease'),
+                      },
+                      {
+                        value: 'dated',
+                        label: (
+                          <span className="flex items-center gap-1.5">
                             <img
                               src={bazaarFilterBattleyeGifSrc('dated')!}
                               alt=""
-                              width={24}
-                              height={24}
-                              className="size-6 object-contain [image-rendering:pixelated]"
+                              width={20}
+                              height={20}
+                              className="size-5 object-contain [image-rendering:pixelated]"
                             />
                             {t('battleyeDated')}
                           </span>
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </Field>
+                        ),
+                        ariaLabel: t('battleyeDated'),
+                      },
+                    ]}
+                  />
                   <Field orientation="vertical" className="min-w-0 gap-2">
                     <FieldTitle className="text-sm font-medium leading-none">{t('worldTransferType')}</FieldTitle>
                     <FieldGroup className="flex flex-row flex-wrap gap-2">
@@ -693,7 +668,9 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>
               <div className={blockGap}>
-                {!wikiCatalog ? (
+                {wikiCatalogLoading ? (
+                  <FieldDescription className="text-xs">{t('wikiLoading')}</FieldDescription>
+                ) : !wikiCatalog ? (
                   <FieldDescription className="text-xs">{t('wikiMissing')}</FieldDescription>
                 ) : null}
                 <div className={compendiumPairsGrid}>
@@ -723,9 +700,23 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                       searchPlaceholder={tCat('searchPlaceholder')}
                       emptyHint={tCat('emptyHint')}
                       items={achievementPickItems}
-                      value={filters.achievementSlugs}
-                      onChange={(achievementSlugs) =>
-                        setFilters((f) => ({ ...f, achievementSlugs }))
+                      value={filters.achievementIds}
+                      onChange={(achievementIds) =>
+                        setFilters((f) => {
+                          const synced = syncCompendiumOnAchievementIdsChange(
+                            f.achievementIds,
+                            achievementIds,
+                            f.outfitKeys,
+                            f.mountIds,
+                            compendiumLinkMaps,
+                          )
+                          return {
+                            ...f,
+                            achievementIds: synced.achievementIds,
+                            outfitKeys: synced.outfitKeys,
+                            mountIds: synced.mountIds,
+                          }
+                        })
                       }
                       rarityMetric="achievement"
                     />
@@ -735,7 +726,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                         filters={filters}
                         setFilters={setFilters}
                         minKey="minRareAchievements"
-                        bandKey="achievementRarity"
+                        bandsKey="achievementRarities"
                         minLabel={t('minRareAchievements')}
                         bandLabel={t('rarityAtLeast')}
                         hint={t('rarityByCountHint')}
@@ -824,33 +815,31 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>
               <div className={blockGap}>
-                <Field orientation="vertical" className="min-w-0 gap-1.5">
-                  <FieldLabel htmlFor="bazaar-outfit-rarity-gender">
-                    {t('outfitGender')}
-                  </FieldLabel>
-                  <Select
-                    value={filters.outfitGender}
-                    onValueChange={(v) =>
-                      setFilters((f) => ({
-                        ...f,
-                        outfitGender:
-                          v === 'female' ? 'female' : v === 'male' ? 'male' : 'any',
-                      }))
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <BazaarStaticFilterMultiToggleGroup<'male' | 'female'>
+                    id="bazaar-outfit-rarity-gender"
+                    label={t('outfitGender')}
+                    value={filters.outfitGenders}
+                    onValueChange={(outfitGenders) =>
+                      setFilters((f) => ({ ...f, outfitGenders }))
                     }
-                  >
-                    <SelectTrigger id="bazaar-outfit-rarity-gender" className={triggerFull}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="any">{t('outfitGenderAny')}</SelectItem>
-                      <SelectItem value="male">{t('outfitGenderMale')}</SelectItem>
-                      <SelectItem value="female">{t('outfitGenderFemale')}</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    options={[
+                      {
+                        value: 'male',
+                        label: t('outfitGenderMale'),
+                        ariaLabel: t('outfitGenderMale'),
+                      },
+                      {
+                        value: 'female',
+                        label: t('outfitGenderFemale'),
+                        ariaLabel: t('outfitGenderFemale'),
+                      },
+                    ]}
+                  />
                   <FieldDescription className="text-xs">
                     {t('outfitGenderHint')}
                   </FieldDescription>
-                </Field>
+                </div>
                 <div className={metricsGrid}>
                   <BazaarCatalogMultiSelect
                     className="min-w-0 max-w-full"
@@ -861,7 +850,21 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     items={outfitPickItems}
                     value={filters.outfitKeys}
                     onChange={(outfitKeys) =>
-                      setFilters((f) => ({ ...f, outfitKeys }))
+                      setFilters((f) => {
+                        const synced = syncCompendiumOnOutfitKeysChange(
+                          f.outfitKeys,
+                          outfitKeys,
+                          f.achievementIds,
+                          f.mountIds,
+                          compendiumLinkMaps,
+                        )
+                        return {
+                          ...f,
+                          achievementIds: synced.achievementIds,
+                          outfitKeys: synced.outfitKeys,
+                          mountIds: synced.mountIds,
+                        }
+                      })
                     }
                     rarityPopulationMap={outfitTradeRarityPopulationPct}
                   />
@@ -884,7 +887,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     filters={filters}
                     setFilters={setFilters}
                     minKey="minRareOutfits"
-                    bandKey="outfitRarity"
+                    bandsKey="outfitRarities"
                     minLabel={t('minRareOutfits')}
                     bandLabel={t('rarityAtLeast')}
                     hint={t('rarityTradeOutfitsHint')}
@@ -915,7 +918,21 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     items={mountPickItems}
                     value={filters.mountIds}
                     onChange={(mountIds) =>
-                      setFilters((f) => ({ ...f, mountIds }))
+                      setFilters((f) => {
+                        const synced = syncCompendiumOnMountIdsChange(
+                          f.mountIds,
+                          mountIds,
+                          f.achievementIds,
+                          f.outfitKeys,
+                          compendiumLinkMaps,
+                        )
+                        return {
+                          ...f,
+                          achievementIds: synced.achievementIds,
+                          outfitKeys: synced.outfitKeys,
+                          mountIds: synced.mountIds,
+                        }
+                      })
                     }
                     rarityMetric="mount"
                   />
@@ -938,7 +955,7 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     filters={filters}
                     setFilters={setFilters}
                     minKey="minRareMounts"
-                    bandKey="mountRarity"
+                    bandsKey="mountRarities"
                     minLabel={t('minRareMounts')}
                     bandLabel={t('rarityAtLeast')}
                     hint={t('rarityByCountHint')}
@@ -977,28 +994,27 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
           </AccordionContent>
         </AccordionItem>
 
-        <AccordionItem value="featured" className={accordionItemClass}>
+        <AccordionItem value="characterItems" className={accordionItemClass}>
           <BazaarFilterAccordionTrigger
             compact={compact}
-            sectionGif={BAZAAR_FILTER_SECTION_GIFS.featured}
-            title={t('groupFeaturedItems')}
-            hint={t('groupFeaturedItemsHint')}
+            sectionGif={BAZAAR_FILTER_SECTION_GIFS.characterItems}
+            title={t('groupCharacterItems')}
+            hint={t('groupCharacterItemsHint')}
           />
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>
               <div className={blockGap}>
                 <BazaarCatalogMultiSelect
                   className="min-w-0 max-w-full"
-                  id="bazaar-featured-items"
-                  label={t('featuredItems')}
+                  id="bazaar-character-items"
+                  label={t('characterItems')}
                   searchPlaceholder={tCat('searchPlaceholder')}
                   emptyHint={tCat('emptyHint')}
-                  items={featuredItemPickItems}
-                  value={filters.featuredItemKeys}
-                  onChange={(featuredItemKeys) =>
-                    setFilters((f) => ({ ...f, featuredItemKeys }))
+                  remoteSearch={characterItemRemoteSearch}
+                  value={filters.characterItemKeys}
+                  onChange={(characterItemKeys) =>
+                    setFilters((f) => ({ ...f, characterItemKeys }))
                   }
-                  rarityPopulationMap={itemTradeRarityPopulationPct}
                 />
               </div>
             </AccordionPanelBody>

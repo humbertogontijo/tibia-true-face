@@ -147,7 +147,7 @@ export const auction = pgTable(
     animusMasteries: integer('animus_masteries'),
     imbuements: jsonb('imbuements').$type<string[] | null>(),
     quests: jsonb('quests').$type<string[] | null>(),
-    items: jsonb('items').$type<string[] | null>(),
+    items: jsonb('items').$type<{ itemKey: string; amount: number }[] | null>(),
     gemLesser: integer('gem_lesser'),
     gemRegular: integer('gem_regular'),
     gemGreater: integer('gem_greater'),
@@ -236,18 +236,18 @@ export const characterData = pgTable(
 )
 
 /**
- * Achievement slugs from auction rows (`owner_kind` auction + `owner_id` = `auction.id`) or owner paste (character).
+ * Tibia client achievement ids from auction rows or owner paste (character).
  */
 export const compendiumAchievements = pgTable(
   'compendium_achievements',
   {
     ownerKind: compendiumOwnerKindEnum('owner_kind').notNull(),
     ownerId: snowflakeColumn('owner_id').notNull(),
-    slug: text('slug').notNull(),
+    achievementId: text('achievement_id').notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.ownerKind, t.ownerId, t.slug] }),
-    index('compendium_achievements_slug_idx').on(t.slug),
+    primaryKey({ columns: [t.ownerKind, t.ownerId, t.achievementId] }),
+    index('compendium_achievements_achievement_id_idx').on(t.achievementId),
     index('compendium_achievements_owner_idx').on(t.ownerKind, t.ownerId),
   ],
 )
@@ -261,7 +261,6 @@ export const compendiumBestiary = pgTable(
     step: integer('step').notNull(),
     kills: integer('kills').notNull(),
     masteryUnlocked: boolean('mastery_unlocked').notNull().default(false),
-    displayName: text('display_name'),
   },
   (t) => [
     primaryKey({ columns: [t.ownerKind, t.ownerId, t.slug] }),
@@ -278,7 +277,6 @@ export const compendiumBosstiary = pgTable(
     slug: text('slug').notNull(),
     step: integer('step').notNull(),
     kills: integer('kills').notNull(),
-    displayName: text('display_name'),
   },
   (t) => [
     primaryKey({ columns: [t.ownerKind, t.ownerId, t.slug] }),
@@ -340,18 +338,35 @@ export const auctionFeaturedItems = pgTable(
   ],
 )
 
+/** All tradeable character items from Item Summary (bazaar filters). */
+export const auctionItems = pgTable(
+  'auction_items',
+  {
+    auctionRowId: snowflakeColumn('auction_row_id')
+      .notNull()
+      .references(() => auction.id, { onDelete: 'cascade' }),
+    itemKey: text('item_key').notNull(),
+    amount: integer('amount').notNull().default(1),
+  },
+  (t) => [
+    primaryKey({ columns: [t.auctionRowId, t.itemKey] }),
+    index('auction_items_item_key_idx').on(t.itemKey),
+  ],
+)
+
 export const auctionStoreItems = pgTable(
   'auction_store_items',
   {
     auctionRowId: snowflakeColumn('auction_row_id')
       .notNull()
       .references(() => auction.id, { onDelete: 'cascade' }),
-    name: text('name').notNull(),
+    itemKey: text('item_key').notNull(),
     amount: integer('amount').notNull(),
   },
   (t) => [
-    primaryKey({ columns: [t.auctionRowId, t.name] }),
+    primaryKey({ columns: [t.auctionRowId, t.itemKey] }),
     index('auction_store_items_row_idx').on(t.auctionRowId),
+    index('auction_store_items_item_key_idx').on(t.itemKey),
   ],
 )
 
@@ -739,6 +754,7 @@ export const auctionRelations = relations(auction, ({ one, many }) => ({
   storeMounts: many(auctionStoreMounts),
   quests: many(auctionQuests),
   featuredItems: many(auctionFeaturedItems),
+  items: many(auctionItems),
 }))
 
 export const userCharactersRelations = relations(userCharacters, ({ one }) => ({

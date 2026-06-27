@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/dialog'
 import { FieldDescription } from '@/components/ui/field'
 import type {
-  AchievementSlugSourceRow,
+  AchievementIdSourceRow,
   PublicCharacter,
 } from '@/lib/characterProfileTypes'
 import { publicCharacterPath } from '@/lib/routes'
@@ -34,7 +34,7 @@ export function BazaarProfileDialog(props: {
   profileLoading: boolean
   profileError: string | null
   profileCharacter: PublicCharacter | null
-  rawProfileAchievements: AchievementSlugSourceRow[]
+  rawProfileAchievements: AchievementIdSourceRow[]
   profileListingAuction: AuctionListingSnapshot | null
 }) {
   const t = useTranslations('bazaar')

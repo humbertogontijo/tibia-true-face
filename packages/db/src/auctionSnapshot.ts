@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type { ParsedBazaarAuction } from '@tibia-true-face/tibia-official'
 import {
-  dedupeCompendiumAchievementSlugs,
+  dedupeCompendiumAchievementIds,
   mergeBestiaryProgress,
   mergeBosstiaryProgress,
   normalizeBestiaryEntrySlug,
@@ -10,6 +10,7 @@ import {
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import {
   auctionFeaturedItems,
+  auctionItems,
   auctionMounts,
   auctionOutfits,
   auctionQuests,
@@ -25,15 +26,20 @@ import * as schema from './schema'
 
 type Db = PostgresJsDatabase<typeof schema>
 
-/** Sum amounts when the same store item name appears more than once (multi-page scrape overlap). */
-function dedupeStoreItems(
-  rows: readonly { name: string; amount: number }[],
-): { name: string; amount: number }[] {
-  const byName = new Map<string, number>()
+/** Sum amounts when the same trade item key appears more than once (multi-page scrape overlap). */
+function dedupeTradeItems(
+  rows: readonly { itemKey: string; amount: number }[],
+): { itemKey: string; amount: number }[] {
+  const byKey = new Map<string, number>()
   for (const r of rows) {
-    byName.set(r.name, (byName.get(r.name) ?? 0) + r.amount)
+    byKey.set(r.itemKey, (byKey.get(r.itemKey) ?? 0) + r.amount)
   }
-  return [...byName.entries()].map(([name, amount]) => ({ name, amount }))
+  return [...byKey.entries()].map(([itemKey, amount]) => ({ itemKey, amount }))
+}
+
+/** @deprecated Featured slots are unique keys only. */
+function dedupeItemKeys(keys: readonly string[]): string[] {
+  return [...new Set(keys.map((s) => s.trim()).filter(Boolean))]
 }
 
 function dedupeOutfits<T extends { lookTypeId: string; type: number }>(rows: readonly T[]): T[] {
@@ -53,10 +59,6 @@ function dedupeMountIds(ids: readonly string[]): string[] {
 }
 
 function dedupeQuestKeys(keys: readonly string[]): string[] {
-  return [...new Set(keys.map((s) => s.trim()).filter(Boolean))]
-}
-
-function dedupeItemKeys(keys: readonly string[]): string[] {
   return [...new Set(keys.map((s) => s.trim()).filter(Boolean))]
 }
 
@@ -100,11 +102,12 @@ export async function replaceAuctionRelationsFromParsed(
     await tx.delete(auctionStoreMounts).where(eq(auctionStoreMounts.auctionRowId, auctionRowId))
     await tx.delete(auctionQuests).where(eq(auctionQuests.auctionRowId, auctionRowId))
     await tx.delete(auctionFeaturedItems).where(eq(auctionFeaturedItems.auctionRowId, auctionRowId))
+    await tx.delete(auctionItems).where(eq(auctionItems.auctionRowId, auctionRowId))
 
-    const ach = dedupeCompendiumAchievementSlugs(parsed.achievements)
+    const ach = dedupeCompendiumAchievementIds(parsed.achievements)
     if (ach.length) {
       await tx.insert(compendiumAchievements).values(
-        ach.map((slug) => ({ ownerKind: owner, ownerId: auctionRowId, slug })),
+        ach.map((achievementId) => ({ ownerKind: owner, ownerId: auctionRowId, achievementId })),
       )
     }
 
@@ -117,7 +120,6 @@ export async function replaceAuctionRelationsFromParsed(
         step: e.step,
         kills: e.kills,
         masteryUnlocked: e.masteryUnlocked,
-        displayName: e.name,
       })
     }
 
@@ -129,14 +131,13 @@ export async function replaceAuctionRelationsFromParsed(
         slug: normalizeBosstiaryEntrySlug(e),
         step: e.step,
         kills: e.kills,
-        displayName: e.name,
       })
     }
 
-    for (const row of dedupeStoreItems(parsed.storeItems)) {
+    for (const row of dedupeTradeItems(parsed.storeItems)) {
       await tx.insert(auctionStoreItems).values({
         auctionRowId,
-        name: row.name,
+        itemKey: row.itemKey,
         amount: row.amount,
       })
     }
@@ -169,8 +170,16 @@ export async function replaceAuctionRelationsFromParsed(
       await tx.insert(auctionQuests).values({ auctionRowId, questKey })
     }
 
-    for (const itemKey of dedupeItemKeys(parsed.items ?? [])) {
+    for (const itemKey of dedupeItemKeys(parsed.featuredItems ?? [])) {
       await tx.insert(auctionFeaturedItems).values({ auctionRowId, itemKey })
+    }
+
+    for (const row of dedupeTradeItems(parsed.items ?? [])) {
+      await tx.insert(auctionItems).values({
+        auctionRowId,
+        itemKey: row.itemKey,
+        amount: row.amount,
+      })
     }
   })
 }

@@ -6,16 +6,35 @@ import mounts from '../generated/v1/mounts'
 import outfits from '../generated/v1/outfits'
 import quests from '../generated/v1/quests'
 
-import { buildWikiCatalog, toPublicCatalog } from './buildCatalog'
-import type { PublicWikiCatalog } from './types'
+import type { AchievementCatalogEntry, PublicWikiCatalog } from './types'
 
 let cached: PublicWikiCatalog | undefined
 
-/** Lazily built catalog from `generated/v1` (committed in the repo; refresh via workers / manual update). */
+/** Lazily assembled catalog from parsed `generated/v1` slices (refresh via `bun run build:wiki-catalog`). */
 export function getPublicWikiCatalog(): PublicWikiCatalog {
   if (cached) return cached
-  cached = toPublicCatalog(
-    buildWikiCatalog({ achievements, bestiary, bosstiary, outfits, mounts, items, quests }),
-  )
+  const achievementBySlug: Record<string, AchievementCatalogEntry> = {}
+  const achievementById: Record<string, AchievementCatalogEntry> = {}
+  for (const a of achievements as AchievementCatalogEntry[]) {
+    achievementBySlug[a.slug] = a
+    if (a.achievementId?.trim()) achievementById[a.achievementId.trim()] = a
+  }
+  cached = {
+    achievements: [...(achievements as AchievementCatalogEntry[])],
+    achievementBySlug,
+    achievementById,
+    bestiary: [...bestiary],
+    bosstiary: [...bosstiary],
+    outfits: [...outfits],
+    mounts: [...mounts],
+    items: [...items],
+    quests: [...quests],
+  }
   return cached
+}
+
+/** Same as {@link getPublicWikiCatalog} but omits the heavy `items` slice (client/API lazy load). */
+export function getPublicWikiCatalogLite(): PublicWikiCatalog {
+  const catalog = getPublicWikiCatalog()
+  return { ...catalog, items: [] }
 }

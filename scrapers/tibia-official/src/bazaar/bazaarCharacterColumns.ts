@@ -23,7 +23,7 @@ export function parsedAuctionToAuctionScalarColumns(parsed: ParsedBazaarAuction)
   animusMasteries: number
   imbuements: string[]
   quests: string[]
-  items: string[]
+  items: { itemKey: string; amount: number }[]
   gemLesser: number
   gemRegular: number
   gemGreater: number

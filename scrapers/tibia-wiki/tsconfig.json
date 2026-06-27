@@ -7,5 +7,5 @@
     "moduleResolution": "bundler",
     "types": ["bun"]
   },
-  "include": ["src/**/*.ts", "generated/v1/*.ts"]
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "generated/v1/*.ts"]
 }

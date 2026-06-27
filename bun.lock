@@ -165,7 +165,6 @@
         "@tibia-true-face/shared": "workspace:*",
         "@tibia-true-face/tibia-data": "workspace:*",
         "@tibia-true-face/tibia-official": "workspace:*",
-        "@tibia-true-face/tibia-wiki": "workspace:*",
         "drizzle-orm": "^0.45.2",
         "elephantmq": "^1.0.3",
         "pg": "^8.13.1",
@@ -262,6 +261,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@tibia-true-face/shared": "workspace:*",
+        "@tibia-true-face/tibia-wiki": "workspace:*",
         "cheerio": "^1.2.0",
         "socks-proxy-agent": "^8.0.5",
         "user-agents": "^2.1.40",

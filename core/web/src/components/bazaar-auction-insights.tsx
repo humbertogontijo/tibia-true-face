@@ -1,20 +1,15 @@
 'use client'
 
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Check, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { bazaarTradeItemKey } from '@tibia-true-face/shared'
 import type {
   BazaarAuctionListCharacter,
   PublicCharacter,
 } from '@/lib/characterProfileTypes'
-import { useMergedPopulationPctGetter } from '@/components/domain-rarity-population-provider'
-import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
+import { fetchWikiItemUpgradeClassById } from '@/lib/wiki-item-picks-api'
 import { characterTradeObjectGifUrl } from '@/lib/outfitLookTypes'
-import {
-  bazaarRaritySlotClass,
-  effectiveBazaarItemPopulationPctForTint,
-} from '@/lib/bazaarRarityStyle'
+import { bazaarItemUpgradeClassSlotClass } from '@/lib/bazaarRarityStyle'
 import { Card, CardContent } from '@/components/ui/card'
 import { VisualSlot } from '@/components/visual-slot'
 import { cn } from '@/lib/utils'
@@ -24,10 +19,11 @@ const FEATURED_ITEM_SLOTS = 4
 function featuredItemsForDisplay(
   c: PublicCharacter | BazaarAuctionListCharacter,
 ): string[] {
-  if ('featuredItems' in c) {
-    return c.featuredItems
-  }
-  return ((c as PublicCharacter).items ?? [])
+  const raw =
+    'featuredItems' in c
+      ? (c.featuredItems ?? [])
+      : ((c as PublicCharacter).featuredItems ?? [])
+  return raw
     .filter((s) => typeof s === 'string' && s.trim() !== '')
     .slice(0, FEATURED_ITEM_SLOTS)
 }
@@ -121,20 +117,32 @@ export function BazaarAuctionFeaturedItems({
   character,
   className,
 }: BazaarAuctionFeaturedItemsProps) {
-  const mergePopulationPct = useMergedPopulationPctGetter()
-  const wikiCatalog = useTibiaWikiCatalog()
-  const itemLevelByClientId = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const row of wikiCatalog?.items ?? []) {
-      const k = bazaarTradeItemKey(row)
-      if (k != null && row.levelrequired != null) m.set(k, row.levelrequired)
+  const ids = useMemo(() => featuredItemsForDisplay(character), [character])
+  const [upgradeClassByClientId, setUpgradeClassByClientId] = useState(
+    () => new Map<string, number | null>(),
+  )
+
+  useEffect(() => {
+    const wanted = ids.filter((id) => id.trim() !== '')
+    if (wanted.length === 0) {
+      setUpgradeClassByClientId(new Map())
+      return
     }
-    return m
-  }, [wikiCatalog])
+    let cancelled = false
+    fetchWikiItemUpgradeClassById(wanted)
+      .then((bySlug) => {
+        if (cancelled) return
+        setUpgradeClassByClientId(new Map(Object.entries(bySlug)))
+      })
+      .catch(() => {
+        if (!cancelled) setUpgradeClassByClientId(new Map())
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [ids])
+
   if (!hasBazaarListExtras(character)) return null
-  const ids = featuredItemsForDisplay(character)
-  const popPcts =
-    'featuredItemPopulationPcts' in character ? character.featuredItemPopulationPcts : undefined
   /** Four fixed slots (Tibia-style); unused cells stay empty. */
   const slots: (string | null)[] = Array.from(
     { length: FEATURED_ITEM_SLOTS },
@@ -154,12 +162,7 @@ export function BazaarAuctionFeaturedItems({
           className={cn(
             'grid aspect-square w-full min-w-0 place-content-center p-0.5 sm:p-1',
             id != null
-              ? bazaarRaritySlotClass(
-                  effectiveBazaarItemPopulationPctForTint(
-                    mergePopulationPct('item', id, popPcts?.[i]) ?? 0,
-                    itemLevelByClientId.get(id) ?? null,
-                  ),
-                )
+              ? bazaarItemUpgradeClassSlotClass(upgradeClassByClientId.get(id) ?? null)
               : '',
           )}
         >

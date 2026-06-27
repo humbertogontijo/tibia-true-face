@@ -6,17 +6,20 @@ import {
   sanitizeBazaarWorldFilter,
   toBazaarAuctionsApiQuery,
   type BazaarListFilters,
+  type BazaarViewTab,
 } from '@/lib/bazaar-auctions-query'
 import { getTibiaWorldNameOptions } from '@/lib/getTibiaWorldNameOptions'
 import { getServerApiOrigin } from '@/lib/server/api-origin'
+import { getPublicWikiCatalogLite } from '@tibia-true-face/tibia-wiki'
 
 async function fetchAuctions(
   scope: 'current' | 'historical',
   filters: BazaarListFilters,
   page: number,
+  pageSize?: number,
 ): Promise<{ auctions: BazaarAuctionRow[]; total: number; truncated: boolean }> {
   const base = getServerApiOrigin()
-  const qs = toBazaarAuctionsApiQuery(scope, filters, page)
+  const qs = toBazaarAuctionsApiQuery(scope, filters, page, pageSize)
   try {
     const res = await fetch(`${base}/api/bazaar/auctions?${qs}`, {
       cache: 'no-store',
@@ -46,7 +49,11 @@ export default async function BazaarPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const sp = await searchParams
-  const { filters: rawFilters, view, page: initialPage } = bazaarStateFromSearchParams(sp)
+  const wikiCatalog = getPublicWikiCatalogLite()
+  const { filters: rawFilters, view, page: initialPage } = bazaarStateFromSearchParams(
+    sp,
+    wikiCatalog,
+  )
   const worldOptions = getTibiaWorldNameOptions()
   const worldSet = new Set(worldOptions)
   const filters: BazaarListFilters = {
@@ -54,10 +61,22 @@ export default async function BazaarPage({
     world: sanitizeBazaarWorldFilter(rawFilters.world, worldSet),
   }
 
-  const [initialCurrent, initialHistorical] = await Promise.all([
-    fetchAuctions('current', filters, initialPage),
-    fetchAuctions('historical', filters, initialPage),
+  const primaryScope: BazaarViewTab = view === 'historical' ? 'historical' : 'current'
+  const secondaryScope: BazaarViewTab = primaryScope === 'current' ? 'historical' : 'current'
+
+  const [primary, secondaryMeta] = await Promise.all([
+    fetchAuctions(primaryScope, filters, initialPage),
+    fetchAuctions(secondaryScope, filters, 1, 1),
   ])
+
+  const initialCurrent =
+    primaryScope === 'current'
+      ? primary
+      : { auctions: [], total: secondaryMeta.total, truncated: secondaryMeta.truncated }
+  const initialHistorical =
+    primaryScope === 'historical'
+      ? primary
+      : { auctions: [], total: secondaryMeta.total, truncated: secondaryMeta.truncated }
 
   const t = await getTranslations('bazaar')
 

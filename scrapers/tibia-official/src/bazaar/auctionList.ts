@@ -107,6 +107,8 @@ export type AuctionListPageInfo = {
 
 export type ForEachAuctionListPageOptions = {
   pageDelayMs?: number
+  /** When > 0, stop after this many list pages (dev / smoke tests). */
+  maxPages?: number
   /**
    * Which auction list to walk (current vs auction history). Markup matches; only `subtopic` differs.
    * @default {@link CHARACTER_TRADE_SUBTOPIC_CURRENT}
@@ -120,6 +122,46 @@ export type ForEachAuctionListPageOptions = {
  * Walks Tibia’s auction list one page at a time, calling `onPage` after each HTTP response
  * (before waiting for the next page’s delay / fetch).
  */
+export async function fetchAuctionListPage(
+  pageIndex: number,
+  listSubtopic: CharacterTradeSubtopic = CHARACTER_TRADE_SUBTOPIC_CURRENT,
+): Promise<AuctionListBlock[]> {
+  if (pageIndex < 1) {
+    throw new Error('auction_list: pageIndex must be >= 1')
+  }
+  const listFirstPage =
+    listSubtopic === CHARACTER_TRADE_SUBTOPIC_CURRENT
+      ? AUCTION_LIST_FIRST_PAGE
+      : auctionListFirstPageUrl(listSubtopic)
+  const html =
+    pageIndex === 1
+      ? await fetchHtmlIso8859(listFirstPage)
+      : await fetchHtmlIso8859(auctionListPageUrl(pageIndex, listSubtopic), {
+          referer: listFirstPage,
+        })
+  return parseAuctionBlocks(html)
+}
+
+/** Fetches page 1 only and returns the last list page index (respects `maxPages` cap). */
+export async function resolveAuctionListLastPageIndex(options: {
+  listSubtopic?: CharacterTradeSubtopic
+  maxPages?: number
+}): Promise<{ lastPageIndex: number }> {
+  const listSubtopic = options.listSubtopic ?? CHARACTER_TRADE_SUBTOPIC_CURRENT
+  const listFirstPage =
+    listSubtopic === CHARACTER_TRADE_SUBTOPIC_CURRENT
+      ? AUCTION_LIST_FIRST_PAGE
+      : auctionListFirstPageUrl(listSubtopic)
+  const firstHtml = await fetchHtmlIso8859(listFirstPage)
+  const lastPage = parseLastPageIndex(firstHtml)
+  if (lastPage < 1) {
+    throw new Error('auction_list: could not determine last page index')
+  }
+  const cap = options.maxPages ?? 0
+  const lastPageIndex = cap > 0 ? Math.min(lastPage, cap) : lastPage
+  return { lastPageIndex }
+}
+
 export async function forEachAuctionListPage(
   options: ForEachAuctionListPageOptions,
 ): Promise<void> {
@@ -135,20 +177,24 @@ export async function forEachAuctionListPage(
     throw new Error('auction_list: could not determine last page index')
   }
 
+  const maxPages = options.maxPages ?? 0
+  const lastPageIndex =
+    maxPages > 0 ? Math.min(lastPage, maxPages) : lastPage
+
   await options.onPage({
     pageIndex: 1,
-    lastPageIndex: lastPage,
+    lastPageIndex,
     blocks: parseAuctionBlocks(firstHtml),
   })
 
-  for (let page = 2; page <= lastPage; page++) {
+  for (let page = 2; page <= lastPageIndex; page++) {
     await sleep(pageDelayMs)
     const html = await fetchHtmlIso8859(auctionListPageUrl(page, listSubtopic), {
       referer: listFirstPage,
     })
     await options.onPage({
       pageIndex: page,
-      lastPageIndex: lastPage,
+      lastPageIndex,
       blocks: parseAuctionBlocks(html),
     })
   }

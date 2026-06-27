@@ -109,7 +109,7 @@ export function serializeBazaarSlugList(
 const BAZAAR_KEY_FILTER_MAX_LEN = 200
 
 /**
- * Comma-separated quest lines / featured item keys (case-sensitive match to DB; no slug regex).
+ * Comma-separated quest lines / character item keys (case-sensitive match to DB; no slug regex).
  */
 export function parseBazaarKeyFilterList(
   raw: string | undefined,

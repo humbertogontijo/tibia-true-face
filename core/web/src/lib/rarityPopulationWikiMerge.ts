@@ -1,7 +1,6 @@
 import type { PublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
 import type { RarityCatalogMetric } from '@tibia-true-face/shared'
 import {
-  bazaarItemTradeRarityEligible,
   bazaarMountRaritySlug,
   bazaarTradeItemKey,
   wikiTradeOutfitRarityCatalogStorageSlugs,
@@ -20,7 +19,9 @@ export function collectWikiKeysForRarityMetric(
   if (!catalog) return []
   switch (metric) {
     case 'achievement':
-      return catalog.achievements.map((a) => a.slug)
+      return catalog.achievements
+        .map((a) => a.achievementId?.trim())
+        .filter((id): id is string => Boolean(id))
     case 'bestiary':
       return catalog.bestiary.map((b) => b.slug)
     case 'bosstiary':
@@ -30,7 +31,6 @@ export function collectWikiKeysForRarityMetric(
     case 'item': {
       const keys = new Set<string>()
       for (const i of catalog.items) {
-        if (!bazaarItemTradeRarityEligible(i)) continue
         const k = bazaarTradeItemKey(i)
         if (k) keys.add(k)
       }
@@ -60,10 +60,7 @@ export function mergeRarityPopulationWithWikiZeros(
 ): Record<string, number> {
   const base = snapshot.byMetric[metric] ?? {}
   const wikiKeys = collectWikiKeysForRarityMetric(metric, wikiCatalog)
-  const keys =
-    metric === 'item'
-      ? new Set(wikiKeys)
-      : new Set([...Object.keys(base), ...wikiKeys])
+  const keys = new Set([...Object.keys(base), ...wikiKeys])
   const out: Record<string, number> = {}
   for (const k of keys) {
     const v = base[k]

@@ -1,4 +1,3 @@
-import { bestiarySlugForAuctionName, bosstiarySlugForAuctionName } from './catalog/catalogLookup'
 import type {
   BestiaryEntry,
   BestiaryProgress,
@@ -9,17 +8,17 @@ import type {
 export function normalizeBestiaryEntrySlug(entry: BestiaryEntry): string {
   const s = entry.slug?.trim()
   if (s) return s
-  return bestiarySlugForAuctionName(entry.name)
+  return ''
 }
 
 export function normalizeBosstiaryEntrySlug(entry: BosstiaryEntry): string {
   const s = entry.slug?.trim()
   if (s) return s
-  return bosstiarySlugForAuctionName(entry.name)
+  return ''
 }
 
-/** Union of bazaar achievement lists; order not preserved (sorted not required). */
-export function mergeBazaarAchievementSlugs(
+/** Union of bazaar achievement id lists; order not preserved (sorted not required). */
+export function mergeBazaarAchievementIds(
   stored: string[] | null | undefined,
   incoming: string[],
 ): string[] {
@@ -34,11 +33,9 @@ function pickBetterBestiary(a: BestiaryEntry, b: BestiaryEntry): BestiaryEntry {
 
 function mergeTwoBestiaryEntries(a: BestiaryEntry, b: BestiaryEntry): BestiaryEntry {
   const base = pickBetterBestiary(a, b)
-  const other = base === a ? b : a
   return {
     ...base,
     masteryUnlocked: a.masteryUnlocked || b.masteryUnlocked,
-    name: base.name || other.name,
   }
 }
 
@@ -78,11 +75,7 @@ function pickBetterBosstiary(a: BosstiaryEntry, b: BosstiaryEntry): BosstiaryEnt
 
 function mergeTwoBosstiaryEntries(a: BosstiaryEntry, b: BosstiaryEntry): BosstiaryEntry {
   const base = pickBetterBosstiary(a, b)
-  const other = base === a ? b : a
-  return {
-    ...base,
-    name: base.name || other.name,
-  }
+  return { ...base }
 }
 
 function coalesceBosstiaryBySlug(entries: BosstiaryEntry[]): Map<string, BosstiaryEntry> {

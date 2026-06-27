@@ -9,12 +9,12 @@ import {
   outfitRarityUnionDbPairsForCatalogSlug,
   wikiTradeOutfitRarityCatalogStorageSlugs,
 } from '@tibia-true-face/shared'
-import { getPublicWikiCatalog } from '@tibia-true-face/tibia-wiki'
+import { getPublicWikiCatalog, wikiItemNamesByClientId } from '@tibia-true-face/tibia-wiki'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { unionAll } from 'drizzle-orm/pg-core'
 import {
-  auctionFeaturedItems,
+  auctionItems,
   auctionMounts,
   auctionQuests,
   auction,
@@ -87,17 +87,17 @@ export async function liveAchievementHolderCountsBySlug(
   const res = await db.execute(sql`
     SELECT u.slug::text AS slug, COUNT(DISTINCT u.cid)::int AS n
     FROM (
-      SELECT ca.slug, ca.owner_id AS cid
+      SELECT ca.achievement_id AS slug, ca.owner_id AS cid
       FROM compendium_achievements ca
       WHERE ca.owner_kind = ${compendiumOwner.character}::compendium_owner_kind
-      AND ${sqlWhereSlugIn(sql`ca.slug`, slugs)}
+      AND ${sqlWhereSlugIn(sql`ca.achievement_id`, slugs)}
       UNION ALL
-      SELECT ca.slug, c.id AS cid
+      SELECT ca.achievement_id AS slug, c.id AS cid
       FROM compendium_achievements ca
       INNER JOIN auction a ON a.id = ca.owner_id
       INNER JOIN characters c ON c.name = a.character_name
       WHERE ca.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
-      AND ${sqlWhereSlugIn(sql`ca.slug`, slugs)}
+      AND ${sqlWhereSlugIn(sql`ca.achievement_id`, slugs)}
     ) u
     GROUP BY u.slug
   `)
@@ -154,19 +154,19 @@ export async function liveBosstiaryHolderCountsBySlug(
   return holderMapFromRows(rowsFromExecute(res))
 }
 
-/** Distinct characters per trade-item client id (`auction_featured_items.item_key`; matches `rarity_catalog` `item` metric). */
+/** Distinct characters per trade-item client id (`auction_items.item_key`; matches `rarity_catalog` `item` metric). */
 export async function liveItemHolderCountsBySlug(
   db: Db,
   itemKeys: string[],
 ): Promise<Map<string, number>> {
   if (itemKeys.length === 0) return new Map()
   const res = await db.execute(sql`
-    SELECT fi.item_key::text AS slug, COUNT(DISTINCT c.id)::int AS n
-    FROM auction_featured_items fi
-    INNER JOIN auction a ON a.id = fi.auction_row_id
+    SELECT ai.item_key::text AS slug, COUNT(DISTINCT c.id)::int AS n
+    FROM auction_items ai
+    INNER JOIN auction a ON a.id = ai.auction_row_id
     INNER JOIN characters c ON c.name = a.character_name
-    WHERE ${sqlWhereSlugIn(sql`fi.item_key`, itemKeys)}
-    GROUP BY fi.item_key
+    WHERE ${sqlWhereSlugIn(sql`ai.item_key`, itemKeys)}
+    GROUP BY ai.item_key
   `)
   return holderMapFromRows(rowsFromExecute(res))
 }
@@ -541,6 +541,8 @@ export type RarityCatalogItemRow = {
   slug: string
   populationPct: number
   band: ReturnType<typeof bazaarCatalogDiscreteRarityFromPopulationPct>
+  /** TibiaWiki display name when resolved (item metric). */
+  name?: string
 }
 
 /** Every `rarity_catalog` row with global % and discrete bazaar band (rarest-first per metric). */
@@ -582,6 +584,15 @@ export async function getRarityCatalogItems(db: Db): Promise<RarityCatalogItemsP
     byMetric[m].sort((a, b) => a.populationPct - b.populationPct || a.slug.localeCompare(b.slug))
   }
 
+  const itemRows = byMetric.item
+  if (itemRows.length > 0) {
+    const names = wikiItemNamesByClientId(itemRows.map((r) => r.slug))
+    for (const row of itemRows) {
+      const name = names[row.slug]
+      if (name) row.name = name
+    }
+  }
+
   return { totalCharacters, byMetric }
 }
 
@@ -606,14 +617,14 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
     const achievementUnion = unionAll(
       q
         .select({
-          slug: compendiumAchievements.slug,
+          slug: compendiumAchievements.achievementId,
           cid: compendiumAchievements.ownerId,
         })
         .from(compendiumAchievements)
         .where(eq(compendiumAchievements.ownerKind, compendiumOwner.character)),
       q
         .select({
-          slug: compendiumAchievements.slug,
+          slug: compendiumAchievements.achievementId,
           cid: characters.id,
         })
         .from(compendiumAchievements)
@@ -724,13 +735,13 @@ export async function rebuildRarityCatalog(db: Db): Promise<void> {
           q
             .select({
               metric: sql`'item'`.as('metric'),
-              slug: auctionFeaturedItems.itemKey,
+              slug: auctionItems.itemKey,
               holderCount: sql`count(distinct ${characters.id})::int`.mapWith(Number).as('holderCount'),
             })
-            .from(auctionFeaturedItems)
-            .innerJoin(auction, eq(auctionFeaturedItems.auctionRowId, auction.id))
+            .from(auctionItems)
+            .innerJoin(auction, eq(auctionItems.auctionRowId, auction.id))
             .innerJoin(characters, eq(characters.name, auction.characterName))
-            .groupBy(auctionFeaturedItems.itemKey),
+            .groupBy(auctionItems.itemKey),
         ),
         q.insert(rarityCatalog).select(
           q

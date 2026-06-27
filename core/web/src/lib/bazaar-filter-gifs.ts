@@ -13,7 +13,7 @@ export const BAZAAR_FILTER_SECTION_GIFS = {
   outfits: CHARACTER_CARD_STAT_GIFS.outfits,
   mounts: CHARACTER_CARD_STAT_GIFS.mounts,
   quests: CHARACTER_CARD_STAT_GIFS.quests,
-  featured: CHARACTER_CARD_STAT_GIFS.items,
+  characterItems: CHARACTER_CARD_STAT_GIFS.items,
 } as const
 
 export const BAZAAR_FILTER_BID_SECTION_GIF = BAZAAR_AUCTION_META_GIFS.bid

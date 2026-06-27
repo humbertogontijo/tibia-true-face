@@ -4,6 +4,8 @@ import type { AchievementCategory } from './achievementCategory'
 
 export type AchievementCatalogEntry = {
   slug: string
+  /** Tibia client achievement id (`achievementid` on TibiaWiki). */
+  achievementId: string | null
   name: string
   grade: number | null
   points: number | null
@@ -81,8 +83,8 @@ export type QuestCatalogEntry = {
 }
 
 /**
- * TibiaWiki object (`Object` template); bazaar item list uses tier 3+ `upgradeclass` only; keys via
- * {@link bazaarTradeItemKey}. Trade rarity tint uses {@link bazaarItemTradeRarityEligible} (tier 4).
+ * TibiaWiki object (`Object` template) with a client `itemid`; bazaar filter keys via
+ * {@link bazaarTradeItemKey}. Label/slot tint uses wiki `upgradeclass` when tiered.
  */
 export type ItemCatalogEntry = {
   slug: string
@@ -93,20 +95,10 @@ export type ItemCatalogEntry = {
   upgradeclass: number | null
   /** Primary client id when present (first id if the wiki lists several). */
   itemid: string | null
-  /** Required character level from TibiaWiki when present (used for bazaar tint only). */
   levelrequired: number | null
   primarytype: string | null
   objectclass: string | null
   slot: string | null
-}
-
-/** Tier 4 wiki objects only — population % for bazaar item rarity / compare tint. */
-export const BAZAAR_ITEM_TRADE_RARITY_UPGRADE_CLASS = 4 as const
-
-export function bazaarItemTradeRarityEligible(
-  entry: Pick<ItemCatalogEntry, 'upgradeclass'>,
-): boolean {
-  return entry.upgradeclass === BAZAAR_ITEM_TRADE_RARITY_UPGRADE_CLASS
 }
 
 /**
@@ -139,7 +131,7 @@ export function expandCommaSeparatedMountClientIds(tokens: string[]): string[] {
   return out
 }
 
-/** Key stored in `auction_featured_items.item_key` / `rarity_catalog` `item` metric (client object id). */
+/** Client object id stored in `auction_items.item_key` and `auction_featured_items.item_key`. */
 export function bazaarTradeItemKey(entry: ItemCatalogEntry): string | null {
   const k = entry.itemid?.trim()
   return k || null
@@ -150,6 +142,8 @@ export type PublicWikiCatalog = {
   achievements: AchievementCatalogEntry[]
   /** Same rows as `achievements`, keyed by storage slug (O(1) lookup). */
   achievementBySlug?: Record<string, AchievementCatalogEntry>
+  /** Same rows keyed by Tibia `achievementId` when present. */
+  achievementById?: Record<string, AchievementCatalogEntry>
   bestiary: BestiaryCatalogEntry[]
   bosstiary: BosstiaryCatalogEntry[]
   outfits: OutfitCatalogEntry[]

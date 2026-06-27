@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import {
-  getEffectiveAchievementSlugs,
-  getEffectiveAchievementSlugsForTibiaAuction,
+  getEffectiveAchievementIds,
+  getEffectiveAchievementIdsForTibiaAuction,
   getEffectiveBestiaryProgress,
   getEffectiveBestiaryProgressForTibiaAuction,
   getEffectiveBosstiaryProgress,
@@ -258,7 +258,7 @@ export async function loadCompareSubjectCompendium(
       .limit(1)
     if (!row) return null
     const [achievements, quests, bestiary, bosstiary, completeness] = await Promise.all([
-      getEffectiveAchievementSlugs(db, cid),
+      getEffectiveAchievementIds(db, cid),
       getEffectiveQuestKeys(db, cid),
       getEffectiveBestiaryProgress(db, cid),
       getEffectiveBosstiaryProgress(db, cid),
@@ -281,7 +281,7 @@ export async function loadCompareSubjectCompendium(
     .limit(1)
   if (!row) return null
   const [achievements, quests, bestiary, bosstiary, completeness] = await Promise.all([
-    getEffectiveAchievementSlugsForTibiaAuction(db, subject.tibiaAuctionId),
+    getEffectiveAchievementIdsForTibiaAuction(db, subject.tibiaAuctionId),
     getEffectiveQuestKeysForTibiaAuction(db, subject.tibiaAuctionId),
     getEffectiveBestiaryProgressForTibiaAuction(db, subject.tibiaAuctionId),
     getEffectiveBosstiaryProgressForTibiaAuction(db, subject.tibiaAuctionId),

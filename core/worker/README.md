@@ -1,6 +1,6 @@
 # @tibia-true-face/worker
 
-ElephantMQ **workers** (consumers) and EMQ-related helpers for Tibia.com bazaar, aggregation, Tibia Data, and Tibia Wiki domains.
+ElephantMQ **workers** (consumers) and EMQ-related helpers for Tibia.com bazaar, aggregation, and Tibia Data domains.
 
 ## Layout
 
@@ -10,23 +10,19 @@ ElephantMQ **workers** (consumers) and EMQ-related helpers for Tibia.com bazaar,
 
 - **`emq/`** — shared connection options, repeatable `JobScheduler` templates (elephantmq `RepeatOptions`: `every` / `pattern`), enqueue helpers, per-queue `Worker` concurrency.
 
-- **`tibia-official/`** — Tibia.com HTML scraping (character trade poll/parse, kill statistics) on the `tibia_official` queue with concurrency 1. Bazaar poll mirrors exevo-pan: server-save blockout + worlds guard, 5m repeat, list delays (500/1000 ms) and detail delays (500/1500 ms) during UTC server-save hour, parse only for auctions not yet in DB.
+- **`tibia-official/`** — Tibia.com HTML scraping on the `tibia_official` queue (`bazaar_poll` → `bazaar_list_page` → `bazaar_parse`).
 
 - **`aggregation/`** — rarity catalog + point stats maintenance workers.
 
 - **`tibia-data/`** — TibiaData client jobs (domains + dump sync).
 
-- **`tibia-wiki/`** — TibiaWiki JSON + sprite jobs.
+TibiaWiki catalog data lives in `scrapers/tibia-wiki/generated/v1`. Refresh from TibiaWiki API with **`bun run build:wiki-catalog`** from repo root.
 
 ## One process, one bootstrap
 
-**Exactly one** running process should call `bootstrapWorkers` for a given environment: either **`apps/fullstack`** (Next + in-process API + workers) or **`apps/worker`** (workers only), or a custom entry you own. Never run **`fullstack` and `apps/worker` together** or you will duplicate queue consumers.
+**Exactly one** running process should call `bootstrapWorkers` per environment. Use **`bun run dev`** or **`bun run start`** (fullstack) from repo root — do not run `apps/worker` alongside fullstack.
 
-The HTTP API in **`core/api`** does **not** load workers.
-
-## Scripts
-
-- **`core/worker` dev** — `bun run dev:worker` from repo root (runs **`apps/worker`** on Node with `tsx`; required for `TIBIA_FETCH_PROXY` SOCKS — Bun lacks SOCKS support).
+- **`dev`** / **`start`** — fullstack with EMQ `bazaar_poll` → `bazaar_parse` on `tibia_official` (unless `BAZAAR_SKIP_SCRAPE=1`).
 
 - **`emq-bootstrap`** — `bun run --cwd core/worker emq-bootstrap` — optional one-off seed path (also invoked after `packages/db` migrate when appropriate).
 

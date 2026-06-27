@@ -6,6 +6,7 @@ import { statisticsRoutes } from './routes/statistics'
 import { charactersRoutes } from './routes/characters'
 import { internalRoutes } from './routes/internal'
 import { bossChancesRoutes } from './routes/boss-chances'
+import { wikiRoutes } from './routes/wiki'
 
 /** JSON + auth surface mounted at `/api/*` (standalone Bun and Next `hono/vercel`). */
 const api = new Hono()
@@ -29,6 +30,7 @@ api.route('/', statisticsRoutes)
 api.route('/', charactersRoutes)
 api.route('/', internalRoutes)
 api.route('/', bossChancesRoutes)
+api.route('/', wikiRoutes)
 
 const app = new Hono()
 app.route('/api', api)

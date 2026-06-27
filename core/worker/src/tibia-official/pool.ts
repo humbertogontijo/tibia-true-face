@@ -5,13 +5,16 @@ import {
   bazaarListPageDelayMs,
   bazaarScrapeFastHour,
 } from '@tibia-true-face/shared'
-import { logTibiaOfficialBazaarHttpBlocked } from '@tibia-true-face/tibia-official'
+import {
+  classifyTibiaBazaarHttpBlocked,
+} from './bazaar-http-blocked'
 import { Queue, RateLimitError, Worker, type Job, type Processor } from 'elephantmq'
 import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS, workerAppConfig } from '../emq/config'
 import { emqConnectionOpts } from '../emq/emq'
 import {
   tibiaOfficialQueueName,
   tibiaOfficialTaskIdentifiers,
+  type BazaarListPageJobPayload,
   type BazaarParseJobPayload,
 } from '@tibia-true-face/emq-enqueue'
 import type { WorkerJobContext } from '../emq/context'
@@ -21,37 +24,18 @@ import { registerJobSchedulers } from '../emq/register-job-schedulers'
 import { bazaarWorkerConcurrency } from '../emq/worker-concurrency'
 import { superviseWorker } from '../worker-supervisor'
 import { runBossChancesRebuildJob } from './jobs/kill-statistics-rebuild'
+import { runListPageJob } from './jobs/list-page'
 import { runPastPollJob } from './jobs/past-poll'
 import { runParseJob } from './jobs/parse'
 import { runPollJob } from './jobs/poll'
 
-const TIBIA_BAZAAR_BLOCKED_STATUS_RE = /\bbad status (403|429)\b/
-
-function tibiaHttpBlockedCooldownMs(err: Error): number {
-  const base = workerAppConfig.bazaar.worker.httpBlockedCooldownMs
-  if (!err.message.includes('cloudflare_challenge')) {
-    return base
-  }
-  return Math.max(base, workerAppConfig.bazaar.worker.cloudflareChallengeCooldownMs)
-}
-
-/**
- * Bazaar 403/429 → {@link Worker.rateLimit} for {@link tibiaHttpBlockedCooldownMs}, then
- * `RateLimitError` so the job returns to wait until the limit window expires.
- * (The EMQ limiter alone only backs off ~`BAZAAR_EMQ_RATE_LIMIT_DURATION_MS`, not minutes.)
- */
 async function rethrowEmqRateLimitWhenTibiaBazaarBlocked(
   err: unknown,
   worker: Worker,
 ): Promise<never> {
-  if (!(err instanceof Error)) throw err
-  if (!TIBIA_BAZAAR_BLOCKED_STATUS_RE.test(err.message)) throw err
-  logTibiaOfficialBazaarHttpBlocked(err)
-  const cooldownMs = tibiaHttpBlockedCooldownMs(err)
+  const cooldownMs = classifyTibiaBazaarHttpBlocked(err)
+  if (cooldownMs == null) throw err
   if (cooldownMs > 0) {
-    console.warn(
-      `[tibia-true-face-worker] event=bazaar_http_blocked_cooldown ms=${String(cooldownMs)}`,
-    )
     await worker.rateLimit(cooldownMs)
   }
   const rateLimitErr = new RateLimitError()
@@ -63,9 +47,10 @@ async function rethrowEmqRateLimitWhenTibiaBazaarBlocked(
 
 /**
  * Tibia.com HTML scraping (character trade, kill statistics) via `@tibia-true-face/tibia-official`.
- * Bazaar poll flow follows exevo-pan timing: server-save / worlds preflight, list pages with
- * {@link bazaarListPageDelayMs}, then parse jobs only for ids not yet in DB at {@link bazaarDetailRequestDelayMs}.
- * Concurrency is fixed at 1 so poll, parse, and kill-stats never overlap.
+ * Bazaar poll enqueues staggered {@link tibiaOfficialTaskIdentifiers.bazaar.LIST_PAGE} jobs;
+ * each list page enqueues parse jobs for new ids. Pacing uses {@link bazaarListPageDelayMs},
+ * job `delay`, EMQ rate limiting, and 403/429 cooldowns.
+ * Concurrency defaults to 1 ({@link bazaarWorkerConcurrency}) so only one Tibia HTTP job runs at a time.
  */
 export async function startTibiaOfficialWorkerPool(args: {
   databaseUrl: string
@@ -95,7 +80,6 @@ export async function startTibiaOfficialWorkerPool(args: {
     ].join('|'),
     extra: {
       poll_repeat_every_ms: workerAppConfig.bazaar.poll.repeatEveryMs,
-      skip_past_backfill: workerAppConfig.bazaar.poll.skipPastBackfill,
       bazaar_list_delay_ms: bazaarListPageDelayMs(),
       bazaar_detail_delay_ms: bazaarDetailRequestDelayMs(),
       bazaar_fast_hour: bazaarScrapeFastHour(),
@@ -132,6 +116,17 @@ export async function startTibiaOfficialWorkerPool(args: {
       await withJobLogs('tibia-official', name, job, async () => {
         try {
           return await runPastPollJob(ctx, q)
+        } catch (e) {
+          await rethrowEmqRateLimitWhenTibiaBazaarBlocked(e, w)
+        }
+      })
+      return
+    }
+
+    if (name === tibiaOfficialTaskIdentifiers.bazaar.LIST_PAGE) {
+      await withJobLogs('tibia-official', name, job, async () => {
+        try {
+          return await runListPageJob(ctx, q, job.data as BazaarListPageJobPayload)
         } catch (e) {
           await rethrowEmqRateLimitWhenTibiaBazaarBlocked(e, w)
         }

@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'bun:test'
+import { getPublicWikiCatalog } from '../../../scrapers/tibia-wiki/src/publicCatalog.ts'
 import { extractAccountSetAchievementsFormHtml } from './extractAccountSetAchievementsForm'
 import { parseTibiaAchievementPaste } from './achievementPaste'
+import { resolveAchievementIdForAuctionTitle } from './catalog/achievementCatalogLookup'
 
 const accountFixturePath = join(
   import.meta.dir,
@@ -11,20 +13,23 @@ const accountFixturePath = join(
 
 describe('parseTibiaAchievementPaste — Tibia account “Display Character Achievements” HTML', () => {
   const raw = readFileSync(accountFixturePath, 'utf8')
+  const wiki = getPublicWikiCatalog()
 
   it('parses the saved account page (full document)', () => {
     expect(raw).toContain('Display Character Achievements')
 
-    const parsed = parseTibiaAchievementPaste(raw)
+    const parsed = parseTibiaAchievementPaste(raw, wiki)
     expect(parsed.mode).toBe('html')
     expect(parsed.catalog.length).toBe(473)
-    expect(parsed.earnedSlugs.length).toBe(378)
+    expect(parsed.earnedIds.length).toBe(378)
 
-    const friend = parsed.catalog.find((c) => c.slug === 'a_friend_in_need')
+    const friendId = resolveAchievementIdForAuctionTitle(wiki, 'A Friend in Need')
+    expect(friendId).toBeTruthy()
+    const friend = parsed.catalog.find((c) => c.achievementId === friendId)
     expect(friend?.displayName).toBe('A Friend in Need')
     expect(friend?.secret).toBe(true)
     expect(friend?.grade).toBe(1)
-    expect(parsed.earnedSlugs).toContain('a_friend_in_need')
+    expect(parsed.earnedIds).toContain(friendId)
   })
 
   it('matches the same result when only the setachievements form is pasted', () => {
@@ -32,10 +37,10 @@ describe('parseTibiaAchievementPaste — Tibia account “Display Character Achi
     expect(formOnly).not.toBeNull()
     expect(formOnly!.length).toBeGreaterThan(10_000)
 
-    const full = parseTibiaAchievementPaste(raw)
-    const narrow = parseTibiaAchievementPaste(formOnly!)
+    const full = parseTibiaAchievementPaste(raw, wiki)
+    const narrow = parseTibiaAchievementPaste(formOnly!, wiki)
     expect(narrow.mode).toBe('html')
     expect(narrow.catalog.length).toBe(full.catalog.length)
-    expect(narrow.earnedSlugs).toEqual(full.earnedSlugs)
+    expect(narrow.earnedIds).toEqual(full.earnedIds)
   })
 })

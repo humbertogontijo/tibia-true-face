@@ -20,7 +20,7 @@ import {
 import { AchievementSpoilerTooltip } from '@/components/achievement-spoiler-tooltip'
 import { PageHeader } from '@/components/page-header'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
-import { resolveAchievementCatalogEntry } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
+import { resolveAchievementCatalogEntryById } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
 import {
   Accordion,
   AccordionContent,
@@ -381,7 +381,7 @@ export function StatisticsHub({
                       </TableHeader>
                       <TableBody>
                         {catalogRows.map((row) => {
-                          const label = catalogDisplayName(row.slug)
+                          const label = row.name ?? catalogDisplayName(row.slug)
                           const nameContent = (
                             <span className="font-medium leading-snug">{label}</span>
                           )
@@ -391,7 +391,7 @@ export function StatisticsHub({
                                 {query.catalogDomain === 'achievement' ? (
                                   <AchievementSpoilerTooltip
                                     spoiler={
-                                      resolveAchievementCatalogEntry(wiki, row.slug)?.spoiler
+                                      resolveAchievementCatalogEntryById(wiki, row.slug)?.spoiler
                                     }
                                     triggerClassName="font-medium text-foreground border-muted-foreground/40"
                                   >

@@ -15,6 +15,9 @@ import {
   type ComparePageUrlState,
 } from './compare-url-state'
 import {
+  achievementAvailabilityAvailable,
+  achievementAvailabilityBlocked,
+  achievementAvailabilityUnlocked,
   bestiarySideToken,
   boolToYn,
   bosstiarySideToken,
@@ -23,6 +26,10 @@ import {
   ynYes,
 } from './compare-filter-keys'
 import { CompareColumnFilter } from './compare-column-filter'
+import {
+  AchievementAvailabilityLabel,
+  achievementAvailabilitySortRank,
+} from '@/components/achievement-availability-label'
 import {
   formatCharacterCompletenessPct,
   type AchievementCategory,
@@ -54,6 +61,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { AchievementSpoilerTooltip } from '@/components/achievement-spoiler-tooltip'
+import { AchievementGradeIcons } from '@/components/achievement-grade-icons'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
 import { formatPopulationPercent } from '@/lib/formatPopulationPct'
 import { CompareSortableHead } from './compare-sortable-head'
@@ -139,7 +147,7 @@ export function ComparePageInner() {
   const urlStateHydratedRef = useRef(false)
 
   /** Previous table order for stable tie-breaks when the primary sort key ties (sequential sorts compose like multi-sort). */
-  const achievementSlugKeyRef = useRef<string>('')
+  const achievementIdKeyRef = useRef<string>('')
   const achievementOrderRef = useRef<Map<string, number>>(new Map())
   const bestiarySlugKeyRef = useRef<string>('')
   const bestiaryOrderRef = useRef<Map<string, number>>(new Map())
@@ -150,6 +158,20 @@ export function ComparePageInner() {
 
   const achievementCategoryLabel = useCallback(
     (c: AchievementCategory) => t(`achCat.${c}` as never),
+    [t],
+  )
+
+  const achievementAvailabilityLabel = useCallback(
+    (a: 'unlocked' | 'available' | 'blocked') => {
+      switch (a) {
+        case 'unlocked':
+          return t('achAvailUnlocked')
+        case 'available':
+          return t('achAvailAvailable')
+        case 'blocked':
+          return t('achAvailBlocked')
+      }
+    },
     [t],
   )
 
@@ -266,7 +288,7 @@ export function ComparePageInner() {
     const sp = Object.fromEntries(searchParams.entries())
     if (compareUrlHasSortParams(sp)) return
     if (result.mode === 'solo') {
-      setAchievementSort({ column: 'populationPct', direction: 'desc' })
+      setAchievementSort({ column: 'coOccurrencePct', direction: 'desc' })
       setBestiarySort({ column: 'populationPct', direction: 'desc' })
       setBosstiarySort({ column: 'populationPct', direction: 'desc' })
       setQuestSort({ column: 'populationPct', direction: 'desc' })
@@ -290,7 +312,7 @@ export function ComparePageInner() {
     if (!result) return []
     const m = new Map<string, string>()
     for (const r of result.achievements.rows) {
-      if (!m.has(r.slug)) m.set(r.slug, r.displayName)
+      if (!m.has(r.achievementId)) m.set(r.achievementId, r.displayName)
     }
     return [...m.entries()]
       .sort((a, b) => sortByLocale(a[1], b[1]))
@@ -320,6 +342,27 @@ export function ComparePageInner() {
       .sort((a, b) => Number(a[0]) - Number(b[0]))
       .map(([value, label]) => ({ value, label }))
   }, [result])
+
+  const achievementCoOccurrenceFilterOptions = useMemo(() => {
+    if (!result) return []
+    const m = new Map<string, string>()
+    for (const r of result.achievements.rows) {
+      const tok = populationPctToken(r.coOccurrencePct)
+      if (!m.has(tok)) m.set(tok, formatPopulationPercent(r.coOccurrencePct))
+    }
+    return [...m.entries()]
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([value, label]) => ({ value, label }))
+  }, [result])
+
+  const achievementAvailabilityFilterOptions = useMemo(
+    () => [
+      { value: achievementAvailabilityUnlocked, label: t('achAvailUnlocked') },
+      { value: achievementAvailabilityAvailable, label: t('achAvailAvailable') },
+      { value: achievementAvailabilityBlocked, label: t('achAvailBlocked') },
+    ],
+    [t],
+  )
 
   const questNameFilterOptions = useMemo(() => {
     if (!result) return []
@@ -454,11 +497,14 @@ export function ComparePageInner() {
     if (!result) return []
     const fa = filters.achievements
     return result.achievements.rows.filter((r) => {
-      if (!passesIncluded(fa.slug, r.slug)) return false
+      if (!passesIncluded(fa.achievementId, r.achievementId)) return false
       if (!passesIncluded(fa.category, r.category)) return false
       if (!passesIncluded(fa.onA, boolToYn(r.onA))) return false
       if (!passesIncluded(fa.onB, boolToYn(r.onB))) return false
+      if (!passesIncluded(fa.availability, r.availability)) return false
       if (!passesIncluded(fa.populationPct, populationPctToken(r.populationPct))) return false
+      if (!passesIncluded(fa.coOccurrencePct, populationPctToken(r.coOccurrencePct)))
+        return false
       return true
     })
   }, [result, filters.achievements])
@@ -503,10 +549,10 @@ export function ComparePageInner() {
 
   const sortedAchievementRows = useMemo(() => {
     const rows = [...filteredAchievementRows]
-    const slugKey = rows.map((r) => r.slug).join('\0')
-    if (achievementSlugKeyRef.current !== slugKey) {
-      achievementSlugKeyRef.current = slugKey
-      achievementOrderRef.current = new Map(rows.map((r, i) => [r.slug, i]))
+    const slugKey = rows.map((r) => r.achievementId).join('\0')
+    if (achievementIdKeyRef.current !== slugKey) {
+      achievementIdKeyRef.current = slugKey
+      achievementOrderRef.current = new Map(rows.map((r, i) => [r.achievementId, i]))
     }
     const tieSlug = (sa: string, sb: string) => {
       const ia = achievementOrderRef.current.get(sa)
@@ -528,6 +574,9 @@ export function ComparePageInner() {
             achievementCategoryLabel(rb.category),
           )
           break
+        case 'grade':
+          cmp = (ra.grade ?? -1) - (rb.grade ?? -1)
+          break
         case 'points':
           cmp = (ra.points ?? -1) - (rb.points ?? -1)
           break
@@ -537,16 +586,24 @@ export function ComparePageInner() {
         case 'onB':
           cmp = +ra.onB - +rb.onB
           break
+        case 'availability':
+          cmp =
+            achievementAvailabilitySortRank(ra.availability) -
+            achievementAvailabilitySortRank(rb.availability)
+          break
         case 'populationPct':
           cmp = ra.populationPct - rb.populationPct
+          break
+        case 'coOccurrencePct':
+          cmp = ra.coOccurrencePct - rb.coOccurrencePct
           break
         default:
           break
       }
       if (cmp !== 0) return cmp * mul
-      return tieSlug(ra.slug, rb.slug)
+      return tieSlug(ra.achievementId, rb.achievementId)
     })
-    achievementOrderRef.current = new Map(rows.map((r, i) => [r.slug, i]))
+    achievementOrderRef.current = new Map(rows.map((r, i) => [r.achievementId, i]))
     return rows
   }, [filteredAchievementRows, achievementSort, achievementCategoryLabel])
 
@@ -835,17 +892,26 @@ export function ComparePageInner() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">{t('tabAchievements')}</CardTitle>
-                <CardDescription>
-                  {soloMode
-                    ? t('tabSummarySolo', {
-                        owned: result.achievements.totalA.toLocaleString(),
-                        total: result.achievements.rows.length.toLocaleString(),
-                      })
-                    : t('tabSummary', {
-                        a: result.achievements.totalA.toLocaleString(),
-                        b: result.achievements.totalB.toLocaleString(),
-                        both: result.achievements.both.length.toLocaleString(),
-                      })}
+                <CardDescription className="space-y-1">
+                  <span>
+                    {soloMode
+                      ? t('tabSummarySolo', {
+                          owned: result.achievements.totalA.toLocaleString(),
+                          total: result.achievements.rows.length.toLocaleString(),
+                        })
+                      : t('tabSummary', {
+                          a: result.achievements.totalA.toLocaleString(),
+                          b: result.achievements.totalB.toLocaleString(),
+                          both: result.achievements.both.length.toLocaleString(),
+                        })}
+                  </span>
+                  <span className="block text-xs">
+                    {t('cohortSummary', {
+                      count: result.achievements.cohortSize.toLocaleString(),
+                      overlap: result.achievements.cohortMinOverlap.toLocaleString(),
+                      total: result.achievements.totalA.toLocaleString(),
+                    })}
+                  </span>
                 </CardDescription>
               </CardHeader>
               <div className="w-full overflow-x-auto">
@@ -863,12 +929,12 @@ export function ComparePageInner() {
                           <CompareColumnFilter
                             columnLabel={t('colName')}
                             options={achievementNameFilterOptions}
-                            included={filters.achievements.slug}
+                            included={filters.achievements.achievementId}
                             onIncludedChange={(next) =>
                               setFilters((f) => {
                                 const achievements = { ...f.achievements }
-                                if (next === undefined) delete achievements.slug
-                                else achievements.slug = next
+                                if (next === undefined) delete achievements.achievementId
+                                else achievements.achievementId = next
                                 return { ...f, achievements }
                               })
                             }
@@ -899,6 +965,15 @@ export function ComparePageInner() {
                         }
                       />
                       <CompareSortableHead
+                        column="grade"
+                        sortKey={achievementSort.column}
+                        direction={achievementSort.direction}
+                        onSort={toggleAchievementSort}
+                        label={t('colGrade')}
+                        className="w-24"
+                        align="center"
+                      />
+                      <CompareSortableHead
                         column="points"
                         sortKey={achievementSort.column}
                         direction={achievementSort.direction}
@@ -908,23 +983,23 @@ export function ComparePageInner() {
                         align="end"
                       />
                       <CompareSortableHead
-                        column="onA"
+                        column="availability"
                         sortKey={achievementSort.column}
                         direction={achievementSort.direction}
                         onSort={toggleAchievementSort}
-                        label={labelA}
-                        className="w-24"
+                        label={t('colAvailability')}
+                        className="w-28"
                         align="center"
                         columnFilter={
                           <CompareColumnFilter
-                            columnLabel={labelA}
-                            options={ynFilterOptions}
-                            included={filters.achievements.onA}
+                            columnLabel={t('colAvailability')}
+                            options={achievementAvailabilityFilterOptions}
+                            included={filters.achievements.availability}
                             onIncludedChange={(next) =>
                               setFilters((f) => {
                                 const achievements = { ...f.achievements }
-                                if (next === undefined) delete achievements.onA
-                                else achievements.onA = next
+                                if (next === undefined) delete achievements.availability
+                                else achievements.availability = next
                                 return { ...f, achievements }
                               })
                             }
@@ -932,6 +1007,33 @@ export function ComparePageInner() {
                           />
                         }
                       />
+                      {!soloMode ? (
+                        <CompareSortableHead
+                          column="onA"
+                          sortKey={achievementSort.column}
+                          direction={achievementSort.direction}
+                          onSort={toggleAchievementSort}
+                          label={labelA}
+                          className="w-24"
+                          align="center"
+                          columnFilter={
+                            <CompareColumnFilter
+                              columnLabel={labelA}
+                              options={ynFilterOptions}
+                              included={filters.achievements.onA}
+                              onIncludedChange={(next) =>
+                                setFilters((f) => {
+                                  const achievements = { ...f.achievements }
+                                  if (next === undefined) delete achievements.onA
+                                  else achievements.onA = next
+                                  return { ...f, achievements }
+                                })
+                              }
+                              align="center"
+                            />
+                          }
+                        />
+                      ) : null}
                       {!soloMode ? (
                         <CompareSortableHead
                           column="onB"
@@ -959,6 +1061,31 @@ export function ComparePageInner() {
                           }
                         />
                       ) : null}
+                      <CompareSortableHead
+                        column="coOccurrencePct"
+                        sortKey={achievementSort.column}
+                        direction={achievementSort.direction}
+                        onSort={toggleAchievementSort}
+                        label={t('colCoOccurrencePct')}
+                        className="w-28"
+                        align="end"
+                        columnFilter={
+                          <CompareColumnFilter
+                            columnLabel={t('colCoOccurrencePct')}
+                            options={achievementCoOccurrenceFilterOptions}
+                            included={filters.achievements.coOccurrencePct}
+                            onIncludedChange={(next) =>
+                              setFilters((f) => {
+                                const achievements = { ...f.achievements }
+                                if (next === undefined) delete achievements.coOccurrencePct
+                                else achievements.coOccurrencePct = next
+                                return { ...f, achievements }
+                              })
+                            }
+                            align="end"
+                          />
+                        }
+                      />
                       <CompareSortableHead
                         column="populationPct"
                         sortKey={achievementSort.column}
@@ -988,7 +1115,7 @@ export function ComparePageInner() {
                   </TableHeader>
                   <TableBody>
                     {sortedAchievementRows.map((r) => (
-                      <TableRow key={r.slug}>
+                      <TableRow key={r.achievementId}>
                         <TableCell>
                           <AchievementSpoilerTooltip
                             spoiler={r.spoiler}
@@ -1000,17 +1127,33 @@ export function ComparePageInner() {
                         <TableCell className="text-sm text-muted-foreground">
                           {achievementCategoryLabel(r.category)}
                         </TableCell>
+                        <TableCell className="text-center">
+                          <AchievementGradeIcons grade={r.grade} />
+                        </TableCell>
                         <TableCell className="text-end tabular-nums text-muted-foreground">
                           {r.points ?? t('markDash')}
                         </TableCell>
-                        <TableCell className="text-center text-lg">
-                          {r.onA ? t('markYes') : t('markNo')}
+                        <TableCell className="text-center">
+                          <AchievementAvailabilityLabel
+                            availability={r.availability}
+                            unlockedLabel={achievementAvailabilityLabel('unlocked')}
+                            availableLabel={achievementAvailabilityLabel('available')}
+                            blockedLabel={achievementAvailabilityLabel('blocked')}
+                          />
                         </TableCell>
+                        {!soloMode ? (
+                          <TableCell className="text-center text-lg">
+                            {r.onA ? t('markYes') : t('markNo')}
+                          </TableCell>
+                        ) : null}
                         {!soloMode ? (
                           <TableCell className="text-center text-lg">
                             {r.onB ? t('markYes') : t('markNo')}
                           </TableCell>
                         ) : null}
+                        <TableCell className="text-end tabular-nums text-muted-foreground">
+                          {formatPopulationPercent(r.coOccurrencePct)}
+                        </TableCell>
                         <TableCell className="text-end tabular-nums text-muted-foreground">
                           {formatPopulationPercent(r.populationPct)}
                         </TableCell>

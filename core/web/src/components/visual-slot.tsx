@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { Card } from './ui/card'
 
 export type VisualSlotProps = {
   children?: ReactNode
@@ -9,16 +8,17 @@ export type VisualSlotProps = {
 
 /**
  * Bordered inset surface for pixel sprites (outfit preview, bazaar featured items, etc.).
+ * `--visual-slot` is mixed from `--card` toward white so slots read lighter than outer panels.
  */
 export function VisualSlot({ children, className }: VisualSlotProps) {
   return (
-    <Card
+    <div
       className={cn(
-        'relative overflow-hidden bg-muted',
+        'relative overflow-hidden rounded-xl border border-border bg-visual-slot text-visual-slot-foreground',
         className,
       )}
     >
       {children}
-    </Card>
+    </div>
   )
 }
