@@ -280,6 +280,17 @@ function CharacterCardShell({
   const isAccount = variant === 'account'
   const isBazaar = variant === 'bazaar'
 
+  const menuSlot = menu ? (
+    <div
+      data-character-card-menu
+      className="pointer-events-auto absolute end-2 top-2 z-30"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      {menu}
+    </div>
+  ) : null
+
   const card = (
     <Card
       className={cn(
@@ -308,15 +319,7 @@ function CharacterCardShell({
           : undefined
       }
     >
-      {menu ? (
-        <div
-          data-character-card-menu
-          className="pointer-events-auto absolute end-2 top-2 z-30"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {menu}
-        </div>
-      ) : null}
+      {!isAccount ? menuSlot : null}
       <CardContent
         className={cn(
           'p-0',
@@ -337,13 +340,16 @@ function CharacterCardShell({
 
   if (isAccount) {
     return (
-      <Link
-        href={publicCharacterPath(character.id)}
-        className="block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        aria-label={tProfile('viewAccountCardA11y', { name: character.name })}
-      >
-        {card}
-      </Link>
+      <div className="relative block rounded-sm">
+        {menuSlot}
+        <Link
+          href={publicCharacterPath(character.id)}
+          className="block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          aria-label={tProfile('viewAccountCardA11y', { name: character.name })}
+        >
+          {card}
+        </Link>
+      </div>
     )
   }
 

@@ -20,6 +20,13 @@ export {
   fetchWorldsFromTibiaData,
 } from './worlds'
 export type {
+  TibiaDataHighscoreEntry,
+  TibiaDataHighscorePageMeta,
+  TibiaDataHighscoresPayload,
+  TibiaDataHighscoresResponse,
+} from './highscores'
+export { fetchHighscoresFromTibiaData } from './highscores'
+export type {
   BazaarTransferTypeFilter,
   WorldMeta,
 } from './worldsIndex'

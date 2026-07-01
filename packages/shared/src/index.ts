@@ -40,6 +40,17 @@ export {
   type AchievementExclusiveGroupIndex,
 } from './catalog/achievementExclusiveGroups'
 export {
+  achievementAvailabilityDetailForId,
+  achievementSlugForId,
+  type AchievementAvailabilityContext,
+  type AchievementAvailabilityDetail,
+} from './catalog/achievementAvailabilityEnrichment'
+export {
+  questSeasonality,
+  toIsoDateOnly,
+  type QuestSeasonality,
+} from './catalog/questSeasonality'
+export {
   OUTFIT_FULL_ADDON_TIER,
   buildAchievementCompendiumLinkMaps,
   isOutfitFullAddonFilterKey,
@@ -48,6 +59,22 @@ export {
   syncCompendiumOnMountIdsChange,
   type AchievementCompendiumLinkMaps,
 } from './catalog/achievementCompendiumLinks'
+export {
+  buildAchievementQuestLinkMaps,
+  buildQuestPageTitleIndex,
+  categoryFromLinkedQuests,
+  linkedQuestSlugsForAchievement,
+  observerTitleForQuest,
+  observerTitleForQuestSlug,
+  resolveQuestSlugFromWikiPageTitle,
+  type AchievementQuestLinkMaps,
+} from './catalog/achievementQuestLinks'
+export {
+  extractWikiLinkPages,
+  normalizeWikiTooltipText,
+  parseWikiSpoilerSegments,
+  type WikiSpoilerSegment,
+} from './wikiMarkup'
 export {
   displayNameForRarityCatalogEntry,
 } from './catalog/rarityCatalogDisplayName'

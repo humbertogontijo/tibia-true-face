@@ -17,6 +17,8 @@ import {
 import {
   achievementAvailabilityAvailable,
   achievementAvailabilityBlocked,
+  achievementAvailabilityMwcInactive,
+  achievementAvailabilitySeasonal,
   achievementAvailabilityUnlocked,
   bestiarySideToken,
   boolToYn,
@@ -162,7 +164,7 @@ export function ComparePageInner() {
   )
 
   const achievementAvailabilityLabel = useCallback(
-    (a: 'unlocked' | 'available' | 'blocked') => {
+    (a: 'unlocked' | 'available' | 'blocked' | 'seasonal' | 'mwc_inactive') => {
       switch (a) {
         case 'unlocked':
           return t('achAvailUnlocked')
@@ -170,6 +172,10 @@ export function ComparePageInner() {
           return t('achAvailAvailable')
         case 'blocked':
           return t('achAvailBlocked')
+        case 'seasonal':
+          return t('achAvailSeasonal')
+        case 'mwc_inactive':
+          return t('achAvailMwcInactive')
       }
     },
     [t],
@@ -359,6 +365,8 @@ export function ComparePageInner() {
     () => [
       { value: achievementAvailabilityUnlocked, label: t('achAvailUnlocked') },
       { value: achievementAvailabilityAvailable, label: t('achAvailAvailable') },
+      { value: achievementAvailabilitySeasonal, label: t('achAvailSeasonal') },
+      { value: achievementAvailabilityMwcInactive, label: t('achAvailMwcInactive') },
       { value: achievementAvailabilityBlocked, label: t('achAvailBlocked') },
     ],
     [t],
@@ -1139,6 +1147,11 @@ export function ComparePageInner() {
                             unlockedLabel={achievementAvailabilityLabel('unlocked')}
                             availableLabel={achievementAvailabilityLabel('available')}
                             blockedLabel={achievementAvailabilityLabel('blocked')}
+                            seasonalLabel={achievementAvailabilityLabel('seasonal')}
+                            mwcInactiveLabel={achievementAvailabilityLabel('mwc_inactive')}
+                            availableFrom={r.availableFrom}
+                            mwcTitle={r.mwcTitle}
+                            questTimeRaw={r.questTimeRaw}
                           />
                         </TableCell>
                         {!soloMode ? (

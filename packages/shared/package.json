@@ -12,7 +12,8 @@
     "./catalog/questCatalogLookup": "./src/catalog/questCatalogLookup.ts",
     "./snowflake": "./src/snowflake.ts",
     "./snowflakeCodec": "./src/snowflakeCodec.ts",
-    "./tibia": "./src/tibia.ts"
+    "./tibia": "./src/tibia.ts",
+    "./wikiMarkup": "./src/wikiMarkup.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

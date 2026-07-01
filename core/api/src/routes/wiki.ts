@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { buildAchievementCompendiumLinkMaps } from '@tibia-true-face/shared'
+import { buildAchievementCompendiumLinkMaps, buildAchievementQuestLinkMaps } from '@tibia-true-face/shared'
 import {
   getPublicWikiCatalog,
   getPublicWikiCatalogLite,
@@ -53,12 +53,15 @@ wikiRoutes.get('/wiki/catalog/lite', (c) => {
 wikiRoutes.get('/wiki/compendium-links', (c) => {
   const catalog = getPublicWikiCatalogLite()
   const maps = buildAchievementCompendiumLinkMaps(catalog)
+  const questMaps = buildAchievementQuestLinkMaps(catalog)
   c.header('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400')
   return c.json({
     outfitFullKeyToAchievementId: Object.fromEntries(maps.outfitFullKeyToAchievementId),
     achievementIdToOutfitFullKeys: Object.fromEntries(maps.achievementIdToOutfitFullKeys),
     mountIdToAchievementId: Object.fromEntries(maps.mountIdToAchievementId),
     achievementIdToMountIds: Object.fromEntries(maps.achievementIdToMountIds),
+    achievementIdToQuestSlugs: Object.fromEntries(questMaps.achievementIdToQuestSlugs),
+    questSlugToAchievementIds: Object.fromEntries(questMaps.questSlugToAchievementIds),
   })
 })
 

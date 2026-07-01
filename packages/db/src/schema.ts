@@ -482,6 +482,17 @@ export const bossAppearanceState = pgTable(
   (t) => [index('boss_appearance_state_updated_at_idx').on(t.updatedAt)],
 )
 
+/** Per-world active mini world change titles from Tibia Observer (server save snapshot). */
+export const miniWorldChangeState = pgTable(
+  'mini_world_change_state',
+  {
+    worldName: text('world_name').primaryKey(),
+    activeTitles: jsonb('active_titles').$type<string[]>().notNull(),
+    observedAt: timestamp('observed_at', { mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [index('mini_world_change_state_observed_at_idx').on(t.observedAt)],
+)
+
 /** TibiaWiki `achievement` domain (columns mirror {@link AchievementCatalogEntry}; unmapped keys in `extra`). */
 export const achievement = pgTable('achievement', {
   slug: text('slug').primaryKey(),

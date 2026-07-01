@@ -3,6 +3,8 @@ import {
   inferAchievementCategory,
   normalizeAchievementTitleForSlug,
   correctedAchievementPoints,
+  buildAchievementQuestLinkMaps,
+  categoryFromLinkedQuests,
 } from '@tibia-true-face/shared'
 import { achievementSlugForStorage } from './slug'
 import type {
@@ -65,6 +67,7 @@ function parseAchievement(raw: Record<string, unknown>): AchievementCatalogEntry
     secret: secretRaw === 'yes' || secretRaw === true,
     description,
     spoiler,
+    relatedpages,
     category,
   }
 }
@@ -109,6 +112,8 @@ function parseQuest(raw: Record<string, unknown>): QuestCatalogEntry | null {
     type: strOrNull(raw.type),
     aka: strOrNull(raw.aka),
     implemented: strOrNull(raw.implemented),
+    time: strOrNull(raw.time),
+    timealloc: strOrNull(raw.timealloc),
   }
 }
 
@@ -320,6 +325,15 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
   const quests = dedupeBySlug(questsScratch, (r) => r.slug).sort((a, b) =>
     a.name.localeCompare(b.name),
   )
+
+  const questLinkMaps = buildAchievementQuestLinkMaps({ achievements, quests })
+  for (const ach of achievements) {
+    const id = ach.achievementId?.trim()
+    if (!id) continue
+    const linked = questLinkMaps.achievementIdToQuestSlugs.get(id)
+    if (!linked?.length) continue
+    ach.category = categoryFromLinkedQuests(linked, { quests }, ach.category)
+  }
 
   const achievementBySlug = new Map<string, AchievementCatalogEntry>()
   for (const a of achievements) achievementBySlug.set(a.slug, a)

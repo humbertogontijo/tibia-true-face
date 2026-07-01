@@ -14,6 +14,8 @@ export type AchievementCatalogEntry = {
   description: string | null
   /** How to obtain; may contain wiki link markup `[[Page]]` / `[[Page|Label]]`. */
   spoiler: string | null
+  /** TibiaWiki related pages; may contain quest/world-change links. */
+  relatedpages: string | null
   /** Inferred from wiki text; heuristic only. */
   category: AchievementCategory
 }
@@ -80,6 +82,10 @@ export type QuestCatalogEntry = {
   type: string | null
   aka: string | null
   implemented: string | null
+  /** TibiaWiki active window (seasonal / recurring availability). */
+  time: string | null
+  /** TibiaWiki estimated completion time (not used for availability). */
+  timealloc: string | null
 }
 
 /**

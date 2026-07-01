@@ -168,3 +168,18 @@ export function buildBossChancesSchedulerTemplate(): EmqJobSchedulerTemplate {
     },
   }
 }
+
+/** Tibia Observer MWC poll — every 5 minutes when token is configured. */
+export function buildObserverMwcSchedulerTemplate(): EmqJobSchedulerTemplate {
+  return {
+    task: tibiaOfficialTaskIdentifiers.observer.MWC_SYNC,
+    every: 5 * 60 * 1000,
+    identifier: 'observer_mwc_sync_every',
+    options: {
+      backfillPeriod: 0,
+      queueName: tibiaOfficialQueueName,
+      maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
+      priority: tibiaOfficialJobPriority.observer.MWC_SYNC,
+    },
+  }
+}

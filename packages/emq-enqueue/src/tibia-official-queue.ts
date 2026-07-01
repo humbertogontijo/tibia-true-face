@@ -15,6 +15,10 @@ export const tibiaOfficialTaskIdentifiers = {
     /** Boss chances crawl; was `tibia_data_killstatistics`. */
     REBUILD: 'bazaar_kill_statistics',
   },
+  observer: {
+    /** Tibia Observer mini world change sync. */
+    MWC_SYNC: 'observer_mwc_sync',
+  },
 } as const
 
 /** Smaller priority value runs first (elephantmq: 0 = highest priority). */
@@ -30,6 +34,9 @@ export const tibiaOfficialJobPriority = {
   },
   killStatistics: {
     REBUILD: 5,
+  },
+  observer: {
+    MWC_SYNC: 6,
   },
 } as const
 

@@ -110,4 +110,8 @@ export const workerAppConfig = {
     skipBootstrap: optionalEnvFlag('BOSS_CHANCES_SKIP_BOOTSTRAP'),
     httpDelayMs: optionalEnvPositiveInt('BOSS_CHANCES_HTTP_DELAY_MS', 1500),
   },
+
+  observer: {
+    skipBootstrap: optionalEnvFlag('OBSERVER_MWC_SKIP_BOOTSTRAP'),
+  },
 } as const

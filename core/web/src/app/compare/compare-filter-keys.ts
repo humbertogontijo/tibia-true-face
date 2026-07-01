@@ -28,3 +28,5 @@ export function boolToYn(v: boolean): string {
 export const achievementAvailabilityUnlocked = 'unlocked'
 export const achievementAvailabilityAvailable = 'available'
 export const achievementAvailabilityBlocked = 'blocked'
+export const achievementAvailabilitySeasonal = 'seasonal'
+export const achievementAvailabilityMwcInactive = 'mwc_inactive'

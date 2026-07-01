@@ -57,7 +57,12 @@ export const ACHIEVEMENT_EXCLUSIVE_GROUPS: readonly AchievementExclusiveGroup[] 
   },
 ] as const
 
-export type AchievementAvailability = 'unlocked' | 'available' | 'blocked'
+export type AchievementAvailability =
+  | 'unlocked'
+  | 'available'
+  | 'blocked'
+  | 'seasonal'
+  | 'mwc_inactive'
 
 export type AchievementExclusiveGroupIndex = {
   slugToGroupId: ReadonlyMap<string, string>

@@ -35,6 +35,10 @@ export {
   type AchievementCooccurrenceResult,
 } from './achievementCooccurrence'
 export {
+  getActiveMwcTitlesForWorld,
+  getAllMiniWorldChangeStates,
+} from './miniWorldChangeState'
+export {
   getRarityCatalogPctsForMetric,
   rebuildRarityCatalog,
   liveAchievementHolderCountsBySlug,

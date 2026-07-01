@@ -465,8 +465,12 @@ charactersRoutes.get('/characters/:id/compare', async (c) => {
   try {
     const result = await compareCharacterWithCatalog(db, id)
     return c.json(result)
-  } catch {
-    return c.json({ error: 'invalid_id' }, 400)
+  } catch (e) {
+    if (e instanceof Error && e.message === 'invalid_id') {
+      return c.json({ error: 'invalid_id' }, 400)
+    }
+    console.error('[compare]', e)
+    return c.json({ error: 'compare_failed' }, 500)
   }
 })
 
@@ -476,8 +480,12 @@ charactersRoutes.get('/characters/:id/compare/:otherId', async (c) => {
   try {
     const result = await compareCharacters(db, a, b)
     return c.json(result)
-  } catch {
-    return c.json({ error: 'invalid_id' }, 400)
+  } catch (e) {
+    if (e instanceof Error && e.message === 'invalid_id') {
+      return c.json({ error: 'invalid_id' }, 400)
+    }
+    console.error('[compare]', e)
+    return c.json({ error: 'compare_failed' }, 500)
   }
 })
 

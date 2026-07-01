@@ -1,6 +1,7 @@
 import { and, count, eq, inArray } from 'drizzle-orm'
 import {
   getAchievementCooccurrencePcts,
+  getActiveMwcTitlesForWorld,
   getEffectiveAchievementIds,
   getEffectiveBestiaryProgress,
   getEffectiveBosstiaryProgress,
@@ -27,7 +28,8 @@ import {
   mergeCharacterProvenance,
   type AchievementCategory,
   type AchievementAvailability,
-  achievementAvailabilityForId,
+  achievementAvailabilityDetailForId,
+  buildAchievementQuestLinkMaps,
   type BestiaryProgress,
   type BosstiaryProgress,
   mergeBestiaryProgress,
@@ -497,20 +499,29 @@ export type CompareAchievementRow = CompareAchievementRowBase & {
   points: number | null
   grade: number | null
   coOccurrencePct: number
-  /** Curated exclusive-group availability for Character A (not from user paste). */
   availability: AchievementAvailability
+  availableFrom: string | null
+  availableUntil: string | null
+  linkedQuestSlugs: string[]
+  mwcTitle: string | null
+  questTimeRaw: string | null
 }
 
 async function enrichCompareAchievementRows(
   db: Db,
   subjectAchievements: Set<string>,
   rows: CompareAchievementRowBase[],
+  options?: { world?: string | null },
 ): Promise<{
   rows: CompareAchievementRow[]
   cohortSize: number
   cohortMinOverlap: number
 }> {
   const wiki = getPublicWikiCatalog()
+  const questLinks = buildAchievementQuestLinkMaps(wiki)
+  const activeMwcTitlesLower =
+    options?.world != null ? await getActiveMwcTitlesForWorld(db, options.world) : null
+
   const candidateIds = rows.map((r) => r.achievementId)
   const { cohortSize, cohortMinOverlap, bySlug } = await getAchievementCooccurrencePcts(
     db,
@@ -522,6 +533,12 @@ async function enrichCompareAchievementRows(
     cohortMinOverlap,
     rows: rows.map((r) => {
       const entry = resolveAchievementCatalogEntryById(wiki, r.achievementId)
+      const detail = achievementAvailabilityDetailForId(subjectAchievements, r.achievementId, {
+        catalog: wiki,
+        questLinks,
+        activeMwcTitlesLower,
+        world: options?.world ?? null,
+      })
       return {
         ...r,
         displayName: entry?.name ?? r.achievementId,
@@ -530,7 +547,12 @@ async function enrichCompareAchievementRows(
         points: entry?.points ?? null,
         grade: entry?.grade ?? null,
         coOccurrencePct: bySlug.get(r.achievementId) ?? 0,
-        availability: achievementAvailabilityForId(subjectAchievements, r.achievementId, wiki),
+        availability: detail.availability,
+        availableFrom: detail.availableFrom,
+        availableUntil: detail.availableUntil,
+        linkedQuestSlugs: [...detail.linkedQuestSlugs],
+        mwcTitle: detail.mwcTitle,
+        questTimeRaw: detail.questTimeRaw,
       }
     }),
   }
@@ -707,6 +729,7 @@ export async function compareCharacters(
     db,
     setAchA,
     achRowBases,
+    { world: sideA.world },
   )
 
   const bestRows = [...new Set([...setBestA, ...setBestB])]
@@ -895,6 +918,7 @@ export async function compareCharacterWithCatalog(
     db,
     setAchA,
     achRowBases,
+    { world: sideA.world },
   )
 
   const questSeen = new Set<string>()

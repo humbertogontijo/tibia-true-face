@@ -15,9 +15,11 @@
     "generate:assets": "bun --bun turbo run generate --filter=web",
     "typecheck": "bun --bun turbo run typecheck --filter=api --filter=fullstack --filter=@tibia-true-face/core-web-next --filter=web --filter=@tibia-true-face/app-worker --filter=@tibia-true-face/db --filter=@tibia-true-face/shared --filter=@tibia-true-face/tibia-official --filter=@tibia-true-face/worker --filter=@tibia-true-face/emq-enqueue && tsc --noEmit -p scrapers/tibia-wiki && tsc --noEmit -p packages/tibia-assets && tsc --noEmit -p scrapers/tibia-data && tsc --noEmit -p scrapers/tibia-official",
     "test": "bun --bun turbo run test --filter=@tibia-true-face/shared --filter=@tibia-true-face/tibia-official --filter=@tibia-true-face/tibia-data --filter=web --filter=api --filter=@tibia-true-face/tibia-wiki",
-    "knip": "knip --exclude exports,types,nsExports,classMembers,enumMembers,catalog --no-config-hints"
+    "knip": "knip --exclude exports,types,nsExports,classMembers,enumMembers,catalog --no-config-hints",
+    "buddy-candidates": "bun run scripts/buddy-candidates.ts"
   },
   "devDependencies": {
+    "@tibia-true-face/tibia-data": "workspace:*",
     "knip": "5",
     "turbo": "^2.5.4",
     "typescript": "6.0.3"

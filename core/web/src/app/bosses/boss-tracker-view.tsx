@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { Pin, RefreshCw } from 'lucide-react'
+import { BossCheckTimers } from './boss-check-timers'
 
 const PIN_KEY = 'tibiaTrueFace:bosses:pinned'
 
@@ -181,6 +182,8 @@ export function BossTrackerView({ world, initialChances, worlds }: Props) {
           </Button>
         </div>
       </div>
+
+      <BossCheckTimers />
 
       {chances.bosses.length > 0 && (
         <section className="space-y-2">

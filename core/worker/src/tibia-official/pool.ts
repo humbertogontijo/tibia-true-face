@@ -19,11 +19,12 @@ import {
 } from '@tibia-true-face/emq-enqueue'
 import type { WorkerJobContext } from '../emq/context'
 import { logWorkerStart, withJobLogs } from '../emq/worker-log'
-import { buildBazaarPollSchedulerTemplate, buildBossChancesSchedulerTemplate } from '../emq/job-scheduler-templates'
+import { buildBazaarPollSchedulerTemplate, buildBossChancesSchedulerTemplate, buildObserverMwcSchedulerTemplate } from '../emq/job-scheduler-templates'
 import { registerJobSchedulers } from '../emq/register-job-schedulers'
 import { bazaarWorkerConcurrency } from '../emq/worker-concurrency'
 import { superviseWorker } from '../worker-supervisor'
 import { runBossChancesRebuildJob } from './jobs/kill-statistics-rebuild'
+import { runMiniWorldChangeSyncJob } from './jobs/mini-world-change-sync'
 import { runListPageJob } from './jobs/list-page'
 import { runPastPollJob } from './jobs/past-poll'
 import { runParseJob } from './jobs/parse'
@@ -67,6 +68,9 @@ export async function startTibiaOfficialWorkerPool(args: {
   if (!workerAppConfig.bossChances.skipBootstrap) {
     schedulers.push(buildBossChancesSchedulerTemplate())
   }
+  if (!workerAppConfig.observer.skipBootstrap && process.env.OBSERVER_BEARER_TOKEN?.trim()) {
+    schedulers.push(buildObserverMwcSchedulerTemplate())
+  }
 
   logWorkerStart({
     worker: 'tibia-official',
@@ -77,6 +81,9 @@ export async function startTibiaOfficialWorkerPool(args: {
       ...(workerAppConfig.bossChances.skipBootstrap
         ? []
         : [tibiaOfficialTaskIdentifiers.killStatistics.REBUILD]),
+      ...(workerAppConfig.observer.skipBootstrap || !process.env.OBSERVER_BEARER_TOKEN?.trim()
+        ? []
+        : [tibiaOfficialTaskIdentifiers.observer.MWC_SYNC]),
     ].join('|'),
     extra: {
       poll_repeat_every_ms: workerAppConfig.bazaar.poll.repeatEveryMs,
@@ -152,6 +159,13 @@ export async function startTibiaOfficialWorkerPool(args: {
         } catch (e) {
           await rethrowEmqRateLimitWhenTibiaBazaarBlocked(e, w)
         }
+      })
+      return
+    }
+
+    if (name === tibiaOfficialTaskIdentifiers.observer.MWC_SYNC) {
+      await withJobLogs('tibia-official', name, job, async () => {
+        return await runMiniWorldChangeSyncJob(db)
       })
       return
     }

@@ -21,6 +21,8 @@ const iceIslandsQuest: QuestCatalogEntry = {
   type: null,
   aka: null,
   implemented: null,
+  time: null,
+  timealloc: null,
 }
 
 describe('wikiQuestStorageKeys', () => {

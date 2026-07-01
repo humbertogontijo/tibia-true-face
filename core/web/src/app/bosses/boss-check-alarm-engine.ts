@@ -1,0 +1,208 @@
+import { bossCheckListHorizonMs, formatServerBootTime, type ServerBootTime } from '@tibia-true-face/shared'
+import {
+  ensureBossCheckAlarmBuffer,
+  type BossCheckAlarmRepeats,
+  type BossCheckAlarmSound,
+} from './boss-check-alarm'
+import {
+  isBossCheckAlarmFired,
+  loadFiredBossCheckAlarms,
+  markBossCheckAlarmFired,
+  type BossCheckAlarmEvent,
+} from './boss-check-alarm-store'
+import {
+  listDueBossCheckAlarms,
+  listUpcomingBossCheckAlarms,
+  nextBossCheckAlarmAtMs,
+} from './boss-check-alarm-schedule'
+import {
+  clearBossCheckAudioSchedule,
+  resetBossCheckAudioStream,
+  startBossCheckAudioStream,
+  stopBossCheckAudioStream,
+  syncBossCheckAudioStream,
+} from './boss-check-audio-stream'
+
+export type BossCheckAlarmEngineConfig = {
+  bootTime: ServerBootTime
+  enabledBossIds: ReadonlySet<string>
+  activeQuestSlugs: ReadonlySet<string>
+  sound: BossCheckAlarmSound
+  volume: number
+  repeats: BossCheckAlarmRepeats
+}
+
+const POLL_MS = 1000
+const MAX_TIMEOUT_MS = 2_147_483_647
+
+export class BossCheckAlarmEngine {
+  private config: BossCheckAlarmEngineConfig | null = null
+  private pollId: number | null = null
+  private timeoutId: number | null = null
+  private running = false
+  private lastBootKey = ''
+  private lastScheduleKey = ''
+  private syncGeneration = 0
+
+  start(config: BossCheckAlarmEngineConfig) {
+    this.config = config
+    if (this.running) {
+      this.reschedule()
+      return
+    }
+
+    this.running = true
+    this.bindLifecycle()
+    this.pollId = window.setInterval(() => {
+      this.tick(Date.now())
+    }, POLL_MS)
+    this.tick(Date.now())
+    this.reschedule()
+  }
+
+  stop() {
+    this.running = false
+    this.config = null
+    this.lastBootKey = ''
+    this.lastScheduleKey = ''
+    this.syncGeneration = 0
+    stopBossCheckAudioStream()
+    if (this.pollId != null) {
+      window.clearInterval(this.pollId)
+      this.pollId = null
+    }
+    if (this.timeoutId != null) {
+      window.clearTimeout(this.timeoutId)
+      this.timeoutId = null
+    }
+    this.unbindLifecycle()
+  }
+
+  private bindLifecycle() {
+    document.addEventListener('visibilitychange', this.onLifecycle)
+    window.addEventListener('focus', this.onLifecycle)
+    window.addEventListener('pageshow', this.onLifecycle)
+  }
+
+  private unbindLifecycle() {
+    document.removeEventListener('visibilitychange', this.onLifecycle)
+    window.removeEventListener('focus', this.onLifecycle)
+    window.removeEventListener('pageshow', this.onLifecycle)
+  }
+
+  private onLifecycle = () => {
+    this.tick(Date.now())
+    this.reschedule()
+  }
+
+  private scheduleKey(config: BossCheckAlarmEngineConfig): string {
+    return `${config.sound}:${config.volume}:${config.repeats}`
+  }
+
+  private syncAudioStream() {
+    const config = this.config
+    if (!config || config.enabledBossIds.size === 0) {
+      stopBossCheckAudioStream()
+      return
+    }
+
+    const bootKey = formatServerBootTime(config.bootTime)
+    if (bootKey !== this.lastBootKey) {
+      resetBossCheckAudioStream()
+      this.lastBootKey = bootKey
+      this.lastScheduleKey = ''
+    }
+
+    const scheduleKey = this.scheduleKey(config)
+    if (scheduleKey !== this.lastScheduleKey) {
+      clearBossCheckAudioSchedule()
+      this.lastScheduleKey = scheduleKey
+    }
+
+    startBossCheckAudioStream()
+
+    const generation = ++this.syncGeneration
+    void ensureBossCheckAlarmBuffer(config.sound, config.volume, config.repeats).then(() => {
+      if (generation !== this.syncGeneration || this.config !== config) return
+
+      const syncNowMs = Date.now()
+      const syncHorizonMs = bossCheckListHorizonMs(new Date(syncNowMs))
+      const syncUpcoming = listUpcomingBossCheckAlarms(
+        config.bootTime,
+        config.enabledBossIds,
+        config.activeQuestSlugs,
+        syncNowMs,
+        syncHorizonMs,
+      )
+
+      syncBossCheckAudioStream(
+        syncUpcoming.map((alarm) => ({
+          id: alarm.id,
+          atMs: alarm.atMs,
+          sound: config.sound,
+          volume: config.volume,
+          repeats: config.repeats,
+        })),
+        loadFiredBossCheckAlarms(syncNowMs),
+        syncNowMs,
+        syncHorizonMs,
+      )
+    })
+  }
+
+  private reschedule() {
+    if (this.timeoutId != null) {
+      window.clearTimeout(this.timeoutId)
+      this.timeoutId = null
+    }
+
+    const config = this.config
+    const nowMs = Date.now()
+    this.syncAudioStream()
+
+    if (!config || config.enabledBossIds.size === 0) return
+
+    const nextAt = nextBossCheckAlarmAtMs(
+      config.bootTime,
+      config.enabledBossIds,
+      config.activeQuestSlugs,
+      nowMs,
+    )
+    if (nextAt == null) return
+
+    const delay = Math.max(0, nextAt - nowMs)
+    this.timeoutId = window.setTimeout(
+      () => {
+        this.timeoutId = null
+        this.tick(Date.now())
+        this.reschedule()
+      },
+      Math.min(delay, MAX_TIMEOUT_MS),
+    )
+  }
+
+  private tick(nowMs: number) {
+    const config = this.config
+    if (!config || config.enabledBossIds.size === 0) return
+
+    this.syncAudioStream()
+
+    const due = listDueBossCheckAlarms(
+      config.bootTime,
+      config.enabledBossIds,
+      config.activeQuestSlugs,
+      nowMs,
+    )
+    for (const alarm of due) {
+      this.markAlarmFired(alarm)
+    }
+  }
+
+  /** Bookkeeping only — audio is pre-scheduled on the silent stream bus. */
+  private markAlarmFired(alarm: BossCheckAlarmEvent): void {
+    if (isBossCheckAlarmFired(alarm.id)) return
+    markBossCheckAlarmFired(alarm.id)
+  }
+}
+
+export const bossCheckAlarmEngine = new BossCheckAlarmEngine()

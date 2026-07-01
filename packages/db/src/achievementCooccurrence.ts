@@ -58,33 +58,35 @@ export function achievementCohortMinOverlap(subjectCount: number): number {
   return Math.min(subjectCount, Math.max(10, Math.min(byRatio, byMargin)))
 }
 
-function achievementHoldersCte() {
-  return sql`
-    achievement_holders AS (
-      SELECT DISTINCT u.slug, u.cid
-      FROM (
-        SELECT ca.achievement_id AS slug, ca.owner_id AS cid
-        FROM compendium_achievements ca
-        WHERE ca.owner_kind = ${compendiumOwner.character}::compendium_owner_kind
-        UNION ALL
-        SELECT ca.achievement_id AS slug, c.id AS cid
-        FROM compendium_achievements ca
-        INNER JOIN auction a ON a.id = ca.owner_id
-        INNER JOIN characters c ON c.name = a.character_name
-        WHERE ca.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
-      ) u
-    )
-  `
+/** Holders for a slug subset only — avoids scanning the full compendium (~900k rows). */
+function achievementHoldersCte(slugs: string[], cteName = 'achievement_holders') {
+  if (slugs.length === 0) {
+    return sql`${sql.raw(cteName)} AS (
+      SELECT NULL::text AS slug, NULL::text AS cid WHERE false
+    )`
+  }
+  return sql`${sql.raw(cteName)} AS (
+      SELECT ca.achievement_id AS slug, ca.owner_id AS cid
+      FROM compendium_achievements ca
+      WHERE ca.owner_kind = ${compendiumOwner.character}::compendium_owner_kind
+        AND ${sqlWhereSlugIn(sql`ca.achievement_id`, slugs)}
+      UNION ALL
+      SELECT ca.achievement_id AS slug, c.id AS cid
+      FROM compendium_achievements ca
+      INNER JOIN auction a ON a.id = ca.owner_id
+      INNER JOIN characters c ON c.name = a.character_name
+      WHERE ca.owner_kind = ${compendiumOwner.auction}::compendium_owner_kind
+        AND ${sqlWhereSlugIn(sql`ca.achievement_id`, slugs)}
+    )`
 }
 
-function cohortSelectSql(subject: string[], minOverlap: number) {
+function cohortSelectSql(subject: string[], minOverlap: number, holdersCte: string) {
   if (subject.length === 0) {
     return sql`SELECT id AS cid FROM characters`
   }
   return sql`
     SELECT ah.cid
-    FROM achievement_holders ah
-    WHERE ${sqlWhereSlugIn(sql`ah.slug`, subject)}
+    FROM ${sql.raw(holdersCte)} ah
     GROUP BY ah.cid
     HAVING COUNT(DISTINCT ah.slug) >= ${minOverlap}
   `
@@ -118,27 +120,27 @@ export async function getAchievementCooccurrencePcts(
 
   const [countRes, pctRes] = await Promise.all([
     db.execute(sql`
-      WITH ${achievementHoldersCte()},
+      WITH ${achievementHoldersCte(subject, 'subject_holders')},
       cohort AS (
-        ${cohortSelectSql(subject, minOverlap)}
+        ${cohortSelectSql(subject, minOverlap, 'subject_holders')}
       )
       SELECT COUNT(*)::int AS n FROM cohort
     `),
     db.execute(sql`
-      WITH ${achievementHoldersCte()},
+      WITH ${achievementHoldersCte(subject, 'subject_holders')},
       cohort AS (
-        ${cohortSelectSql(subject, minOverlap)}
+        ${cohortSelectSql(subject, minOverlap, 'subject_holders')}
       ),
+      ${achievementHoldersCte(candidates, 'candidate_holders')},
       cohort_count AS (
         SELECT COUNT(*)::int AS n FROM cohort
       )
       SELECT
-        ah.slug::text AS slug,
-        (COUNT(DISTINCT ah.cid)::float * 100.0 / GREATEST((SELECT n FROM cohort_count), 1)) AS pct
-      FROM achievement_holders ah
-      INNER JOIN cohort co ON co.cid = ah.cid
-      WHERE ${sqlWhereSlugIn(sql`ah.slug`, candidates)}
-      GROUP BY ah.slug
+        ch.slug::text AS slug,
+        (COUNT(DISTINCT ch.cid)::float * 100.0 / GREATEST((SELECT n FROM cohort_count), 1)) AS pct
+      FROM candidate_holders ch
+      INNER JOIN cohort co ON co.cid = ch.cid
+      GROUP BY ch.slug
     `),
   ])
 

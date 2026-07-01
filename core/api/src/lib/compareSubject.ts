@@ -36,6 +36,7 @@ export type CompareSubjectCompendium = {
   bestiary: BestiaryProgress
   bosstiary: BosstiaryProgress
   displayName: string
+  world: string | null
   completeness: CompareSubjectCompletenessBreakdown | null
 }
 
@@ -91,6 +92,113 @@ function completenessBreakdown(
     unlockedTitles: input.unlockedTitles ?? null,
     ratio,
   }
+}
+
+async function mergedWorldForCharacter(
+  db: Db,
+  characterId: string,
+): Promise<string | null> {
+  const [ch] = await db
+    .select({
+      auctionId: characters.auctionId,
+      characterDataId: characters.characterDataId,
+    })
+    .from(characters)
+    .where(eq(characters.id, characterId))
+    .limit(1)
+  if (!ch) return null
+
+  let listing: typeof auction.$inferSelect | null = null
+  if (ch.auctionId != null) {
+    const [row] = await db
+      .select()
+      .from(auction)
+      .where(eq(auction.auctionId, ch.auctionId))
+      .limit(1)
+    listing = row ?? null
+  }
+
+  let tibiaRow: typeof characterData.$inferSelect | null = null
+  if (ch.characterDataId) {
+    const [row] = await db
+      .select()
+      .from(characterData)
+      .where(eq(characterData.id, ch.characterDataId))
+      .limit(1)
+    tibiaRow = row ?? null
+  }
+
+  const listingSlice: AuctionProfileSlice | null = listing
+    ? {
+        auctionEnd: listing.auctionEnd,
+        world: listing.world,
+        level: listing.level,
+        vocation: listing.vocation,
+        sex: listing.sex,
+        achievementPoints: listing.achievementPoints,
+      }
+    : null
+  const tibiaSlice: TibiaProfileSlice | null = tibiaRow
+    ? {
+        informationTimestamp: tibiaRow.informationTimestamp,
+        world: tibiaRow.world,
+        level: tibiaRow.level,
+        vocation: tibiaRow.vocation,
+        sex: tibiaRow.sex,
+        achievementPoints: tibiaRow.achievementPoints,
+      }
+    : null
+
+  return mergeAuctionAndTibiaProfile(listingSlice, tibiaSlice).world
+}
+
+async function mergedWorldForTibiaAuction(
+  db: Db,
+  tibiaAuctionId: number,
+): Promise<string | null> {
+  const [listing] = await db
+    .select()
+    .from(auction)
+    .where(eq(auction.auctionId, tibiaAuctionId))
+    .limit(1)
+  if (!listing) return null
+
+  const [linkedChar] = await db
+    .select({ characterDataId: characters.characterDataId })
+    .from(characters)
+    .where(eq(characters.name, listing.characterName))
+    .limit(1)
+
+  let tibiaRow: typeof characterData.$inferSelect | null = null
+  if (linkedChar?.characterDataId) {
+    const [row] = await db
+      .select()
+      .from(characterData)
+      .where(eq(characterData.id, linkedChar.characterDataId))
+      .limit(1)
+    tibiaRow = row ?? null
+  }
+
+  const listingSlice: AuctionProfileSlice = {
+    auctionEnd: listing.auctionEnd,
+    world: listing.world,
+    level: listing.level,
+    vocation: listing.vocation,
+    sex: listing.sex,
+    achievementPoints: listing.achievementPoints,
+  }
+  const tibiaSlice: TibiaProfileSlice | null = tibiaRow
+    ? {
+        informationTimestamp: tibiaRow.informationTimestamp,
+        world: tibiaRow.world,
+        level: tibiaRow.level,
+        vocation: tibiaRow.vocation,
+        sex: tibiaRow.sex,
+        achievementPoints: tibiaRow.achievementPoints,
+      }
+    : null
+
+  return mergeAuctionAndTibiaProfile(listingSlice, tibiaSlice).world
 }
 
 async function loadCompletenessForCharacter(
@@ -257,12 +365,13 @@ export async function loadCompareSubjectCompendium(
       .where(eq(characters.id, cid))
       .limit(1)
     if (!row) return null
-    const [achievements, quests, bestiary, bosstiary, completeness] = await Promise.all([
+    const [achievements, quests, bestiary, bosstiary, completeness, world] = await Promise.all([
       getEffectiveAchievementIds(db, cid),
       getEffectiveQuestKeys(db, cid),
       getEffectiveBestiaryProgress(db, cid),
       getEffectiveBosstiaryProgress(db, cid),
       loadCompletenessForCharacter(db, cid),
+      mergedWorldForCharacter(db, cid),
     ])
     return {
       achievements,
@@ -270,6 +379,7 @@ export async function loadCompareSubjectCompendium(
       bestiary,
       bosstiary,
       displayName: row.name,
+      world,
       completeness,
     }
   }
@@ -280,12 +390,13 @@ export async function loadCompareSubjectCompendium(
     .where(eq(auction.auctionId, subject.tibiaAuctionId))
     .limit(1)
   if (!row) return null
-  const [achievements, quests, bestiary, bosstiary, completeness] = await Promise.all([
+  const [achievements, quests, bestiary, bosstiary, completeness, world] = await Promise.all([
     getEffectiveAchievementIdsForTibiaAuction(db, subject.tibiaAuctionId),
     getEffectiveQuestKeysForTibiaAuction(db, subject.tibiaAuctionId),
     getEffectiveBestiaryProgressForTibiaAuction(db, subject.tibiaAuctionId),
     getEffectiveBosstiaryProgressForTibiaAuction(db, subject.tibiaAuctionId),
     loadCompletenessForTibiaAuction(db, subject.tibiaAuctionId),
+    mergedWorldForTibiaAuction(db, subject.tibiaAuctionId),
   ])
   return {
     achievements,
@@ -293,6 +404,7 @@ export async function loadCompareSubjectCompendium(
     bestiary,
     bosstiary,
     displayName: row.characterName,
+    world,
     completeness,
   }
 }

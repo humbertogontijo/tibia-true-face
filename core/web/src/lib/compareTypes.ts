@@ -33,6 +33,11 @@ export type CompareCompendiumResponse = {
       points: number | null
       grade: number | null
       availability: AchievementAvailability
+      availableFrom: string | null
+      availableUntil: string | null
+      linkedQuestSlugs: string[]
+      mwcTitle: string | null
+      questTimeRaw: string | null
     }[]
     cohortSize: number
     cohortMinOverlap: number
