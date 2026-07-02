@@ -16,7 +16,7 @@
     "@tibia-true-face/tibia-data": "workspace:*",
     "@tibia-true-face/tibia-wiki": "workspace:*",
     "@tibia-true-face/emq-enqueue": "workspace:*",
-    "elephantmq": "^1.0.3",
+    "elephantmq": "^1.0.4",
     "pg": "^8.13.1",
     "better-auth": "^1.6.9",
     "drizzle-orm": "^0.45.2",

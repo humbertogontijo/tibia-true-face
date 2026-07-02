@@ -74,6 +74,7 @@ export function CompareSubjectSearchInput({
   const [loading, setLoading] = useState(false)
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const searchGenerationRef = useRef(0)
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -120,6 +121,7 @@ export function CompareSubjectSearchInput({
 
   async function runSearch(q: string) {
     const trimmed = q.trim()
+    const generation = ++searchGenerationRef.current
     if (!trimmed) {
       setHits([])
       setLoading(false)
@@ -129,6 +131,7 @@ export function CompareSubjectSearchInput({
     const res = await api<SearchResponse>(
       `/characters/search?q=${encodeURIComponent(trimmed)}&includeBazaar=1`,
     )
+    if (generation !== searchGenerationRef.current) return
     setLoading(false)
     const merged: CompareSubjectSearchHit[] = []
     for (const h of res.data?.characters ?? []) {

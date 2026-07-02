@@ -44,53 +44,72 @@ function worstSeasonalAmongQuests(
   quests: readonly QuestCatalogEntry[],
   now: Date,
 ): { inactive: boolean; availableFrom: Date | null; availableUntil: Date | null; timeRaw: string | null } {
-  let inactive = false
+  const gated = quests.filter((q) => q.time?.trim())
+  if (gated.length === 0) {
+    return { inactive: false, availableFrom: null, availableUntil: null, timeRaw: null }
+  }
+
+  let anyActive = false
   let availableFrom: Date | null = null
   let availableUntil: Date | null = null
   let timeRaw: string | null = null
 
-  for (const q of quests) {
-    if (!q.time?.trim()) continue
+  for (const q of gated) {
     const s = questSeasonality(q, now)
     if (s.activeNow) {
+      anyActive = true
       if (s.availableUntil && (!availableUntil || s.availableUntil < availableUntil)) {
         availableUntil = s.availableUntil
       }
       continue
     }
     if (!s.unparsed) {
-      inactive = true
-      timeRaw = q.time
+      timeRaw = q.time ?? timeRaw
       if (s.availableFrom && (!availableFrom || s.availableFrom < availableFrom)) {
         availableFrom = s.availableFrom
       }
     }
   }
 
-  return { inactive, availableFrom, availableUntil, timeRaw }
+  return {
+    inactive: !anyActive,
+    availableFrom,
+    availableUntil,
+    timeRaw,
+  }
 }
 
 function mwcInactiveForQuests(
   linkedSlugs: readonly string[],
   bySlug: Map<string, QuestCatalogEntry>,
   ctx: AchievementAvailabilityContext,
-): { inactive: boolean; mwcTitle: string | null } {
+): { inactive: boolean; unknown: boolean; mwcTitle: string | null } {
   const world = ctx.world?.trim()
-  if (!world || !ctx.activeMwcTitlesLower) {
-    return { inactive: false, mwcTitle: null }
+  if (!world) {
+    return { inactive: false, unknown: false, mwcTitle: null }
   }
 
-  for (const slug of linkedSlugs) {
+  const mwcSlugs = linkedSlugs.filter((slug) => {
     const q = bySlug.get(slug)
-    if (q?.type?.trim().toLowerCase() !== 'mwc') continue
+    return q?.type?.trim().toLowerCase() === 'mwc'
+  })
+  if (mwcSlugs.length === 0) {
+    return { inactive: false, unknown: false, mwcTitle: null }
+  }
+
+  if (ctx.activeMwcTitlesLower == null) {
+    return { inactive: false, unknown: true, mwcTitle: null }
+  }
+
+  for (const slug of mwcSlugs) {
     const title = observerTitleForQuestSlug(slug, ctx.catalog ?? { quests: [...bySlug.values()] })
     if (!title) continue
     if (!ctx.activeMwcTitlesLower.has(title.toLowerCase())) {
-      return { inactive: true, mwcTitle: title }
+      return { inactive: true, unknown: false, mwcTitle: title }
     }
   }
 
-  return { inactive: false, mwcTitle: null }
+  return { inactive: false, unknown: false, mwcTitle: null }
 }
 
 /** Full availability for one achievement id (exclusive → seasonal → mwc → available). */
@@ -141,6 +160,16 @@ export function achievementAvailabilityDetailForId(
   }
 
   const mwc = mwcInactiveForQuests(linkedQuestSlugs, bySlug, ctx)
+  if (mwc.unknown) {
+    return {
+      availability: 'mwc_unknown',
+      availableFrom: null,
+      availableUntil: null,
+      linkedQuestSlugs,
+      mwcTitle: null,
+      questTimeRaw: null,
+    }
+  }
   if (mwc.inactive) {
     return {
       availability: 'mwc_inactive',

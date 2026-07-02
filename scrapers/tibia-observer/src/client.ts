@@ -2,6 +2,9 @@ export const OBSERVER_API_BASE = 'https://observer.tibia.com/api/v1.0'
 
 export const OBSERVER_USER_AGENT = 'Dart/4.5 (dart:io)'
 
+/** Sentinel for global (all-world) MWC entries without a specific world. */
+export const MWC_GLOBAL_WORLD_SENTINEL = '*'
+
 export type ObserverMiniWorldChangeEntry = {
   title: string
   world: string | null
@@ -30,6 +33,20 @@ function titleFromRecord(obj: Record<string, unknown>): string | null {
   return null
 }
 
+function looksLikeMwcEntry(obj: Record<string, unknown>): boolean {
+  const title = titleFromRecord(obj)
+  if (!title) return false
+  const hasWorld = worldFromRecord(obj) != null
+  const notificationId = obj.notificationId ?? obj.NotificationId
+  const active = obj.active ?? obj.Active
+  if (notificationId != null) return true
+  if (hasWorld && (active === true || active === 1 || active === 'true')) return true
+  if (typeof obj.miniWorldChangeId === 'number' || typeof obj.MiniWorldChangeId === 'number') {
+    return true
+  }
+  return false
+}
+
 function walkObserverJson(node: unknown, out: ObserverMiniWorldChangeEntry[]): void {
   if (Array.isArray(node)) {
     for (const item of node) walkObserverJson(item, out)
@@ -37,12 +54,12 @@ function walkObserverJson(node: unknown, out: ObserverMiniWorldChangeEntry[]): v
   }
   if (!isRecord(node)) return
 
-  const title = titleFromRecord(node)
-  const world = worldFromRecord(node)
-  const notificationId = node.notificationId ?? node.NotificationId ?? null
-
-  if (title && (notificationId != null || world != null || node.active != null)) {
-    out.push({ title, world, notificationId: notificationId as string | number | null })
+  if (looksLikeMwcEntry(node)) {
+    out.push({
+      title: titleFromRecord(node)!,
+      world: worldFromRecord(node),
+      notificationId: (node.notificationId ?? node.NotificationId ?? null) as string | number | null,
+    })
   }
 
   for (const v of Object.values(node)) {
@@ -66,13 +83,13 @@ export function parseObserverMiniWorldChangesJson(raw: unknown): ObserverMiniWor
   return deduped
 }
 
-/** Group active MWC titles by world (entries without world go under `*` sentinel). */
+/** Group active MWC titles by world (entries without world go under {@link MWC_GLOBAL_WORLD_SENTINEL}). */
 export function groupMiniWorldChangesByWorld(
   entries: readonly ObserverMiniWorldChangeEntry[],
 ): ObserverMiniWorldChangesByWorld {
   const m = new Map<string, Set<string>>()
   for (const e of entries) {
-    const world = e.world?.trim() || '*'
+    const world = e.world?.trim() || MWC_GLOBAL_WORLD_SENTINEL
     const set = m.get(world) ?? new Set<string>()
     set.add(e.title)
     m.set(world, set)
@@ -89,7 +106,7 @@ export function activeMwcTitlesForWorld(
   worldName: string,
 ): Set<string> {
   const direct = byWorld.get(worldName) ?? []
-  const global = byWorld.get('*') ?? []
+  const global = byWorld.get(MWC_GLOBAL_WORLD_SENTINEL) ?? []
   return new Set([...direct, ...global].map((t) => t.toLowerCase()))
 }
 
@@ -108,13 +125,26 @@ async function observerFetch(
     headers: {
       Authorization: `Bearer ${options.bearerToken}`,
       'accept-encoding': 'gzip',
-      host: 'observer.tibia.com',
       'user-agent': OBSERVER_USER_AGENT,
       ...(options.body ? { 'content-type': 'application/json' } : {}),
     },
     body: options.body,
     signal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
   })
+}
+
+async function parseObserverJson(res: Response, label: string): Promise<unknown> {
+  let text: string
+  try {
+    text = await res.text()
+  } catch (err) {
+    throw new Error(`[tibia-observer] ${label} response read failed: ${String(err)}`)
+  }
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    throw new Error(`[tibia-observer] ${label} invalid JSON (${text.slice(0, 120)})`)
+  }
 }
 
 export async function fetchObserverMiniWorldChanges(
@@ -124,7 +154,7 @@ export async function fetchObserverMiniWorldChanges(
   if (!res.ok) {
     throw new Error(`[tibia-observer] MiniWorldChanges ${res.status}`)
   }
-  return res.json()
+  return parseObserverJson(res, 'MiniWorldChanges')
 }
 
 export async function refreshObserverBearerToken(
@@ -137,7 +167,7 @@ export async function refreshObserverBearerToken(
   if (!res.ok) {
     throw new Error(`[tibia-observer] Account/Login ${res.status}`)
   }
-  const data: unknown = await res.json()
+  const data: unknown = await parseObserverJson(res, 'Account/Login')
   if (!isRecord(data)) throw new Error('[tibia-observer] login response not an object')
   const token = data.bearerToken ?? data.BearerToken
   if (typeof token !== 'string' || !token.trim()) {

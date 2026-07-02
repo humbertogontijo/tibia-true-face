@@ -145,6 +145,7 @@ export function ComparePageInner() {
   const [questSort, setQuestSort] = useState(initialUrlState.questSort)
   const [shareCopied, setShareCopied] = useState(false)
   const lastSuccessfulFetchKeyRef = useRef<string | null>(null)
+  const compareFetchRequestIdRef = useRef(0)
   const lastComparePairRef = useRef<string | null>(null)
   const urlStateHydratedRef = useRef(false)
 
@@ -164,7 +165,7 @@ export function ComparePageInner() {
   )
 
   const achievementAvailabilityLabel = useCallback(
-    (a: 'unlocked' | 'available' | 'blocked' | 'seasonal' | 'mwc_inactive') => {
+    (a: 'unlocked' | 'available' | 'blocked' | 'seasonal' | 'mwc_inactive' | 'mwc_unknown') => {
       switch (a) {
         case 'unlocked':
           return t('achAvailUnlocked')
@@ -175,6 +176,7 @@ export function ComparePageInner() {
         case 'seasonal':
           return t('achAvailSeasonal')
         case 'mwc_inactive':
+        case 'mwc_unknown':
           return t('achAvailMwcInactive')
       }
     },
@@ -190,9 +192,11 @@ export function ComparePageInner() {
     async (subjectA: string, subjectB: string | null) => {
       const fetchKey = `${subjectA}\0${subjectB ?? ''}`
       if (lastSuccessfulFetchKeyRef.current === fetchKey) return
+      const requestId = ++compareFetchRequestIdRef.current
       setError(null)
       setLoading(true)
       const { data, error: fetchError } = await fetchCompareCompendium(subjectA, subjectB)
+      if (requestId !== compareFetchRequestIdRef.current) return
       setLoading(false)
       if (fetchError || !data) {
         setError(fetchError ?? 'load_failed')

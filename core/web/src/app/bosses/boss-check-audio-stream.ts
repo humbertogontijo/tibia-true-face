@@ -1,4 +1,5 @@
 import {
+  cancelAllScheduledBossCheckAlarms,
   closeBossCheckSharedAudioContext,
   ensureBossCheckAlarmBuffer,
   getBossCheckSharedAudioContext,
@@ -173,6 +174,7 @@ export function stopBossCheckAudioStream(): void {
 
 export function clearBossCheckAudioSchedule(): void {
   scheduledIds.clear()
+  cancelAllScheduledBossCheckAlarms()
 }
 
 export function resetBossCheckAudioStream(): void {
@@ -185,6 +187,7 @@ export function syncBossCheckAudioStream(
   firedIds: ReadonlySet<string>,
   nowMs: number,
   untilMs: number,
+  catchUpGraceMs = 0,
 ): void {
   if (!active) return
 
@@ -197,12 +200,18 @@ export function syncBossCheckAudioStream(
   syncAnchor(ctx)
 
   for (const alarm of alarms) {
-    if (alarm.atMs <= nowMs || alarm.atMs > untilMs) continue
+    if (alarm.atMs > untilMs) continue
     if (firedIds.has(alarm.id) || scheduledIds.has(alarm.id)) continue
 
-    let audioTime = wallMsToAudioTime(alarm.atMs)
+    const isFuture = alarm.atMs > nowMs
+    const isCatchUp =
+      !isFuture &&
+      catchUpGraceMs > 0 &&
+      nowMs - alarm.atMs <= catchUpGraceMs
+    if (!isFuture && !isCatchUp) continue
+
+    let audioTime = isFuture ? wallMsToAudioTime(alarm.atMs) : ctx.currentTime + MIN_SCHEDULE_LEAD_S
     const minTime = ctx.currentTime + MIN_SCHEDULE_LEAD_S
-    if (audioTime <= ctx.currentTime) continue
     if (audioTime < minTime) audioTime = minTime
 
     scheduleBossCheckAlarmOn(

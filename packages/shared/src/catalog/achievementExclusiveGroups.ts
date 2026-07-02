@@ -63,6 +63,7 @@ export type AchievementAvailability =
   | 'blocked'
   | 'seasonal'
   | 'mwc_inactive'
+  | 'mwc_unknown'
 
 export type AchievementExclusiveGroupIndex = {
   slugToGroupId: ReadonlyMap<string, string>

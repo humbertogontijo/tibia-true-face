@@ -4,6 +4,7 @@ import {
   bazaarDetailRequestDelayMs,
   bazaarListPageDelayMs,
   bazaarScrapeFastHour,
+  isBossChancesFetchDue,
 } from '@tibia-true-face/shared'
 import {
   classifyTibiaBazaarHttpBlocked,
@@ -154,6 +155,9 @@ export async function startTibiaOfficialWorkerPool(args: {
 
     if (name === tibiaOfficialTaskIdentifiers.killStatistics.REBUILD) {
       await withJobLogs('tibia-official', name, job, async () => {
+        if (!isBossChancesFetchDue()) {
+          return { skip: 'boss_chances_not_due' }
+        }
         try {
           return await runBossChancesRebuildJob(db)
         } catch (e) {

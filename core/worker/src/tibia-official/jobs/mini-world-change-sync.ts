@@ -4,6 +4,7 @@ import {
   observerBearerTokenFromEnv,
   parseObserverMiniWorldChangesJson,
 } from '@tibia-true-face/tibia-observer'
+import { eq, notInArray } from 'drizzle-orm'
 import type { Db } from '@tibia-true-face/db'
 import { miniWorldChangeState } from '@tibia-true-face/db/schema'
 
@@ -24,12 +25,10 @@ export async function runMiniWorldChangeSyncJob(
   const byWorld = groupMiniWorldChangesByWorld(entries)
   const observedAt = new Date()
 
+  const syncedWorlds = new Set<string>()
   let worlds = 0
+
   for (const [worldName, activeTitles] of byWorld) {
-    if (worldName === '*') {
-      // Global entries without world — skip until we know target worlds
-      continue
-    }
     await db
       .insert(miniWorldChangeState)
       .values({ worldName, activeTitles, observedAt })
@@ -37,7 +36,15 @@ export async function runMiniWorldChangeSyncJob(
         target: [miniWorldChangeState.worldName],
         set: { activeTitles, observedAt },
       })
+    syncedWorlds.add(worldName)
     worlds += 1
+  }
+
+  if (syncedWorlds.size > 0) {
+    await db
+      .update(miniWorldChangeState)
+      .set({ activeTitles: [], observedAt })
+      .where(notInArray(miniWorldChangeState.worldName, [...syncedWorlds]))
   }
 
   return { worlds, observedAt: observedAt.toISOString() }

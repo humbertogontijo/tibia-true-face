@@ -11,6 +11,7 @@ import {
   parseServerBootTime,
   serverBootAnchorMs,
 } from './bossCheckSchedule'
+import { TIBIA_GAME_TIMEZONE, zonedDateParts, zonedLocalToUtcMs } from '../tibiaTimeZone'
 
 describe('parseServerBootTime', () => {
   it('parses HH:MM with zero seconds', () => {
@@ -145,16 +146,23 @@ describe('formatServerBootTime', () => {
 })
 
 describe('serverBootAnchorMs', () => {
-  it('uses today when boot time already passed', () => {
-    const now = new Date(2026, 0, 15, 14, 0, 0)
+  it('uses today when boot time already passed (Berlin)', () => {
+    const now = new Date(
+      zonedLocalToUtcMs({ year: 2026, month: 1, day: 15 }, 14, 0, 0, TIBIA_GAME_TIMEZONE),
+    )
     const anchor = serverBootAnchorMs({ hour: 10, minute: 0, second: 0 }, now)
-    expect(new Date(anchor).getHours()).toBe(10)
-    expect(new Date(anchor).getDate()).toBe(15)
+    const parts = zonedDateParts(new Date(anchor), TIBIA_GAME_TIMEZONE)
+    expect(parts.day).toBe(15)
+    expect(
+      zonedLocalToUtcMs(parts, 10, 0, 0, TIBIA_GAME_TIMEZONE),
+    ).toBe(anchor)
   })
 
-  it('uses yesterday when boot time is still ahead today', () => {
-    const now = new Date(2026, 0, 15, 8, 0, 0)
+  it('uses yesterday when boot time is still ahead today (Berlin)', () => {
+    const now = new Date(
+      zonedLocalToUtcMs({ year: 2026, month: 1, day: 15 }, 8, 0, 0, TIBIA_GAME_TIMEZONE),
+    )
     const anchor = serverBootAnchorMs({ hour: 10, minute: 0, second: 0 }, now)
-    expect(new Date(anchor).getDate()).toBe(14)
+    expect(zonedDateParts(new Date(anchor), TIBIA_GAME_TIMEZONE).day).toBe(14)
   })
 })

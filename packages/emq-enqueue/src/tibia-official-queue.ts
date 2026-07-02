@@ -50,6 +50,12 @@ export const bazaarPollDeduplication = {
   keepLastIfActive: true,
 } as const
 
+/** At most one MWC sync active; overlapping 5-minute ticks stash one follow-up. */
+export const observerMwcDeduplication = {
+  id: 'observer_mwc_sync',
+  keepLastIfActive: true,
+} as const
+
 /** Matches Tibia `subtopic=` for character trade list/detail URLs. */
 export type BazaarCharacterTradeSubtopic =
   | 'currentcharactertrades'

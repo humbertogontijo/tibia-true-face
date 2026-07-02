@@ -13,12 +13,15 @@ import {
 /** How long after a check time we still fire (covers throttled background tabs). */
 export const BOSS_CHECK_ALARM_GRACE_MS = 120_000
 
-export function listDueBossCheckAlarms(
+/** Extended grace when tab wakes from background throttling. */
+export const BOSS_CHECK_ALARM_CATCHUP_GRACE_MS = 30 * 60_000
+
+function collectDueForGrace(
   bootTime: ServerBootTime,
   enabledBossIds: ReadonlySet<string>,
   activeQuestSlugs: ReadonlySet<string>,
   nowMs: number,
-  graceMs: number = BOSS_CHECK_ALARM_GRACE_MS,
+  graceMs: number,
 ): BossCheckAlarmEvent[] {
   const anchor = serverBootAnchorMs(bootTime, new Date(nowMs))
   const due: BossCheckAlarmEvent[] = []
@@ -42,6 +45,38 @@ export function listDueBossCheckAlarms(
   }
 
   return due
+}
+
+export function listDueBossCheckAlarms(
+  bootTime: ServerBootTime,
+  enabledBossIds: ReadonlySet<string>,
+  activeQuestSlugs: ReadonlySet<string>,
+  nowMs: number,
+  graceMs: number = BOSS_CHECK_ALARM_GRACE_MS,
+): BossCheckAlarmEvent[] {
+  return collectDueForGrace(
+    bootTime,
+    enabledBossIds,
+    activeQuestSlugs,
+    nowMs,
+    graceMs,
+  )
+}
+
+/** Most recent missed check per boss within extended catch-up grace (tab wake). */
+export function listCatchUpBossCheckAlarms(
+  bootTime: ServerBootTime,
+  enabledBossIds: ReadonlySet<string>,
+  activeQuestSlugs: ReadonlySet<string>,
+  nowMs: number,
+): BossCheckAlarmEvent[] {
+  return collectDueForGrace(
+    bootTime,
+    enabledBossIds,
+    activeQuestSlugs,
+    nowMs,
+    BOSS_CHECK_ALARM_CATCHUP_GRACE_MS,
+  )
 }
 
 export function listUpcomingBossCheckAlarms(
@@ -76,6 +111,44 @@ export function listUpcomingBossCheckAlarms(
   }
 
   return upcoming.sort((a, b) => a.atMs - b.atMs)
+}
+
+/** Includes recent past checks within catch-up grace for audio scheduling after tab wake. */
+export function listSchedulableBossCheckAlarms(
+  bootTime: ServerBootTime,
+  enabledBossIds: ReadonlySet<string>,
+  activeQuestSlugs: ReadonlySet<string>,
+  nowMs: number,
+  untilMs: number,
+  catchUpGraceMs: number = 0,
+): BossCheckAlarmEvent[] {
+  const anchor = serverBootAnchorMs(bootTime, new Date(nowMs))
+  const schedulable: BossCheckAlarmEvent[] = []
+
+  for (const def of BOSS_CHECK_DEFINITIONS) {
+    if (!enabledBossIds.has(def.id)) continue
+    if (def.requiresQuestSlug && !activeQuestSlugs.has(def.requiresQuestSlug)) continue
+
+    const intervalMs = def.intervalMinutes * 60_000
+    let atMs = nextBossCheckAtMs(anchor, def, nowMs - catchUpGraceMs)
+    if (atMs <= nowMs - catchUpGraceMs) {
+      atMs += intervalMs
+    }
+
+    while (atMs <= untilMs) {
+      if (atMs > nowMs || (catchUpGraceMs > 0 && nowMs - atMs <= catchUpGraceMs)) {
+        schedulable.push({
+          id: bossCheckAlarmId(def.id, atMs),
+          bossId: def.id,
+          bossName: def.name,
+          atMs,
+        })
+      }
+      atMs += intervalMs
+    }
+  }
+
+  return schedulable.sort((a, b) => a.atMs - b.atMs)
 }
 
 export function nextBossCheckAlarmAtMs(

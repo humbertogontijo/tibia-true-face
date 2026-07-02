@@ -29,7 +29,7 @@ describe('parseTibiaAchievementPaste — Tibia account “Display Character Achi
     expect(friend?.displayName).toBe('A Friend in Need')
     expect(friend?.secret).toBe(true)
     expect(friend?.grade).toBe(1)
-    expect(parsed.earnedIds).toContain(friendId)
+    expect(parsed.earnedIds).toContain(friendId!)
   })
 
   it('matches the same result when only the setachievements form is pasted', () => {

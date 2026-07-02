@@ -37,6 +37,8 @@ export {
 export {
   getActiveMwcTitlesForWorld,
   getAllMiniWorldChangeStates,
+  getGlobalMwcTitles,
+  MWC_GLOBAL_WORLD_SENTINEL,
 } from './miniWorldChangeState'
 export {
   getRarityCatalogPctsForMetric,

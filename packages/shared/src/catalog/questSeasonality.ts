@@ -1,4 +1,10 @@
 import type { QuestCatalogEntry } from './wikiCatalogTypes'
+import {
+  addCalendarDays,
+  TIBIA_GAME_TIMEZONE,
+  zonedDateParts,
+  zonedLocalToUtcMs,
+} from '../tibiaTimeZone'
 
 export type QuestSeasonality = {
   activeNow: boolean
@@ -71,7 +77,9 @@ function parseDateRangePart(part: string): { start: { month: number; day: number
 }
 
 function dateAt(year: number, month: number, day: number): Date {
-  return new Date(Date.UTC(year, month, day, 0, 0, 0, 0))
+  return new Date(
+    zonedLocalToUtcMs({ year, month: month + 1, day }, 0, 0, 0, TIBIA_GAME_TIMEZONE),
+  )
 }
 
 function rangeBoundsForYear(
@@ -86,8 +94,13 @@ function rangeBoundsForYear(
   ) {
     untilYear = year + 1
   }
-  const until = dateAt(untilYear, range.end.month, range.end.day)
-  until.setUTCHours(23, 59, 59, 999)
+  const untilDay = addCalendarDays(
+    { year: untilYear, month: range.end.month + 1, day: range.end.day },
+    0,
+  )
+  const until = new Date(
+    zonedLocalToUtcMs(untilDay, 23, 59, 59, TIBIA_GAME_TIMEZONE) + 999,
+  )
   return { from, until }
 }
 
@@ -116,7 +129,8 @@ function activeWindowForRanges(
     return { activeNow: true, availableFrom: null, availableUntil: null, unparsed: true }
   }
 
-  const year = now.getUTCFullYear()
+  const berlinParts = zonedDateParts(now, TIBIA_GAME_TIMEZONE)
+  const year = berlinParts.year
   const candidates: Array<{ from: Date; until: Date }> = []
   for (const range of ranges) {
     candidates.push(rangeBoundsForYear(range, year - 1))
@@ -175,5 +189,8 @@ export function questSeasonality(
 
 export function toIsoDateOnly(d: Date | null | undefined): string | null {
   if (!d) return null
-  return d.toISOString().slice(0, 10)
+  const parts = zonedDateParts(d, TIBIA_GAME_TIMEZONE)
+  const mm = String(parts.month).padStart(2, '0')
+  const dd = String(parts.day).padStart(2, '0')
+  return `${parts.year}-${mm}-${dd}`
 }

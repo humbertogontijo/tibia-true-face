@@ -71,6 +71,7 @@ function tone(
   env.connect(dest)
   osc.start(at)
   osc.stop(at + dur + 0.04)
+  trackScheduledNode(osc)
 }
 
 function playChime(ctx: BaseAudioContext, dest: AudioNode, t0: number, peakGain: number) {
@@ -154,6 +155,33 @@ function alarmCacheKey(sound: BossCheckAlarmSound, volume: number, repeats: numb
 const alarmBufferCache = new Map<string, AudioBuffer>()
 const alarmBufferPending = new Map<string, Promise<AudioBuffer | null>>()
 
+/** Active scheduled playback nodes — stopped when the schedule is cleared. */
+const activeScheduledNodes = new Set<AudioScheduledSourceNode>()
+
+function trackScheduledNode(node: AudioScheduledSourceNode): void {
+  activeScheduledNodes.add(node)
+  const cleanup = () => {
+    activeScheduledNodes.delete(node)
+  }
+  node.addEventListener('ended', cleanup, { once: true })
+}
+
+export function cancelAllScheduledBossCheckAlarms(): void {
+  for (const node of activeScheduledNodes) {
+    try {
+      node.stop()
+    } catch {
+      // already stopped
+    }
+    try {
+      node.disconnect()
+    } catch {
+      // ignore
+    }
+  }
+  activeScheduledNodes.clear()
+}
+
 export function totalBossCheckAlarmDurationS(
   sound: BossCheckAlarmSound,
   repeats: number,
@@ -174,6 +202,7 @@ function scheduleAlarmBufferOn(
   const source = ctx.createBufferSource()
   source.buffer = buffer
   source.connect(dest)
+  trackScheduledNode(source)
   source.start(startAt)
 }
 

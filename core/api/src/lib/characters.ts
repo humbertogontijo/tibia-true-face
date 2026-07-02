@@ -52,7 +52,6 @@ import {
   compareSubjectExists,
   loadCompareSubjectCompendium,
   parseCompareRouteSubject,
-  refreshCompareSubjectTibiaData,
   type CompareSubjectCompletenessBreakdown,
 } from './compareSubject'
 import { snapshotToCharacterTibiaDataRow } from './tibiaDataSnapshot'
@@ -135,7 +134,6 @@ export async function createUserCharacterLink(
       target: [userCharacters.userId, userCharacters.characterId],
       set: {
         verificationToken: token,
-        verifiedAt: null,
       },
     })
 
@@ -185,52 +183,64 @@ export async function verifyUserCharacter(
 
   if (!ch) return { ok: false as const, error: 'character_missing' }
 
+  if (link.verifiedAt) {
+    return { ok: true as const }
+  }
+
   if (link.verificationAttempts >= 10) {
     return { ok: false as const, error: 'too_many_attempts' }
   }
 
-  await db
-    .update(userCharacters)
-    .set({ verificationAttempts: link.verificationAttempts + 1 })
-    .where(
-      and(
-        eq(userCharacters.userId, userId),
-        eq(userCharacters.characterId, cid),
-      ),
-    )
-
-  const full = await fetchTibiaDataCharacter(ch.name)
-  const now = new Date()
-  if (full) {
-    const [ctd] = await db
-      .insert(characterData)
-      .values(snapshotToCharacterTibiaDataRow(ch.id, full.snapshot, now))
-      .returning()
-    await db
-      .update(characters)
-      .set({
-        characterDataId: ctd!.id,
-        updatedAt: now,
-      })
-      .where(eq(characters.id, cid))
+  let full: Awaited<ReturnType<typeof fetchTibiaDataCharacter>>
+  try {
+    full = await fetchTibiaDataCharacter(ch.name)
+  } catch {
+    return { ok: false as const, error: 'upstream_failed' }
   }
 
   const skipVerificationTokenCheck =
-    process.env.TTF_NEXT_DEV === '1' || process.env.TTF_NEXT_DEV === 'true'
+    process.env.NODE_ENV !== 'production' &&
+    (process.env.TTF_NEXT_DEV === '1' || process.env.TTF_NEXT_DEV === 'true')
   const comment = full?.character.comment ?? ''
   if (!skipVerificationTokenCheck && !comment.includes(link.verificationToken)) {
+    await db
+      .update(userCharacters)
+      .set({ verificationAttempts: link.verificationAttempts + 1 })
+      .where(
+        and(
+          eq(userCharacters.userId, userId),
+          eq(userCharacters.characterId, cid),
+        ),
+      )
     return { ok: false as const, error: 'token_mismatch' }
   }
 
-  await db
-    .update(userCharacters)
-    .set({ verifiedAt: new Date(), verificationAttempts: 0 })
-    .where(
-      and(
-        eq(userCharacters.userId, userId),
-        eq(userCharacters.characterId, cid),
-      ),
-    )
+  const now = new Date()
+  await db.transaction(async (tx) => {
+    if (full) {
+      const [ctd] = await tx
+        .insert(characterData)
+        .values(snapshotToCharacterTibiaDataRow(ch.id, full.snapshot, now))
+        .returning()
+      await tx
+        .update(characters)
+        .set({
+          characterDataId: ctd!.id,
+          updatedAt: now,
+        })
+        .where(eq(characters.id, cid))
+    }
+
+    await tx
+      .update(userCharacters)
+      .set({ verifiedAt: now, verificationAttempts: 0 })
+      .where(
+        and(
+          eq(userCharacters.userId, userId),
+          eq(userCharacters.characterId, cid),
+        ),
+      )
+  })
 
   return { ok: true as const }
 }
@@ -270,7 +280,12 @@ export async function refreshCharacterFromTibiaData(
     .limit(1)
   if (!ch) return { ok: false as const, error: 'character_missing' }
 
-  const full = await fetchTibiaDataCharacter(ch.name)
+  let full: Awaited<ReturnType<typeof fetchTibiaDataCharacter>>
+  try {
+    full = await fetchTibiaDataCharacter(ch.name)
+  } catch {
+    return { ok: false as const, error: 'upstream_failed' }
+  }
   const now = new Date()
   if (!full) {
     return { ok: false as const, error: 'tibia_data_not_found' }
@@ -511,7 +526,11 @@ async function enrichCompareAchievementRows(
   db: Db,
   subjectAchievements: Set<string>,
   rows: CompareAchievementRowBase[],
-  options?: { world?: string | null },
+  options?: {
+    world?: string | null
+    worldB?: string | null
+    subjectAchievementsB?: Set<string>
+  },
 ): Promise<{
   rows: CompareAchievementRow[]
   cohortSize: number
@@ -519,8 +538,13 @@ async function enrichCompareAchievementRows(
 }> {
   const wiki = getPublicWikiCatalog()
   const questLinks = buildAchievementQuestLinkMaps(wiki)
-  const activeMwcTitlesLower =
-    options?.world != null ? await getActiveMwcTitlesForWorld(db, options.world) : null
+  const [activeMwcA, activeMwcB] = await Promise.all([
+    options?.world != null ? getActiveMwcTitlesForWorld(db, options.world) : Promise.resolve(null),
+    options?.worldB != null
+      ? getActiveMwcTitlesForWorld(db, options.worldB)
+      : Promise.resolve(null),
+  ])
+  const ownedB = options?.subjectAchievementsB
 
   const candidateIds = rows.map((r) => r.achievementId)
   const { cohortSize, cohortMinOverlap, bySlug } = await getAchievementCooccurrencePcts(
@@ -528,17 +552,61 @@ async function enrichCompareAchievementRows(
     [...subjectAchievements],
     candidateIds,
   )
+
+  const availabilityRank = (a: AchievementAvailability): number => {
+    switch (a) {
+      case 'unlocked':
+        return 0
+      case 'available':
+        return 1
+      case 'mwc_unknown':
+        return 2
+      case 'seasonal':
+        return 3
+      case 'mwc_inactive':
+        return 4
+      case 'blocked':
+        return 5
+      default:
+        return 6
+    }
+  }
+
+  const mergeAvailability = (
+    detailA: ReturnType<typeof achievementAvailabilityDetailForId>,
+    detailB: ReturnType<typeof achievementAvailabilityDetailForId> | null,
+    row: CompareAchievementRowBase,
+  ): typeof detailA => {
+    if (!detailB || !ownedB) return detailA
+    if (row.onA && row.onB) return detailA
+    if (row.onA && !row.onB) return detailB
+    if (!row.onA && row.onB) return detailA
+    return availabilityRank(detailA.availability) >= availabilityRank(detailB.availability)
+      ? detailA
+      : detailB
+  }
+
   return {
     cohortSize,
     cohortMinOverlap,
     rows: rows.map((r) => {
       const entry = resolveAchievementCatalogEntryById(wiki, r.achievementId)
-      const detail = achievementAvailabilityDetailForId(subjectAchievements, r.achievementId, {
+      const detailA = achievementAvailabilityDetailForId(subjectAchievements, r.achievementId, {
         catalog: wiki,
         questLinks,
-        activeMwcTitlesLower,
+        activeMwcTitlesLower: activeMwcA,
         world: options?.world ?? null,
       })
+      const detailB =
+        ownedB != null
+          ? achievementAvailabilityDetailForId(ownedB, r.achievementId, {
+              catalog: wiki,
+              questLinks,
+              activeMwcTitlesLower: activeMwcB,
+              world: options?.worldB ?? null,
+            })
+          : null
+      const detail = mergeAvailability(detailA, detailB, r)
       return {
         ...r,
         displayName: entry?.name ?? r.achievementId,
@@ -641,11 +709,6 @@ export async function compareCharacters(
   ])
   if (!existsA || !existsB) throw new Error('invalid_id')
 
-  await Promise.all([
-    refreshCompareSubjectTibiaData(db, subjectA),
-    refreshCompareSubjectTibiaData(db, subjectB),
-  ])
-
   const [
     [totRow],
     sideA,
@@ -729,7 +792,7 @@ export async function compareCharacters(
     db,
     setAchA,
     achRowBases,
-    { world: sideA.world },
+    { world: sideA.world, worldB: sideB.world, subjectAchievementsB: setAchB },
   )
 
   const bestRows = [...new Set([...setBestA, ...setBestB])]
@@ -870,8 +933,6 @@ export async function compareCharacterWithCatalog(
 
   const exists = await compareSubjectExists(db, subjectA)
   if (!exists) throw new Error('invalid_id')
-
-  await refreshCompareSubjectTibiaData(db, subjectA)
 
   const [[totRow], snapshot, sideA] = await Promise.all([
     db.select({ n: count() }).from(characters),

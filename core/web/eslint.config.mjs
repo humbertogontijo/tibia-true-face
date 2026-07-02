@@ -1,14 +1,6 @@
-import { dirname } from "path";
-import { fileURLToPath } from "url";
-import { FlatCompat } from "@eslint/eslintrc";
+import coreWebVitals from "eslint-config-next/core-web-vitals";
+import typescript from "eslint-config-next/typescript";
 import { reactRefresh } from "eslint-plugin-react-refresh";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-});
 
 const nextReactRefresh = reactRefresh.configs.next();
 const reactRefreshRule =
@@ -18,7 +10,22 @@ const nextRefreshOptions = Array.isArray(reactRefreshRule)
   : {};
 
 const eslintConfig = [
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  ...coreWebVitals,
+  ...typescript,
+  {
+    // eslint-plugin-react's auto-detection uses context.getFilename, removed in ESLint 10.
+    settings: { react: { version: "19.2" } },
+  },
+  {
+    // New React Compiler-powered rules (react-hooks v7) flag many established
+    // patterns in this codebase; keep them visible as warnings until refactored.
+    rules: {
+      "react-hooks/set-state-in-effect": "warn",
+      "react-hooks/refs": "warn",
+      "react-hooks/purity": "warn",
+      "react-hooks/preserve-manual-memoization": "warn",
+    },
+  },
   {
     ...nextReactRefresh,
     rules: {

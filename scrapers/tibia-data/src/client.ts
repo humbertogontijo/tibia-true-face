@@ -1,6 +1,7 @@
 import { TIBIADATA_V4_BASE } from './constants'
 
 const DEFAULT_TIBIADATA_JSON_TIMEOUT_MS = 30_000
+const TIBIADATA_USER_AGENT = 'tibia-true-face/1.0'
 
 export type FetchTibiaDataJsonOptions = {
   timeoutMs?: number
@@ -13,11 +14,19 @@ export async function fetchTibiaDataJson<T>(
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIBIADATA_JSON_TIMEOUT_MS
   const url = `${TIBIADATA_V4_BASE}${path.startsWith('/') ? path : `/${path}`}`
   const res = await fetch(url, {
-    headers: { Accept: 'application/json' },
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': TIBIADATA_USER_AGENT,
+    },
     signal: AbortSignal.timeout(timeoutMs),
   })
   if (!res.ok) throw new Error(`${url} -> ${res.status}`)
-  return res.json() as Promise<T>
+  const rawText = await res.text()
+  try {
+    return JSON.parse(rawText) as T
+  } catch {
+    throw new Error(`${url} -> invalid JSON`)
+  }
 }
 
 /**

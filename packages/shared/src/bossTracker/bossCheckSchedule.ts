@@ -17,8 +17,15 @@ export type BossCheckDefinition = {
   spriteNames?: readonly string[]
 }
 
+import {
+  addCalendarDays,
+  TIBIA_GAME_TIMEZONE,
+  zonedDateParts,
+  zonedLocalToUtcMs,
+} from '../tibiaTimeZone'
+
 /** Tibia server-save wall clock (10:00 CET/CEST) for listing upcoming checks. */
-export const BOSS_CHECK_LIST_TIMEZONE = 'Europe/Berlin' as const
+export const BOSS_CHECK_LIST_TIMEZONE = TIBIA_GAME_TIMEZONE
 
 export const BOSS_CHECK_DEFINITIONS: readonly BossCheckDefinition[] = [
   {
@@ -98,17 +105,30 @@ export function formatServerBootTime(t: ServerBootTime): string {
   return `${hh}:${mm}:${ss}`
 }
 
-/** Most recent local server-boot instant on or before `now`. */
+/** Most recent server-boot instant on or before `now` (Berlin wall clock). */
 export function serverBootAnchorMs(
   bootTime: ServerBootTime,
   now: Date = new Date(),
 ): number {
-  const anchor = new Date(now)
-  anchor.setHours(bootTime.hour, bootTime.minute, bootTime.second, 0)
-  if (anchor.getTime() > now.getTime()) {
-    anchor.setDate(anchor.getDate() - 1)
+  const parts = zonedDateParts(now, BOSS_CHECK_LIST_TIMEZONE)
+  let utcMs = zonedLocalToUtcMs(
+    parts,
+    bootTime.hour,
+    bootTime.minute,
+    bootTime.second,
+    BOSS_CHECK_LIST_TIMEZONE,
+  )
+  if (utcMs > now.getTime()) {
+    const yesterday = addCalendarDays(parts, -1)
+    utcMs = zonedLocalToUtcMs(
+      yesterday,
+      bootTime.hour,
+      bootTime.minute,
+      bootTime.second,
+      BOSS_CHECK_LIST_TIMEZONE,
+    )
   }
-  return anchor.getTime()
+  return utcMs
 }
 
 export function nextBossCheckAtMs(
@@ -127,66 +147,6 @@ export function nextBossCheckAtMs(
   const elapsed = nowMs - firstCheckMs
   const periods = Math.ceil(elapsed / intervalMs)
   return firstCheckMs + periods * intervalMs
-}
-
-type ZonedDateParts = {
-  year: number
-  month: number
-  day: number
-}
-
-function zonedDateParts(d: Date, timeZone: string): ZonedDateParts {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-  }).formatToParts(d)
-  const read = (type: string) => Number(parts.find((p) => p.type === type)?.value)
-  return { year: read('year'), month: read('month'), day: read('day') }
-}
-
-function addCalendarDays(parts: ZonedDateParts, days: number): ZonedDateParts {
-  const dt = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + days))
-  return {
-    year: dt.getUTCFullYear(),
-    month: dt.getUTCMonth() + 1,
-    day: dt.getUTCDate(),
-  }
-}
-
-function zonedLocalToUtcMs(
-  date: ZonedDateParts,
-  hour: number,
-  minute: number,
-  second: number,
-  timeZone: string,
-): number {
-  let utcMs = Date.UTC(date.year, date.month - 1, date.day, hour, minute, second)
-  for (let i = 0; i < 4; i++) {
-    const zoned = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-      second: 'numeric',
-      hour12: false,
-    }).formatToParts(new Date(utcMs))
-    const read = (type: string) => Number(zoned.find((p) => p.type === type)?.value)
-    const asUtc = Date.UTC(
-      read('year'),
-      read('month') - 1,
-      read('day'),
-      read('hour') % 24,
-      read('minute'),
-      read('second'),
-    )
-    const target = Date.UTC(date.year, date.month - 1, date.day, hour, minute, second)
-    utcMs += target - asUtc
-  }
-  return utcMs
 }
 
 /** Tomorrow 10:00 in {@link BOSS_CHECK_LIST_TIMEZONE} (10:00 CEST / CET). */

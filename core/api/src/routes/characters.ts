@@ -153,9 +153,8 @@ charactersRoutes.post('/characters', async (c) => {
       instructions:
         'Add this code to your character comment on Tibia.com account management, then call POST /characters/:id/verify',
     })
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : 'error'
-    return c.json({ error: msg }, 400)
+  } catch {
+    return c.json({ error: 'invalid_character_name' }, 400)
   }
 })
 
@@ -216,7 +215,7 @@ charactersRoutes.post('/characters/:id/tibia-data/refresh', async (c) => {
 })
 
 const pasteBody = z.object({
-  raw: z.string().min(1),
+  raw: z.string().min(1).max(512_000),
 })
 
 charactersRoutes.post('/characters/:id/achievements/paste', async (c) => {
@@ -257,9 +256,15 @@ const bosstiaryEntryInput = z.object({
 
 const characterInputBody = z
   .object({
-    inputAchievements: z.array(z.string()).optional(),
-    inputBestiary: z.object({ entries: z.array(bestiaryEntryInput) }).nullable().optional(),
-    inputBosstiary: z.object({ entries: z.array(bosstiaryEntryInput) }).nullable().optional(),
+    inputAchievements: z.array(z.string()).max(5000).optional(),
+    inputBestiary: z
+      .object({ entries: z.array(bestiaryEntryInput).max(2000) })
+      .nullable()
+      .optional(),
+    inputBosstiary: z
+      .object({ entries: z.array(bosstiaryEntryInput).max(2000) })
+      .nullable()
+      .optional(),
   })
   .refine(
     (b) =>

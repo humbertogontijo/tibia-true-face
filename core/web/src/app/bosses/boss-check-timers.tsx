@@ -209,6 +209,9 @@ export function BossCheckTimers() {
   const [alarmVolume, setAlarmVolume] = useState(DEFAULT_BOSS_CHECK_ALARM_VOLUME)
   const [alarmRepeats, setAlarmRepeats] = useState<BossCheckAlarmRepeats>(DEFAULT_BOSS_CHECK_ALARM_REPEATS)
   const [now, setNow] = useState(() => Date.now())
+  const [seasonalityMinute, setSeasonalityMinute] = useState(() =>
+    Math.floor(Date.now() / 60_000),
+  )
 
   useEffect(() => {
     const boot = loadBootTime()
@@ -222,7 +225,10 @@ export function BossCheckTimers() {
 
   useEffect(() => {
     const tick = () => {
-      setNow(Date.now())
+      const ts = Date.now()
+      setNow(ts)
+      const minute = Math.floor(ts / 60_000)
+      setSeasonalityMinute((prev) => (prev === minute ? prev : minute))
     }
     const id = window.setInterval(tick, 1000)
     const onVisible = () => {
@@ -242,14 +248,14 @@ export function BossCheckTimers() {
   const activeQuestSlugKey = useMemo(() => {
     const slugs: string[] = []
     if (!catalog?.quests) return ''
-    const nowDate = new Date(now)
+    const nowDate = new Date(seasonalityMinute * 60_000)
     for (const q of catalog.quests) {
       if (questSeasonality(q, nowDate).activeNow) {
         slugs.push(q.slug)
       }
     }
     return slugs.sort().join(',')
-  }, [catalog?.quests, now])
+  }, [catalog?.quests, seasonalityMinute])
 
   const activeQuestSlugs = useMemo(
     () => new Set(activeQuestSlugKey ? activeQuestSlugKey.split(',') : []),
@@ -380,7 +386,6 @@ export function BossCheckTimers() {
                 {t('checkAlarmSoundLabel')}
               </FieldLabel>
               <Select
-                modal={false}
                 value={alarmSound}
                 onValueChange={(value) => {
                   if (!value) return
@@ -431,7 +436,6 @@ export function BossCheckTimers() {
                 {t('checkAlarmRepeatsLabel')}
               </FieldLabel>
               <Select
-                modal={false}
                 value={String(alarmRepeats)}
                 onValueChange={(value) => {
                   if (!value) return

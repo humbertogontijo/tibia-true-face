@@ -311,9 +311,12 @@ export async function postAuctionHtml(args: {
       )
     }
     const data = (await response.json()) as {
-      AjaxObjects: { Data: string }[]
+      AjaxObjects?: { Data?: string }[]
     }
-    const [ajax] = data.AjaxObjects
+    const ajax = data.AjaxObjects?.[0]
+    if (!ajax?.Data) {
+      throw new Error('postAuctionHtml: missing AjaxObjects[0].Data')
+    }
     return ajax.Data
   } finally {
     end()

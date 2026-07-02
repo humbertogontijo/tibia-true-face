@@ -62,7 +62,7 @@ async function fetchKillStatisticsPage(worldName: string): Promise<string> {
  */
 export async function runBossChancesRebuildJob(
   db: Db,
-): Promise<{ worlds: number; appearances: number; chances: number; nextRunAt: string }> {
+): Promise<{ worlds: number; appearances: number; chances: number; failedWorlds: number; nextRunAt: string }> {
   const response = await fetchWorldsForBossPipeline()
   const worldNames = collectWorldNamesFromWorldsResponse(response)
   const httpDelay = workerAppConfig.bossChances.httpDelayMs
@@ -81,11 +81,15 @@ export async function runBossChancesRebuildJob(
     byWorld.set(row.worldName, row.payload)
   }
 
+  const failedWorlds: string[] = []
+
   for (const w of worldNames) {
     let rawHtml: string
     try {
       rawHtml = await fetchKillStatisticsPage(w)
-    } catch {
+    } catch (err) {
+      console.warn('[kill-statistics-rebuild] fetch failed', w, err)
+      failedWorlds.push(w)
       await sleep(httpDelay)
       continue
     }
@@ -93,7 +97,9 @@ export async function runBossChancesRebuildJob(
     let kills: Record<string, { playersKilled: number; killedByPlayers: number }>
     try {
       kills = parseLastDayBossKills(rawHtml)
-    } catch {
+    } catch (err) {
+      console.warn('[kill-statistics-rebuild] parse failed', w, err)
+      failedWorlds.push(w)
       await sleep(httpDelay)
       continue
     }
@@ -136,10 +142,19 @@ export async function runBossChancesRebuildJob(
     chanceRows += 1
   }
 
+  const failureRate =
+    worldNames.length > 0 ? failedWorlds.length / worldNames.length : 0
+  if (worldNames.length > 0 && failureRate > 0.5) {
+    throw new Error(
+      `[kill-statistics-rebuild] too many world failures (${failedWorlds.length}/${worldNames.length})`,
+    )
+  }
+
   return {
     worlds: worldNames.length,
-    appearances: worldNames.length,
+    appearances: worldNames.length - failedWorlds.length,
     chances: chanceRows,
+    failedWorlds: failedWorlds.length,
     nextRunAt: new Date(nextBossChancesFetchUtcMs()).toISOString(),
   }
 }

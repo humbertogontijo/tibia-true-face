@@ -52,6 +52,7 @@ export function CharacterSearchInput({
   const [loading, setLoading] = useState(false)
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const searchGenerationRef = useRef(0)
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -86,6 +87,7 @@ export function CharacterSearchInput({
 
   async function runSearch(q: string) {
     const t = q.trim()
+    const generation = ++searchGenerationRef.current
     if (!t) {
       setHits([])
       setLoading(false)
@@ -95,6 +97,7 @@ export function CharacterSearchInput({
     const res = await api<SearchResponse>(
       `/characters/search?q=${encodeURIComponent(t)}`,
     )
+    if (generation !== searchGenerationRef.current) return
     setLoading(false)
     setHits(res.data?.characters ?? [])
   }

@@ -68,10 +68,19 @@ export async function replaceAuctionRelationsFromParsed(
   auctionRowId: string,
   parsed: ParsedBazaarAuction,
 ) {
+  await db.transaction(async (tx) => {
+    await replaceAuctionRelationsInTx(tx, auctionRowId, parsed)
+  })
+}
+
+export async function replaceAuctionRelationsInTx(
+  tx: Parameters<Parameters<Db['transaction']>[0]>[0],
+  auctionRowId: string,
+  parsed: ParsedBazaarAuction,
+) {
   const owner = compendiumOwner.auction
 
-  await db.transaction(async (tx) => {
-    await tx
+  await tx
       .delete(compendiumAchievements)
       .where(
         and(
@@ -181,5 +190,4 @@ export async function replaceAuctionRelationsFromParsed(
         amount: row.amount,
       })
     }
-  })
 }

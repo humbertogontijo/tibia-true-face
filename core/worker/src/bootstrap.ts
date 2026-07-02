@@ -14,6 +14,16 @@ import { startTibiaOfficialWorkerPool } from './tibia-official/pool'
 
 export type EmqWorkerRunner = {
   promise: Promise<void>
+  close?: () => Promise<void>
+}
+
+let sharedPoolForShutdown: Pool | null = null
+
+export async function shutdownWorkers(): Promise<void> {
+  if (sharedPoolForShutdown) {
+    await sharedPoolForShutdown.end()
+    sharedPoolForShutdown = null
+  }
 }
 
 /**
@@ -25,6 +35,7 @@ export async function bootstrapWorkers(
   options: { workerPgPool?: Pool } = {},
 ): Promise<EmqWorkerRunner[]> {
   const sharedPgPool = options.workerPgPool ?? createSharedWorkerPgPool(databaseUrl)
+  sharedPoolForShutdown = sharedPgPool
 
   const clientOpts = emqConnectionOpts(sharedPgPool)
   const producerQueues: Record<string, Queue> = {
@@ -48,7 +59,10 @@ export async function bootstrapWorkers(
       db,
       sharedPgPool,
     })
-    runners.push({ promise: tibiaOfficial.promise })
+    runners.push({
+      promise: tibiaOfficial.promise,
+      close: () => tibiaOfficial.worker.close(),
+    })
   }
 
   const aggregation = await startAggregationWorkerPool({

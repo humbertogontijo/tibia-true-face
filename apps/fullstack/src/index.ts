@@ -8,7 +8,7 @@ import {
   coreWebDir,
   prepareCoreWebNext,
 } from '@tibia-true-face/core-web-next/run-next-app'
-import { bootstrapWorkers } from '@tibia-true-face/worker/bootstrap'
+import { bootstrapWorkers, shutdownWorkers } from '@tibia-true-face/worker/bootstrap'
 
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) {
@@ -23,6 +23,20 @@ for (const runner of runners) {
     console.error('[tibia-true-face-worker] elephantmq worker exited with error', err)
     process.exit(1)
   })
+}
+
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    void Promise.all(runners.map((r) => r.close?.()))
+      .then(() => shutdownWorkers())
+      .finally(() => process.exit(0))
+  })
+}
+
+if (process.env.TIBIA_FETCH_PROXY?.trim() && typeof Bun !== 'undefined') {
+  console.warn(
+    '[fullstack] TIBIA_FETCH_PROXY is set but Bun fullstack cannot use SOCKS proxies; use apps/worker (Node) for Tibia HTTP.',
+  )
 }
 
 const port = Number(process.env.PORT ?? 3000)

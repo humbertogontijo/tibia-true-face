@@ -141,6 +141,7 @@ export function BazaarView(props: {
   /** Latest sort/filters for URL sync from effects. */
   const filtersRef = useRef(props.initialFilters)
   const tabRef = useRef<Tab>(props.initialView)
+  const profileRequestRef = useRef<string | null>(null)
   filtersRef.current = filters
   tabRef.current = tab
 
@@ -336,6 +337,7 @@ export function BazaarView(props: {
   const pageRows = rows
 
   const loadProfile = useCallback(async (characterId: string) => {
+    profileRequestRef.current = characterId
     setProfileLoading(true)
     setProfileError(null)
     setProfileCharacter(null)
@@ -346,6 +348,7 @@ export function BazaarView(props: {
         `/characters/${encodeURIComponent(characterId)}/achievements`,
       ),
     ])
+    if (profileRequestRef.current !== characterId) return
     if (ch.error || !ch.data) {
       setProfileError(ch.error ?? t('loadFailed'))
       setProfileLoading(false)

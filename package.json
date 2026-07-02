@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "bun run --cwd apps/fullstack dev",
     "build": "bun run --cwd apps/fullstack build",
+    "build:fullstack": "bun run --cwd apps/fullstack build",
     "start": "bun run --cwd apps/fullstack start",
     "build:wiki-catalog": "bun run --cwd scrapers/tibia-wiki build-catalog",
     "db:generate": "bun run --cwd packages/db generate",
@@ -13,8 +14,8 @@
     "db:push": "bun run --cwd packages/db push",
     "db:studio": "bun run --cwd packages/db studio",
     "generate:assets": "bun --bun turbo run generate --filter=web",
-    "typecheck": "bun --bun turbo run typecheck --filter=api --filter=fullstack --filter=@tibia-true-face/core-web-next --filter=web --filter=@tibia-true-face/app-worker --filter=@tibia-true-face/db --filter=@tibia-true-face/shared --filter=@tibia-true-face/tibia-official --filter=@tibia-true-face/worker --filter=@tibia-true-face/emq-enqueue && tsc --noEmit -p scrapers/tibia-wiki && tsc --noEmit -p packages/tibia-assets && tsc --noEmit -p scrapers/tibia-data && tsc --noEmit -p scrapers/tibia-official",
-    "test": "bun --bun turbo run test --filter=@tibia-true-face/shared --filter=@tibia-true-face/tibia-official --filter=@tibia-true-face/tibia-data --filter=web --filter=api --filter=@tibia-true-face/tibia-wiki",
+    "typecheck": "bun --bun turbo run typecheck --filter=api --filter=fullstack --filter=@tibia-true-face/core-web-next --filter=web --filter=@tibia-true-face/app-worker --filter=@tibia-true-face/db --filter=@tibia-true-face/shared --filter=@tibia-true-face/tibia-official --filter=@tibia-true-face/worker --filter=@tibia-true-face/emq-enqueue --filter=@tibia-true-face/tibia-observer && tsc --noEmit -p scrapers/tibia-wiki && tsc --noEmit -p packages/tibia-assets && tsc --noEmit -p scrapers/tibia-data && tsc --noEmit -p scrapers/tibia-official",
+    "test": "bun --bun turbo run test --filter=@tibia-true-face/shared --filter=@tibia-true-face/tibia-official --filter=@tibia-true-face/tibia-data --filter=@tibia-true-face/tibia-observer --filter=web --filter=api --filter=@tibia-true-face/tibia-wiki",
     "knip": "knip --exclude exports,types,nsExports,classMembers,enumMembers,catalog --no-config-hints",
     "buddy-candidates": "bun run scripts/buddy-candidates.ts"
   },

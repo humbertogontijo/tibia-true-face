@@ -5,16 +5,18 @@ import {
   type BossCheckAlarmSound,
 } from './boss-check-alarm'
 import {
+  BOSS_CHECK_ALARM_CATCHUP_GRACE_MS,
+  listCatchUpBossCheckAlarms,
+  listDueBossCheckAlarms,
+  listSchedulableBossCheckAlarms,
+  nextBossCheckAlarmAtMs,
+} from './boss-check-alarm-schedule'
+import {
   isBossCheckAlarmFired,
   loadFiredBossCheckAlarms,
   markBossCheckAlarmFired,
   type BossCheckAlarmEvent,
 } from './boss-check-alarm-store'
-import {
-  listDueBossCheckAlarms,
-  listUpcomingBossCheckAlarms,
-  nextBossCheckAlarmAtMs,
-} from './boss-check-alarm-schedule'
 import {
   clearBossCheckAudioSchedule,
   resetBossCheckAudioStream,
@@ -42,7 +44,9 @@ export class BossCheckAlarmEngine {
   private running = false
   private lastBootKey = ''
   private lastScheduleKey = ''
+  private lastEngineKey = ''
   private syncGeneration = 0
+  private catchUpMode = false
 
   start(config: BossCheckAlarmEngineConfig) {
     this.config = config
@@ -54,9 +58,9 @@ export class BossCheckAlarmEngine {
     this.running = true
     this.bindLifecycle()
     this.pollId = window.setInterval(() => {
-      this.tick(Date.now())
+      this.tick(Date.now(), false)
     }, POLL_MS)
-    this.tick(Date.now())
+    this.tick(Date.now(), true)
     this.reschedule()
   }
 
@@ -65,7 +69,9 @@ export class BossCheckAlarmEngine {
     this.config = null
     this.lastBootKey = ''
     this.lastScheduleKey = ''
+    this.lastEngineKey = ''
     this.syncGeneration = 0
+    this.catchUpMode = false
     stopBossCheckAudioStream()
     if (this.pollId != null) {
       window.clearInterval(this.pollId)
@@ -91,7 +97,9 @@ export class BossCheckAlarmEngine {
   }
 
   private onLifecycle = () => {
-    this.tick(Date.now())
+    if (document.visibilityState === 'hidden') return
+    this.catchUpMode = true
+    this.tick(Date.now(), true)
     this.reschedule()
   }
 
@@ -99,12 +107,20 @@ export class BossCheckAlarmEngine {
     return `${config.sound}:${config.volume}:${config.repeats}`
   }
 
-  private syncAudioStream() {
+  private engineKey(config: BossCheckAlarmEngineConfig): string {
+    return `${formatServerBootTime(config.bootTime)}:${[...config.enabledBossIds].sort().join(',')}:${[...config.activeQuestSlugs].sort().join(',')}:${this.scheduleKey(config)}`
+  }
+
+  private syncAudioStream(force = false) {
     const config = this.config
     if (!config || config.enabledBossIds.size === 0) {
       stopBossCheckAudioStream()
       return
     }
+
+    const currentKey = this.engineKey(config)
+    if (!force && currentKey === this.lastEngineKey) return
+    this.lastEngineKey = currentKey
 
     const bootKey = formatServerBootTime(config.bootTime)
     if (bootKey !== this.lastBootKey) {
@@ -122,32 +138,40 @@ export class BossCheckAlarmEngine {
     startBossCheckAudioStream()
 
     const generation = ++this.syncGeneration
-    void ensureBossCheckAlarmBuffer(config.sound, config.volume, config.repeats).then(() => {
-      if (generation !== this.syncGeneration || this.config !== config) return
+    void ensureBossCheckAlarmBuffer(config.sound, config.volume, config.repeats)
+      .then(() => {
+        if (generation !== this.syncGeneration || this.config !== config) return
 
-      const syncNowMs = Date.now()
-      const syncHorizonMs = bossCheckListHorizonMs(new Date(syncNowMs))
-      const syncUpcoming = listUpcomingBossCheckAlarms(
-        config.bootTime,
-        config.enabledBossIds,
-        config.activeQuestSlugs,
-        syncNowMs,
-        syncHorizonMs,
-      )
+        const syncNowMs = Date.now()
+        const syncHorizonMs = bossCheckListHorizonMs(new Date(syncNowMs))
+        const catchUpGraceMs = this.catchUpMode ? BOSS_CHECK_ALARM_CATCHUP_GRACE_MS : 0
+        const syncUpcoming = listSchedulableBossCheckAlarms(
+          config.bootTime,
+          config.enabledBossIds,
+          config.activeQuestSlugs,
+          syncNowMs,
+          syncHorizonMs,
+          catchUpGraceMs,
+        )
 
-      syncBossCheckAudioStream(
-        syncUpcoming.map((alarm) => ({
-          id: alarm.id,
-          atMs: alarm.atMs,
-          sound: config.sound,
-          volume: config.volume,
-          repeats: config.repeats,
-        })),
-        loadFiredBossCheckAlarms(syncNowMs),
-        syncNowMs,
-        syncHorizonMs,
-      )
-    })
+        syncBossCheckAudioStream(
+          syncUpcoming.map((alarm) => ({
+            id: alarm.id,
+            atMs: alarm.atMs,
+            sound: config.sound,
+            volume: config.volume,
+            repeats: config.repeats,
+          })),
+          loadFiredBossCheckAlarms(syncNowMs),
+          syncNowMs,
+          syncHorizonMs,
+          catchUpGraceMs,
+        )
+        this.catchUpMode = false
+      })
+      .catch((err) => {
+        console.warn('[boss-check-alarm] buffer render failed', err)
+      })
   }
 
   private reschedule() {
@@ -158,7 +182,7 @@ export class BossCheckAlarmEngine {
 
     const config = this.config
     const nowMs = Date.now()
-    this.syncAudioStream()
+    this.syncAudioStream(true)
 
     if (!config || config.enabledBossIds.size === 0) return
 
@@ -174,25 +198,34 @@ export class BossCheckAlarmEngine {
     this.timeoutId = window.setTimeout(
       () => {
         this.timeoutId = null
-        this.tick(Date.now())
+        this.tick(Date.now(), true)
         this.reschedule()
       },
       Math.min(delay, MAX_TIMEOUT_MS),
     )
   }
 
-  private tick(nowMs: number) {
+  private tick(nowMs: number, syncAudio: boolean) {
     const config = this.config
     if (!config || config.enabledBossIds.size === 0) return
 
-    this.syncAudioStream()
+    if (syncAudio) {
+      this.syncAudioStream(true)
+    }
 
-    const due = listDueBossCheckAlarms(
-      config.bootTime,
-      config.enabledBossIds,
-      config.activeQuestSlugs,
-      nowMs,
-    )
+    const due = this.catchUpMode
+      ? listCatchUpBossCheckAlarms(
+          config.bootTime,
+          config.enabledBossIds,
+          config.activeQuestSlugs,
+          nowMs,
+        )
+      : listDueBossCheckAlarms(
+          config.bootTime,
+          config.enabledBossIds,
+          config.activeQuestSlugs,
+          nowMs,
+        )
     for (const alarm of due) {
       this.markAlarmFired(alarm)
     }

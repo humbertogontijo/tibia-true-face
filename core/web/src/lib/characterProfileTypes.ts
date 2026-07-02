@@ -1,4 +1,5 @@
 import type {
+  BazaarItemRow,
   BazaarOutfitEntry,
   BazaarStoreItemRow,
   BestiaryProgress,

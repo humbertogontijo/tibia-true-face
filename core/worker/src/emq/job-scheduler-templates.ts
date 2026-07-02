@@ -12,6 +12,7 @@ import {
   tibiaOfficialSharedJobOpts,
   tibiaOfficialTaskIdentifiers,
   bazaarPollDeduplication,
+  observerMwcDeduplication,
 } from '@tibia-true-face/emq-enqueue'
 import {
   aggregationQueueName,
@@ -88,6 +89,11 @@ type AggregationSchedulerConfigInput = {
   pointStats: { intervalHours: number; skip: boolean }
 }
 
+const aggregationRebuildDeduplication = {
+  id: 'aggregation_rebuild',
+  keepLastIfActive: true,
+} as const
+
 export function buildAggregationSchedulerTemplates(
   config: AggregationSchedulerConfigInput,
 ): EmqJobSchedulerTemplate[] {
@@ -98,6 +104,7 @@ export function buildAggregationSchedulerTemplates(
       task: rarityCatalogTaskIdentifiers.REBUILD,
       pattern: `0 */${h} * * *`,
       identifier: 'rarity_catalog_rebuild_cron',
+      deduplication: aggregationRebuildDeduplication,
       options: {
         backfillPeriod: 0,
         queueName: aggregationQueueName,
@@ -111,6 +118,7 @@ export function buildAggregationSchedulerTemplates(
       task: pointStatsTaskIdentifiers.REBUILD,
       pattern: `0 */${h} * * *`,
       identifier: 'point_stats_rebuild_cron',
+      deduplication: aggregationRebuildDeduplication,
       options: {
         backfillPeriod: 0,
         queueName: aggregationQueueName,
@@ -130,7 +138,7 @@ export function bazaarPollCronPattern(repeatEveryMs: number): string {
   const ms = Math.max(60_000, Math.floor(repeatEveryMs))
   const minutes = Math.max(1, Math.floor(ms / 60_000))
   if (minutes >= 60) {
-    const hours = Math.max(1, Math.floor(ms / 3_600_000))
+    const hours = Math.max(1, Math.round(ms / 3_600_000))
     return `0 */${hours} * * *`
   }
   return `*/${minutes} * * * *`
@@ -175,6 +183,7 @@ export function buildObserverMwcSchedulerTemplate(): EmqJobSchedulerTemplate {
     task: tibiaOfficialTaskIdentifiers.observer.MWC_SYNC,
     every: 5 * 60 * 1000,
     identifier: 'observer_mwc_sync_every',
+    deduplication: observerMwcDeduplication,
     options: {
       backfillPeriod: 0,
       queueName: tibiaOfficialQueueName,

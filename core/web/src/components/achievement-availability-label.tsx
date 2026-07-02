@@ -29,6 +29,9 @@ function tooltipFor(props: AchievementAvailabilityLabelProps): string {
   if (availability === 'mwc_inactive') {
     return mwcTitle ? `${props.mwcInactiveLabel}: ${mwcTitle}` : props.mwcInactiveLabel
   }
+  if (availability === 'mwc_unknown') {
+    return props.mwcInactiveLabel
+  }
   if (availability === 'unlocked') return props.unlockedLabel
   if (availability === 'blocked') return props.blockedLabel
   return props.availableLabel
@@ -95,6 +98,16 @@ export function AchievementAvailabilityLabel({
       </span>
     )
   }
+  if (availability === 'mwc_unknown') {
+    return (
+      <span
+        className={cn('text-sm font-medium text-muted-foreground/70', className)}
+        title={title}
+      >
+        ?
+      </span>
+    )
+  }
   return (
     <span className={cn('text-sm text-muted-foreground', className)} title={title}>
       —
@@ -113,6 +126,8 @@ export function achievementAvailabilitySortRank(
     case 'seasonal':
       return 2
     case 'mwc_inactive':
+      return 3
+    case 'mwc_unknown':
       return 3
     case 'blocked':
       return 4
