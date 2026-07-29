@@ -1,20 +1,84 @@
+# Coolify Docker Compose build pack — default path `/docker-compose.yml`
+#
+# Postgres is NOT included: create a Coolify database and set DATABASE_URL.
+# Assign your domain to the `app` service with port 3000 (e.g. https://example.com:3000).
+# Do not add custom networks — Coolify creates one for the stack.
+#
+# Local Postgres: `docker compose -f docker-compose.dev.yml up -d`
+
 services:
-  postgres:
-    image: postgres:16-alpine
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: fullstack
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     restart: unless-stopped
-    ports:
-      - "5432:5432"
+    expose:
+      - '3000'
     environment:
-      POSTGRES_USER: tibia_tf
-      POSTGRES_PASSWORD: tibia_tf
-      POSTGRES_DB: tibia_tf
+      DATABASE_URL: ${DATABASE_URL}
+      PORT: '3000'
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      # Bun cannot use SOCKS — skip Tibia.com HTML workers in this process.
+      BAZAAR_SKIP_SCRAPE: ${BAZAAR_SKIP_SCRAPE:-1}
+      INTERNAL_SYNC_SECRET: ${INTERNAL_SYNC_SECRET:-}
+      OBSERVER_BEARER_TOKEN: ${OBSERVER_BEARER_TOKEN:-}
+      OBSERVER_MWC_SKIP_BOOTSTRAP: ${OBSERVER_MWC_SKIP_BOOTSTRAP:-}
+      ELEPHANTMQ_SCHEMA: ${ELEPHANTMQ_SCHEMA:-}
+      WORKER_PG_POOL_MAX: ${WORKER_PG_POOL_MAX:-}
+      API_WORKER_AGGREGATION_CONCURRENCY: ${API_WORKER_AGGREGATION_CONCURRENCY:-}
+      API_WORKER_TIBIA_DATA_CONCURRENCY: ${API_WORKER_TIBIA_DATA_CONCURRENCY:-}
     volumes:
-      - tibia_tf_pg:/var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U tibia_tf -d tibia_tf']
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      # Gitignored outfit PNGs — seed once into this Coolify volume if previews matter.
+      - web_public_v1:/app/core/web/public/v1
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      # SOCKS via Tailscale sidecar (Node only). Prefer socks5h so DNS resolves at the proxy.
+      TIBIA_FETCH_PROXY: ${TIBIA_FETCH_PROXY:-socks5h://tailscale:1080}
+      BAZAAR_SKIP_SCRAPE: ${WORKER_BAZAAR_SKIP_SCRAPE:-0}
+      ELEPHANTMQ_SCHEMA: ${ELEPHANTMQ_SCHEMA:-}
+      WORKER_PG_POOL_MAX: ${WORKER_PG_POOL_MAX:-}
+      BAZAAR_WORKER_CONCURRENCY: ${BAZAAR_WORKER_CONCURRENCY:-}
+      BAZAAR_EMQ_RATE_LIMIT_MAX: ${BAZAAR_EMQ_RATE_LIMIT_MAX:-}
+      BAZAAR_EMQ_RATE_LIMIT_DURATION_MS: ${BAZAAR_EMQ_RATE_LIMIT_DURATION_MS:-}
+      BAZAAR_HTTP_BLOCKED_COOLDOWN_MS: ${BAZAAR_HTTP_BLOCKED_COOLDOWN_MS:-}
+      BAZAAR_CLOUDFLARE_CHALLENGE_COOLDOWN_MS: ${BAZAAR_CLOUDFLARE_CHALLENGE_COOLDOWN_MS:-}
+      BAZAAR_POLL_REPEAT_EVERY_MS: ${BAZAAR_POLL_REPEAT_EVERY_MS:-}
+      BAZAAR_EMQ_MAX_RATE_LIMIT_DELAY_MS: ${BAZAAR_EMQ_MAX_RATE_LIMIT_DELAY_MS:-}
+      BOSS_CHANCES_HTTP_DELAY_MS: ${BOSS_CHANCES_HTTP_DELAY_MS:-}
+      BOSS_CHANCES_SKIP_BOOTSTRAP: ${BOSS_CHANCES_SKIP_BOOTSTRAP:-}
+      OBSERVER_BEARER_TOKEN: ${OBSERVER_BEARER_TOKEN:-}
+      OBSERVER_MWC_SKIP_BOOTSTRAP: ${OBSERVER_MWC_SKIP_BOOTSTRAP:-}
+    depends_on:
+      - tailscale
+
+  tailscale:
+    build:
+      context: ./docker/tailscale-forward-proxy
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY}
+      TS_EXTRA_ARGS: ${TS_EXTRA_ARGS}
+      TS_HOSTNAME: ${TS_HOSTNAME:-tibiagram-socks}
+      TS_STATE_DIR: /var/lib/tailscale
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+    expose:
+      - '1080'
 
 volumes:
-  tibia_tf_pg:
+  web_public_v1:
+  tailscale_state:

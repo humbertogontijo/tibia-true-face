@@ -1,5 +1,5 @@
 /**
- * Default Postgres URL for local dev (matches `docker-compose.yml` / `.env.example`).
+ * Default Postgres URL for local dev (matches `docker-compose.dev.yml` / `.env.example`).
  * Use `DATABASE_URL` in the environment to override.
  */
 export const DEFAULT_DATABASE_URL =
