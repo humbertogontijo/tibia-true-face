@@ -3,6 +3,7 @@ import type { BossChances } from '@tibia-true-face/shared'
 import { getServerApiOrigin } from './api-origin'
 
 const TTL_MS = 20_000
+const REQUEST_TIMEOUT_MS = 10_000
 
 const cache = new Map<string, { t: number; v: unknown }>()
 const inFlight = new Map<string, Promise<unknown>>()
@@ -39,6 +40,7 @@ export async function getBossChancesWorlds(): Promise<string[]> {
   return withCache(`boss:worlds:${base}`, async () => {
     const res = await fetch(`${base}/api/boss-chances`, {
       next: { revalidate: 0 },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
     if (!res.ok) {
       throw new Error(`boss-chances: ${String(res.status)}`)
@@ -54,7 +56,10 @@ export async function getBossChancesForWorld(
   const w = encodeURIComponent(world)
   const base = getServerApiOrigin()
   return withCache(`boss:world:${w}:${base}`, async () => {
-    const res = await fetch(`${base}/api/boss-chances/${w}`, { next: { revalidate: 0 } })
+    const res = await fetch(`${base}/api/boss-chances/${w}`, {
+      next: { revalidate: 0 },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
     if (res.status === 404) {
       return null
     }
