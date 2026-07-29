@@ -1,5 +1,4 @@
 import UserAgent from 'user-agents'
-import { SocksProxyAgent } from 'socks-proxy-agent'
 
 const REQUEST_TIMEOUT_MS = 25_000
 
@@ -97,13 +96,13 @@ function defaultRefererForTibiaUrl(url: string): string {
 function normalizeTibiaFetchProxyUrl(raw: string): string {
   let url = raw.trim()
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) {
-    url = `socks5://${url}`
+    url = `http://${url}`
   }
 
   const lower = url.toLowerCase()
-  if (!lower.startsWith('socks5://') && !lower.startsWith('socks5h://')) {
+  if (!lower.startsWith('http://') && !lower.startsWith('https://')) {
     throw new Error(
-      `TIBIA_FETCH_PROXY must be socks5:// or socks5h://. Got: ${raw.slice(0, 96)}`,
+      `TIBIA_FETCH_PROXY must be http:// or https://. Got: ${raw.slice(0, 96)}`,
     )
   }
 
@@ -111,37 +110,27 @@ function normalizeTibiaFetchProxyUrl(raw: string): string {
 }
 
 type TibiaFetchInit = RequestInit & {
-  dispatcher?: SocksProxyAgent
+  /** Bun-specific per-request HTTP(S) proxy. */
+  proxy?: string
 }
 
-let cachedProxyAgent: SocksProxyAgent | undefined
-let cachedProxyUrl: string | undefined
-
-/** One SOCKS agent per process; Node `fetch` accepts it as undici `dispatcher`. */
-function getTibiaSocksProxyAgent(): SocksProxyAgent | undefined {
+function getTibiaHttpProxyUrl(): string | undefined {
   const raw = process.env.TIBIA_FETCH_PROXY?.trim()
   if (!raw) return undefined
 
-  const url = normalizeTibiaFetchProxyUrl(raw)
-  if (cachedProxyAgent && cachedProxyUrl === url) {
-    return cachedProxyAgent
-  }
-
-  cachedProxyAgent = new SocksProxyAgent(url)
-  cachedProxyUrl = url
-  return cachedProxyAgent
+  return normalizeTibiaFetchProxyUrl(raw)
 }
 
 function beginTibiaFetch(base: RequestInit): {
   init: TibiaFetchInit
   end: () => void
 } {
-  const dispatcher = getTibiaSocksProxyAgent()
-  if (!dispatcher) {
+  const proxy = getTibiaHttpProxyUrl()
+  if (!proxy) {
     return { init: base, end: () => undefined }
   }
   return {
-    init: { ...base, dispatcher },
+    init: { ...base, proxy },
     end: () => undefined,
   }
 }

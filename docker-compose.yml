@@ -24,30 +24,12 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL}
       CORS_ORIGIN: ${CORS_ORIGIN}
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
-      # Bun cannot use SOCKS — skip Tibia.com HTML workers in this process.
-      BAZAAR_SKIP_SCRAPE: ${BAZAAR_SKIP_SCRAPE:-1}
+      # Bun supports this Tailscale HTTP proxy per request.
+      TIBIA_FETCH_PROXY: ${TIBIA_FETCH_PROXY:-http://tailscale:1080}
+      BAZAAR_SKIP_SCRAPE: ${BAZAAR_SKIP_SCRAPE:-0}
       INTERNAL_SYNC_SECRET: ${INTERNAL_SYNC_SECRET:-}
       OBSERVER_BEARER_TOKEN: ${OBSERVER_BEARER_TOKEN:-}
       OBSERVER_MWC_SKIP_BOOTSTRAP: ${OBSERVER_MWC_SKIP_BOOTSTRAP:-}
-      ELEPHANTMQ_SCHEMA: ${ELEPHANTMQ_SCHEMA:-}
-      WORKER_PG_POOL_MAX: ${WORKER_PG_POOL_MAX:-}
-      API_WORKER_AGGREGATION_CONCURRENCY: ${API_WORKER_AGGREGATION_CONCURRENCY:-}
-      API_WORKER_TIBIA_DATA_CONCURRENCY: ${API_WORKER_TIBIA_DATA_CONCURRENCY:-}
-    volumes:
-      # Gitignored outfit PNGs — seed once into this Coolify volume if previews matter.
-      - web_public_v1:/app/core/web/public/v1
-
-  worker:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: worker
-    restart: unless-stopped
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      # SOCKS via Tailscale sidecar (Node only). Prefer socks5h so DNS resolves at the proxy.
-      TIBIA_FETCH_PROXY: ${TIBIA_FETCH_PROXY:-socks5h://tailscale:1080}
-      BAZAAR_SKIP_SCRAPE: ${WORKER_BAZAAR_SKIP_SCRAPE:-0}
       ELEPHANTMQ_SCHEMA: ${ELEPHANTMQ_SCHEMA:-}
       WORKER_PG_POOL_MAX: ${WORKER_PG_POOL_MAX:-}
       BAZAAR_WORKER_CONCURRENCY: ${BAZAAR_WORKER_CONCURRENCY:-}
@@ -59,10 +41,13 @@ services:
       BAZAAR_EMQ_MAX_RATE_LIMIT_DELAY_MS: ${BAZAAR_EMQ_MAX_RATE_LIMIT_DELAY_MS:-}
       BOSS_CHANCES_HTTP_DELAY_MS: ${BOSS_CHANCES_HTTP_DELAY_MS:-}
       BOSS_CHANCES_SKIP_BOOTSTRAP: ${BOSS_CHANCES_SKIP_BOOTSTRAP:-}
-      OBSERVER_BEARER_TOKEN: ${OBSERVER_BEARER_TOKEN:-}
-      OBSERVER_MWC_SKIP_BOOTSTRAP: ${OBSERVER_MWC_SKIP_BOOTSTRAP:-}
+      API_WORKER_AGGREGATION_CONCURRENCY: ${API_WORKER_AGGREGATION_CONCURRENCY:-}
+      API_WORKER_TIBIA_DATA_CONCURRENCY: ${API_WORKER_TIBIA_DATA_CONCURRENCY:-}
     depends_on:
       - tailscale
+    volumes:
+      # Gitignored outfit PNGs — seed once into this Coolify volume if previews matter.
+      - web_public_v1:/app/core/web/public/v1
 
   tailscale:
     build:
@@ -72,7 +57,7 @@ services:
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY}
       TS_EXTRA_ARGS: ${TS_EXTRA_ARGS}
-      TS_HOSTNAME: ${TS_HOSTNAME:-tibiagram-socks}
+      TS_HOSTNAME: ${TS_HOSTNAME:-tibiagram-proxy}
       TS_STATE_DIR: /var/lib/tailscale
     volumes:
       - tailscale_state:/var/lib/tailscale

@@ -33,12 +33,6 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   })
 }
 
-if (process.env.TIBIA_FETCH_PROXY?.trim() && typeof Bun !== 'undefined') {
-  console.warn(
-    '[fullstack] TIBIA_FETCH_PROXY is set but Bun fullstack cannot use SOCKS proxies; use apps/worker (Node) for Tibia HTTP.',
-  )
-}
-
 const port = Number(process.env.PORT ?? 3000)
 if (!dev) {
   const buildIdPath = path.join(coreWebDir, '.next', 'BUILD_ID')

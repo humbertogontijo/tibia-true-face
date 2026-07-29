@@ -1,12 +1,9 @@
-# Coolify / Docker: Bun fullstack + Node worker (SOCKS via Tailscale sidecar).
-# Targets: `fullstack` (default) | `worker`
+# Coolify / Docker: Bun fullstack (HTTP proxy via Tailscale sidecar).
 #
 # Build:
 #   docker build --target fullstack -t ttf-fullstack .
-#   docker build --target worker -t ttf-worker .
 
 ARG BUN_VERSION=1.3.11
-ARG NODE_VERSION=22
 
 # -----------------------------------------------------------------------------
 FROM oven/bun:${BUN_VERSION} AS deps
@@ -69,15 +66,3 @@ RUN chmod +x /entrypoint.sh
 
 EXPOSE 3000
 ENTRYPOINT ["/entrypoint.sh"]
-
-# -----------------------------------------------------------------------------
-# Node worker: tibia.com scraping via TIBIA_FETCH_PROXY (SOCKS). Bun cannot use SOCKS.
-FROM node:${NODE_VERSION}-bookworm-slim AS worker
-WORKDIR /app
-
-ENV NODE_ENV=production
-
-COPY --from=build /app /app
-
-WORKDIR /app/apps/worker
-CMD ["node", "--import", "tsx", "src/index.ts"]
