@@ -1,5 +1,5 @@
 /**
- * Plain-line migration runner for CI / Railway: avoids drizzle-kit's Hanji spinner
+ * Plain-line migration runner for CI: avoids drizzle-kit's Hanji spinner
  * (\\r + line erase), which log sinks often collapse or hide next to the real error.
  */
 import path from 'node:path'
