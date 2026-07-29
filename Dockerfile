@@ -34,7 +34,7 @@ RUN bun install --frozen-lockfile
 # The runtime gets production dependencies without the build toolchain.
 FROM manifests AS prod-deps
 ENV NODE_ENV=production
-RUN bun install --frozen-lockfile --production
+RUN bun install --frozen-lockfile --production --filter fullstack
 
 # Source is kept separate from dependency stages so runtime copies do not bring
 # build-stage node_modules along with them.
