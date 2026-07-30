@@ -70,7 +70,7 @@ export async function startTibiaOfficialWorkerPool(args: {
   if (!workerAppConfig.bossChances.skipBootstrap) {
     schedulers.push(buildBossChancesSchedulerTemplate())
   }
-  if (!workerAppConfig.observer.skipBootstrap && process.env.OBSERVER_BEARER_TOKEN?.trim()) {
+  if (!workerAppConfig.observer.skipBootstrap) {
     schedulers.push(buildObserverMwcSchedulerTemplate())
   }
 
@@ -83,7 +83,7 @@ export async function startTibiaOfficialWorkerPool(args: {
       ...(workerAppConfig.bossChances.skipBootstrap
         ? []
         : [tibiaOfficialTaskIdentifiers.killStatistics.REBUILD]),
-      ...(workerAppConfig.observer.skipBootstrap || !process.env.OBSERVER_BEARER_TOKEN?.trim()
+      ...(workerAppConfig.observer.skipBootstrap
         ? []
         : [tibiaOfficialTaskIdentifiers.observer.MWC_SYNC]),
     ].join('|'),

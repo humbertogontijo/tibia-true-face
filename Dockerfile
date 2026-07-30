@@ -23,7 +23,7 @@ COPY packages/emq-enqueue/package.json packages/emq-enqueue/
 COPY packages/shared/package.json packages/shared/
 COPY packages/tibia-assets/package.json packages/tibia-assets/
 COPY scrapers/tibia-data/package.json scrapers/tibia-data/
-COPY scrapers/tibia-observer/package.json scrapers/tibia-observer/
+COPY packages/tibia-observer/package.json packages/tibia-observer/
 COPY scrapers/tibia-official/package.json scrapers/tibia-official/
 COPY scrapers/tibia-wiki/package.json scrapers/tibia-wiki/
 

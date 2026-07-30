@@ -21,7 +21,7 @@
     "@tibia-true-face/shared": "workspace:*",
     "@tibia-true-face/tibia-data": "workspace:*",
     "@tibia-true-face/tibia-official": "workspace:*",
-    "@tibia-true-face/tibia-observer": "workspace:*",
+    "tibia-observer": "workspace:*",
     "drizzle-orm": "^0.45.2",
     "elephantmq": "^1.0.4",
     "pg": "^8.13.1"

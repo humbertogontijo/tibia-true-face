@@ -115,5 +115,10 @@ export const workerAppConfig = {
 
   observer: {
     skipBootstrap: optionalEnvFlag('OBSERVER_MWC_SKIP_BOOTSTRAP'),
+    /** Hard ceiling after server save for aggressive MWC polling (default 3h). */
+    pollMaxAfterSsMs: optionalEnvPositiveInt(
+      'OBSERVER_MWC_POLL_MAX_AFTER_SS_MS',
+      3 * 60 * 60 * 1000,
+    ),
   },
 } as const

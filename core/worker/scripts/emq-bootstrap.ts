@@ -118,11 +118,7 @@ try {
     console.log('[emq-bootstrap] skip bazaar_kill_statistics (BOSS_CHANCES_SKIP_BOOTSTRAP)')
   }
 
-  if (
-    !workerAppConfig.observer.skipBootstrap &&
-    !workerAppConfig.bazaar.skipScrape &&
-    process.env.OBSERVER_BEARER_TOKEN?.trim()
-  ) {
+  if (!workerAppConfig.observer.skipBootstrap && !workerAppConfig.bazaar.skipScrape) {
     await enqueueOnQueues(queues, tibiaOfficialTaskIdentifiers.observer.MWC_SYNC, {}, {
       queueName: tibiaOfficialQueueName,
       jobKey: 'observer_mwc_sync_bootstrap',
@@ -135,7 +131,7 @@ try {
       `[emq-bootstrap] enqueued ${tibiaOfficialTaskIdentifiers.observer.MWC_SYNC} (bootstrap, immediate)`,
     )
   } else {
-    console.log('[emq-bootstrap] skip observer_mwc_sync (OBSERVER_MWC_SKIP_BOOTSTRAP or no token)')
+    console.log('[emq-bootstrap] skip observer_mwc_sync (OBSERVER_MWC_SKIP_BOOTSTRAP)')
   }
 
   for (const d of TIBIA_DATA_DOMAIN_IDS) {

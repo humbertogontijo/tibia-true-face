@@ -13,6 +13,7 @@ import {
   type ServerBootTime,
 } from '@tibia-true-face/shared'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
+import { api } from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -52,14 +53,21 @@ import {
 } from '@/components/ui/select'
 
 const BOOT_TIME_KEY = 'tibiaTrueFace:bosses:serverBootTime'
+const CHECK_WORLD_KEY = 'tibiaTrueFace:bosses:checkWorld'
 const SOUND_BY_BOSS_KEY = 'tibiaTrueFace:bosses:checkSoundByBoss'
 const LEGACY_SOUND_KEY = 'tibiaTrueFace:bosses:checkSound'
+const MANUAL_WORLD = '__manual__'
 const DEFAULT_BOOT: ServerBootTime = { hour: 10, minute: 0, second: 0 }
 
 const BOSS_GIF = (name: string) =>
   `/sprites/bosses/${encodeURIComponent(name)}.gif`
 
 const BOSS_SPRITE_CYCLE_MS = 1500
+
+type MwcWorldBoot = {
+  worldName: string
+  bootDetectedAt: string | null
+}
 
 function BossCheckSprite({ names }: { names: readonly string[] }) {
   const [index, setIndex] = useState(0)
@@ -101,6 +109,15 @@ function loadBootTime(): ServerBootTime {
   }
 }
 
+function loadCheckWorld(): string {
+  if (typeof window === 'undefined') return MANUAL_WORLD
+  try {
+    return localStorage.getItem(CHECK_WORLD_KEY)?.trim() || MANUAL_WORLD
+  } catch {
+    return MANUAL_WORLD
+  }
+}
+
 function loadSoundByBoss(): Set<string> {
   if (typeof window === 'undefined') return new Set()
   try {
@@ -130,8 +147,51 @@ function saveBootTime(t: ServerBootTime) {
   localStorage.setItem(BOOT_TIME_KEY, formatServerBootTime(t))
 }
 
+function saveCheckWorld(world: string) {
+  localStorage.setItem(CHECK_WORLD_KEY, world)
+}
+
 function saveSoundByBoss(ids: Set<string>) {
   localStorage.setItem(SOUND_BY_BOSS_KEY, JSON.stringify([...ids]))
+}
+
+/** Convert an observed boot instant to Berlin wall-clock (matches serverBootAnchorMs). */
+function serverBootTimeFromDetectedAt(iso: string): ServerBootTime | null {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: BOSS_CHECK_LIST_TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(d)
+  const read = (type: string) => Number(parts.find((p) => p.type === type)?.value)
+  const hour = read('hour') % 24
+  const minute = read('minute')
+  const second = read('second')
+  if (
+    !Number.isFinite(hour) ||
+    !Number.isFinite(minute) ||
+    !Number.isFinite(second)
+  ) {
+    return null
+  }
+  return { hour, minute, second }
+}
+
+function formatDetectedBootLabel(iso: string, locale: string): string {
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      timeZone: BOSS_CHECK_LIST_TIMEZONE,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(new Date(iso))
+  } catch {
+    return iso
+  }
 }
 
 function formatCountdown(ms: number): string {
@@ -198,12 +258,14 @@ function BossCheckUpcomingList({
   )
 }
 
-export function BossCheckTimers() {
+export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } = {}) {
   const locale = useLocale()
   const t = useTranslations('bossTracker')
   const catalog = useTibiaWikiCatalog()
-  const [bootTime, setBootTime] = useState<ServerBootTime>(DEFAULT_BOOT)
+  const [manualBoot, setManualBoot] = useState<ServerBootTime>(DEFAULT_BOOT)
   const [bootInput, setBootInput] = useState(() => bootTimeInputValue(DEFAULT_BOOT))
+  const [selectedWorld, setSelectedWorld] = useState(MANUAL_WORLD)
+  const [mwcWorlds, setMwcWorlds] = useState<MwcWorldBoot[]>([])
   const [soundByBoss, setSoundByBoss] = useState<Set<string>>(() => new Set())
   const [alarmSound, setAlarmSound] = useState<BossCheckAlarmSound>(DEFAULT_BOSS_CHECK_ALARM_SOUND)
   const [alarmVolume, setAlarmVolume] = useState(DEFAULT_BOSS_CHECK_ALARM_VOLUME)
@@ -215,13 +277,38 @@ export function BossCheckTimers() {
 
   useEffect(() => {
     const boot = loadBootTime()
-    setBootTime(boot)
+    setManualBoot(boot)
     setBootInput(bootTimeInputValue(boot))
+    setSelectedWorld(loadCheckWorld())
     setSoundByBoss(loadSoundByBoss())
     setAlarmSound(loadBossCheckAlarmSound())
     setAlarmVolume(loadBossCheckAlarmVolume())
     setAlarmRepeats(loadBossCheckAlarmRepeats())
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    void api<{ worlds: MwcWorldBoot[] }>('/mini-world-changes').then((res) => {
+      if (cancelled || !res.data?.worlds) return
+      const worlds = [...res.data.worlds]
+        .map((w) => ({
+          worldName: w.worldName,
+          bootDetectedAt: w.bootDetectedAt,
+        }))
+        .sort((a, b) => a.worldName.localeCompare(b.worldName))
+      setMwcWorlds(worlds)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    const preferred = preferredWorld?.trim()
+    if (!preferred) return
+    setSelectedWorld(preferred)
+    saveCheckWorld(preferred)
+  }, [preferredWorld])
 
   useEffect(() => {
     const tick = () => {
@@ -244,6 +331,31 @@ export function BossCheckTimers() {
       window.removeEventListener('focus', tick)
     }
   }, [])
+
+  const worldOptions = useMemo(() => {
+    const names = new Set(mwcWorlds.map((w) => w.worldName))
+    const preferred = preferredWorld?.trim()
+    if (preferred) names.add(preferred)
+    const saved = selectedWorld !== MANUAL_WORLD ? selectedWorld : null
+    if (saved) names.add(saved)
+    return [...names].sort((a, b) => a.localeCompare(b))
+  }, [mwcWorlds, preferredWorld, selectedWorld])
+
+  const selectedBootIso = useMemo(() => {
+    if (selectedWorld === MANUAL_WORLD) return null
+    const key = selectedWorld.toLowerCase()
+    return (
+      mwcWorlds.find((w) => w.worldName.toLowerCase() === key)?.bootDetectedAt ?? null
+    )
+  }, [mwcWorlds, selectedWorld])
+
+  const detectedBoot = useMemo(
+    () => (selectedBootIso ? serverBootTimeFromDetectedAt(selectedBootIso) : null),
+    [selectedBootIso],
+  )
+
+  const bootTime = detectedBoot ?? manualBoot
+  const needsManualBoot = detectedBoot == null
 
   const activeQuestSlugKey = useMemo(() => {
     const slugs: string[] = []
@@ -310,21 +422,27 @@ export function BossCheckTimers() {
     })
   }, [])
 
+  const onWorldChange = useCallback((value: string | null) => {
+    if (!value) return
+    setSelectedWorld(value)
+    saveCheckWorld(value)
+  }, [])
+
   const onBootInputChange = useCallback((raw: string) => {
     setBootInput(raw)
     const parsed = parseServerBootTime(raw)
     if (!parsed) return
-    setBootTime(parsed)
+    setManualBoot(parsed)
     saveBootTime(parsed)
   }, [])
 
   const onBootInputBlur = useCallback(() => {
-    const parsed = parseServerBootTime(bootInput) ?? bootTime
+    const parsed = parseServerBootTime(bootInput) ?? manualBoot
     const normalized = formatServerBootTime(parsed)
     setBootInput(normalized)
-    setBootTime(parsed)
+    setManualBoot(parsed)
     saveBootTime(parsed)
-  }, [bootInput, bootTime])
+  }, [bootInput, manualBoot])
 
   const previewAlarm = useCallback(() => {
     previewBossCheckAlarm(alarmSound, alarmVolume, alarmRepeats)
@@ -356,29 +474,61 @@ export function BossCheckTimers() {
       </div>
 
       <Card>
-        <CardContent className="grid gap-6 pt-4 xl:grid-cols-[minmax(14rem,18rem)_minmax(0,1fr)] xl:items-start">
-          <Field orientation="vertical" className="gap-1.5">
-            <FieldLabel htmlFor="server-boot-time" className="text-xs">
-              {t('serverBootTimeLabel')}
-            </FieldLabel>
-            <Input
-              id="server-boot-time"
-              type="time"
-              step={1}
-              value={bootInput}
-              onFocus={() => {
-                if (soundByBoss.size > 0) startBossCheckAudioStream()
-              }}
-              onChange={(e) => {
-                onBootInputChange(e.target.value)
-              }}
-              onBlur={onBootInputBlur}
-              className="font-mono"
-            />
-            <FieldDescription className="text-[11px]">
-              {t('serverBootTimeHint')}
-            </FieldDescription>
-          </Field>
+        <CardContent className="grid gap-6 pt-4 xl:grid-cols-[minmax(14rem,20rem)_minmax(0,1fr)] xl:items-start">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+            <Field orientation="vertical" className="gap-1.5">
+              <FieldLabel htmlFor="check-world" className="text-xs">
+                {t('checkWorldLabel')}
+              </FieldLabel>
+              <Select value={selectedWorld} onValueChange={onWorldChange}>
+                <SelectTrigger id="check-world" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={MANUAL_WORLD}>{t('checkWorldManual')}</SelectItem>
+                  {worldOptions.map((w) => (
+                    <SelectItem key={w} value={w}>
+                      {w}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {selectedWorld !== MANUAL_WORLD ? (
+                <FieldDescription className="text-[11px]">
+                  {selectedBootIso && detectedBoot
+                    ? t('checkWorldBootDetected', {
+                        t: formatDetectedBootLabel(selectedBootIso, locale),
+                      })
+                    : t('checkWorldBootMissing')}
+                </FieldDescription>
+              ) : null}
+            </Field>
+
+            {needsManualBoot ? (
+              <Field orientation="vertical" className="gap-1.5">
+                <FieldLabel htmlFor="server-boot-time" className="text-xs">
+                  {t('serverBootTimeLabel')}
+                </FieldLabel>
+                <Input
+                  id="server-boot-time"
+                  type="time"
+                  step={1}
+                  value={bootInput}
+                  onFocus={() => {
+                    if (soundByBoss.size > 0) startBossCheckAudioStream()
+                  }}
+                  onChange={(e) => {
+                    onBootInputChange(e.target.value)
+                  }}
+                  onBlur={onBootInputBlur}
+                  className="font-mono"
+                />
+                <FieldDescription className="text-[11px]">
+                  {t('serverBootTimeHint')}
+                </FieldDescription>
+              </Field>
+            ) : null}
+          </div>
 
           <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="flex min-w-0 flex-col gap-1.5">

@@ -183,7 +183,7 @@ export function BossTrackerView({ world, initialChances, worlds }: Props) {
         </div>
       </div>
 
-      <BossCheckTimers />
+      <BossCheckTimers preferredWorld={world} />
 
       {chances.bosses.length > 0 && (
         <section className="space-y-2">
