@@ -103,12 +103,14 @@ export const workerAppConfig = {
   },
 
   /**
-   * Boss chances: Tibia Data kill statistics crawl + `BOSS_CHANCES_HTTP_DELAY_MS` between GETs.
-   * Schedule uses cron in `@tibia-true-face/shared`, not `JobScheduler.every`.
+   * Boss chances: tibiamaps/tibia-kill-stats daily JSON + optional history backfill.
+   * `BOSS_CHANCES_HTTP_DELAY_MS` paces GitHub raw fetches; `BOSS_CHANCES_BACKFILL_DAYS`
+   * controls how many days to load when appearance history is empty (0 = latest only).
    */
   bossChances: {
     skipBootstrap: optionalEnvFlag('BOSS_CHANCES_SKIP_BOOTSTRAP'),
-    httpDelayMs: optionalEnvPositiveInt('BOSS_CHANCES_HTTP_DELAY_MS', 1500),
+    httpDelayMs: optionalEnvPositiveInt('BOSS_CHANCES_HTTP_DELAY_MS', 50),
+    backfillDays: optionalEnvIntAtLeast('BOSS_CHANCES_BACKFILL_DAYS', 90, 0),
   },
 
   observer: {

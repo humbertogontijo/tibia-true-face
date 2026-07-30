@@ -63,11 +63,13 @@ export function createEmptyBossAppearanceState(
 }
 
 /**
- * If kill-stat data changed vs last run, append today’s server-save timestamps (exevo `feedData`).
+ * If kill-stat data changed vs last run, append server-save-day timestamps (exevo `feedData`).
+ * Pass `at` when feeding a historical daily snapshot (e.g. tibiamaps date file).
  */
 export function feedBossAppearanceState(
   state: BossAppearanceState,
   rawKills: Record<string, TrackedKillCounts>,
+  at: Date = new Date(),
 ): { next: BossAppearanceState; didUpdate: boolean } {
   const normalized = normalizeBossKillsForTracked(rawKills)
   const newestHash = stableKillJsonHashHex(normalized)
@@ -87,7 +89,7 @@ export function feedBossAppearanceState(
     }
   }
 
-  const ssMs = serverSaveDayTimestampMs()
+  const ssMs = serverSaveDayTimestampMs(at)
 
   for (const token of Object.keys(normalized) as BossToken[]) {
     const { playersKilled, killedByPlayers } = normalized[token]

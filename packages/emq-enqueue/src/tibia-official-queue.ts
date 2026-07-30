@@ -12,7 +12,7 @@ export const tibiaOfficialTaskIdentifiers = {
     PARSE: 'bazaar_parse',
   },
   killStatistics: {
-    /** Boss chances crawl; was `tibia_data_killstatistics`. */
+    /** Boss chances from tibiamaps/tibia-kill-stats; was Tibia.com HTML scrape. */
     REBUILD: 'bazaar_kill_statistics',
   },
   observer: {

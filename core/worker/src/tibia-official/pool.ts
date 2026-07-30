@@ -48,7 +48,8 @@ async function rethrowEmqRateLimitWhenTibiaBazaarBlocked(
 }
 
 /**
- * Tibia.com HTML scraping (character trade, kill statistics) via `@tibia-true-face/tibia-official`.
+ * Tibia.com HTML scraping (character trade) and tibiamaps kill-stats ingest via
+ * `@tibia-true-face/tibia-official` / `@tibia-true-face/tibia-data`.
  * Bazaar poll enqueues staggered {@link tibiaOfficialTaskIdentifiers.bazaar.LIST_PAGE} jobs;
  * each list page enqueues parse jobs for new ids. Pacing uses {@link bazaarListPageDelayMs},
  * job `delay`, EMQ rate limiting, and 403/429 cooldowns.

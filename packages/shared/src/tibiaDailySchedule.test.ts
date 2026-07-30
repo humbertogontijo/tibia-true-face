@@ -7,6 +7,7 @@ import {
   nextKillStatisticsReleaseUtcMs,
   TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS,
   TIBIA_KILL_STATISTICS_DELAY_AFTER_SERVER_SAVE_MS,
+  TIBIAMAPS_KILL_STATS_PUBLISH_DELAY_AFTER_SERVER_SAVE_MS,
 } from './tibiaDailySchedule'
 import {
   mostRecentServerSaveMs,
@@ -53,9 +54,9 @@ describe('isBazaarAuctionHistorical', () => {
 })
 
 describe('kill stats + boss fetch schedule (offset from server save)', () => {
-  it('boss fetch is 15 minutes after kill-stats offset', () => {
-    expect(TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS - TIBIA_KILL_STATISTICS_DELAY_AFTER_SERVER_SAVE_MS).toBe(
-      15 * 60 * 1000,
+  it('boss fetch is 30 minutes after tibiamaps publish offset', () => {
+    expect(TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS - TIBIAMAPS_KILL_STATS_PUBLISH_DELAY_AFTER_SERVER_SAVE_MS).toBe(
+      30 * 60 * 1000,
     )
   })
 
@@ -65,7 +66,9 @@ describe('kill stats + boss fetch schedule (offset from server save)', () => {
     expect(nextKill > from).toBe(true)
     const nextBoss = nextBossChancesFetchUtcMs(from)
     expect(nextBoss > from).toBe(true)
-    expect(nextBoss - nextKill).toBe(15 * 60 * 1000)
+    expect(nextBoss - nextKill).toBe(
+      TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS - TIBIA_KILL_STATISTICS_DELAY_AFTER_SERVER_SAVE_MS,
+    )
   })
 
   it('isBossChancesFetchDue is true within grace after scheduled fetch (CEST)', () => {

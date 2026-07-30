@@ -162,7 +162,7 @@ export function buildBazaarPollSchedulerTemplate(
   }
 }
 
-/** Boss chances / kill statistics crawl on the Tibia.com worker (`tibia_official` queue). */
+/** Boss chances / tibiamaps kill-stats ingest on the `tibia_official` queue. */
 export function buildBossChancesSchedulerTemplate(): EmqJobSchedulerTemplate {
   return {
     task: tibiaOfficialTaskIdentifiers.killStatistics.REBUILD,

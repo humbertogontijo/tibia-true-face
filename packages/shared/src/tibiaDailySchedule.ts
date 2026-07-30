@@ -3,8 +3,9 @@
  *
  * - **Server save** — 10:00 Europe/Berlin (CET/CEST).
  * - **Kill statistics** on Tibia.com are published a fixed duration after server save
- *   (commonly cited as ~17h15).
- * - **Boss / kill-stat consumers** run 15 minutes after that publication.
+ *   (commonly cited as ~17h15 → ~03:15 Berlin).
+ * - **tibiamaps/tibia-kill-stats** scrapes and commits around 04:00 Berlin (with retries).
+ * - **Boss / kill-stat consumers** pull tibiamaps after that publish window.
  */
 
 import {
@@ -34,10 +35,17 @@ export {
 export const TIBIA_KILL_STATISTICS_DELAY_AFTER_SERVER_SAVE_MS = (17 * 60 + 15) * MINUTE_MS
 
 /**
- * We fetch kill statistics (boss pipeline) this long after server save: kill-stats delay + 15m buffer.
+ * tibiamaps kill-stats GitHub publish (~04:00 Berlin) relative to server save (10:00).
+ * @see https://github.com/tibiamaps/tibia-kill-stats/blob/main/.github/workflows/update.yml
+ */
+export const TIBIAMAPS_KILL_STATS_PUBLISH_DELAY_AFTER_SERVER_SAVE_MS =
+  18 * 60 * MINUTE_MS
+
+/**
+ * We pull tibiamaps kill statistics this long after server save: publish time + 30m buffer.
  */
 export const TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS =
-  TIBIA_KILL_STATISTICS_DELAY_AFTER_SERVER_SAVE_MS + 15 * MINUTE_MS
+  TIBIAMAPS_KILL_STATS_PUBLISH_DELAY_AFTER_SERVER_SAVE_MS + 30 * MINUTE_MS
 
 /**
  * UTC cron (minute hour dom month dow) — runs hourly; job gates on {@link isBossChancesFetchDue}.
@@ -45,7 +53,8 @@ export const TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS =
  */
 export const TIBIA_BOSS_CHANCES_FETCH_CRON_UTC = '15 * * * *' as const
 
-const BOSS_FETCH_GRACE_MS = 45 * MINUTE_MS
+/** Wider window so we still catch tibiamaps retry crons (04:30 / 05:00 Berlin). */
+const BOSS_FETCH_GRACE_MS = 2 * 60 * MINUTE_MS
 
 /** Whether `nowMs` is within the daily boss-chances fetch window. */
 export function isBossChancesFetchDue(nowMs: number = Date.now()): boolean {
@@ -77,7 +86,7 @@ export function nextKillStatisticsReleaseUtcMs(fromMs: number = Date.now()): num
   return nextEventAfterServerSave(fromMs, TIBIA_KILL_STATISTICS_DELAY_AFTER_SERVER_SAVE_MS)
 }
 
-/** When we should run the boss-chances / kill-stats scrape (15 minutes after the kill-stats update). */
+/** When we should pull tibiamaps kill-stats for the boss-chances pipeline. */
 export function nextBossChancesFetchUtcMs(fromMs: number = Date.now()): number {
   return nextEventAfterServerSave(fromMs, TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS)
 }
