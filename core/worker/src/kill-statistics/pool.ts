@@ -1,6 +1,7 @@
 import type { createDb } from '@tibia-true-face/db'
 import type { Pool } from 'pg'
 import { isBossChancesFetchDue } from '@tibia-true-face/shared'
+import { bossChances } from '@tibia-true-face/db/schema'
 import { Queue, Worker, type Job, type Processor } from 'elephantmq'
 import {
   killStatisticsQueueName,
@@ -15,6 +16,13 @@ import { logWorkerStart, withJobLogs } from '../emq/worker-log'
 import { superviseWorker } from '../worker-supervisor'
 import { runBossChancesArchiveBackfillJob } from '../tibia-official/jobs/kill-statistics-archive'
 import { runBossChancesRebuildJob } from '../tibia-official/jobs/kill-statistics-rebuild'
+
+async function bossChancesTableEmpty(
+  db: ReturnType<typeof createDb>,
+): Promise<boolean> {
+  const [row] = await db.select({ worldName: bossChances.worldName }).from(bossChances).limit(1)
+  return row == null
+}
 
 /**
  * Tibiamaps kill-stats → boss chances. Dedicated queue so bazaar backlog cannot starve it.
@@ -51,8 +59,15 @@ export async function startKillStatisticsWorkerPool(args: {
 
     if (name === killStatisticsTaskIdentifiers.REBUILD) {
       await withJobLogs('kill-statistics', name, job, async () => {
-        if (!isBossChancesFetchDue()) {
+        const due = isBossChancesFetchDue()
+        const empty = !due && (await bossChancesTableEmpty(db))
+        if (!due && !empty) {
           return { skip: 'boss_chances_not_due' }
+        }
+        if (empty) {
+          console.log(
+            '[kill-statistics-rebuild] cold start (boss_chances empty); ignoring due window',
+          )
         }
         return await runBossChancesRebuildJob(db)
       })

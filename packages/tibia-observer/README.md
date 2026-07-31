@@ -33,6 +33,8 @@ const active = await fetchObserverMiniWorldChanges({
 
 CipSoft allows at most **5** mini-world-change notification rules (one world each). Use `OBSERVER_MWC_WORLDS` for the worlds to cover.
 
+On servers (Bun/Node), set `TIBIA_FETCH_PROXY` (same HTTP proxy as bazaar, e.g. Tailscale exit node) so requests to `observer.tibia.com` are not blocked by Cloudflare with HTTP 403. Browsers ignore this env.
+
 ## CLI
 
 ```bash

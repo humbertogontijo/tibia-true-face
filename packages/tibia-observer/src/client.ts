@@ -215,12 +215,24 @@ async function observerFetch(
   if (!isBrowserRuntime()) {
     headers['user-agent'] = OBSERVER_USER_AGENT
   }
-  return fetch(url, {
+
+  const init: RequestInit & { proxy?: string } = {
     method: options.method ?? 'GET',
     headers,
     body: options.body,
     signal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
-  })
+  }
+
+  // Same Tailscale / HTTP proxy as bazaar — observer.tibia.com is Cloudflare-fronted
+  // and rejects bare datacenter IPs with 403 challenge pages.
+  if (!isBrowserRuntime()) {
+    const proxy = process.env.TIBIA_FETCH_PROXY?.trim()
+    if (proxy) {
+      init.proxy = /^[a-z][a-z0-9+.-]*:\/\//i.test(proxy) ? proxy : `http://${proxy}`
+    }
+  }
+
+  return fetch(url, init)
 }
 
 export function parseObserverLoginResult(raw: unknown): ObserverLoginResult {
@@ -310,7 +322,11 @@ export async function refreshObserverSession(
     timeoutMs: options.timeoutMs,
   })
   if (!res.ok) {
-    throw new Error(`[tibia-observer] Account/Login ${res.status}`)
+    const hint =
+      res.status === 403
+        ? ' (often Cloudflare blocking the egress IP — set TIBIA_FETCH_PROXY)'
+        : ''
+    throw new Error(`[tibia-observer] Account/Login ${res.status}${hint}`)
   }
   const data = parseObserverLoginResult(await parseObserverJson(res, 'Account/Login'))
   if (!data.bearerToken) {
