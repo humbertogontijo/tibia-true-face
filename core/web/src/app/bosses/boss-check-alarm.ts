@@ -71,7 +71,7 @@ function tone(
   env.connect(dest)
   osc.start(at)
   osc.stop(at + dur + 0.04)
-  trackScheduledNode(osc)
+  trackScheduledNode(ctx, osc)
 }
 
 function playChime(ctx: BaseAudioContext, dest: AudioNode, t0: number, peakGain: number) {
@@ -152,13 +152,35 @@ function alarmCacheKey(sound: BossCheckAlarmSound, volume: number, repeats: numb
   return `${sound}:${volume}:${repeats}`
 }
 
+function audioBufferHasSignal(buffer: AudioBuffer, minPeak = 1e-5): boolean {
+  const channels = buffer.numberOfChannels
+  for (let ch = 0; ch < channels; ch++) {
+    const data = buffer.getChannelData(ch)
+    for (let i = 0; i < data.length; i++) {
+      if (Math.abs(data[i]) >= minPeak) return true
+    }
+  }
+  return false
+}
+
 const alarmBufferCache = new Map<string, AudioBuffer>()
 const alarmBufferPending = new Map<string, Promise<AudioBuffer | null>>()
 
 /** Active scheduled playback nodes — stopped when the schedule is cleared. */
 const activeScheduledNodes = new Set<AudioScheduledSourceNode>()
 
-function trackScheduledNode(node: AudioScheduledSourceNode): void {
+function isOfflineAudioContext(ctx: BaseAudioContext): boolean {
+  return 'startRendering' in ctx
+}
+
+/**
+ * Track live-graph nodes only. OfflineAudioContext oscillators share playAlarmOnce for
+ * buffer/fingerprint renders; cancelling those mid-render caches a silent buffer and
+ * mutes both preview and scheduled alarms.
+ */
+function trackScheduledNode(ctx: BaseAudioContext, node: AudioScheduledSourceNode): void {
+  if (isOfflineAudioContext(ctx)) return
+
   activeScheduledNodes.add(node)
   const cleanup = () => {
     activeScheduledNodes.delete(node)
@@ -202,7 +224,7 @@ function scheduleAlarmBufferOn(
   const source = ctx.createBufferSource()
   source.buffer = buffer
   source.connect(dest)
-  trackScheduledNode(source)
+  trackScheduledNode(ctx, source)
   source.start(startAt)
 }
 
@@ -235,7 +257,10 @@ export async function ensureBossCheckAlarmBuffer(
 ): Promise<AudioBuffer | null> {
   const key = alarmCacheKey(sound, volume, repeats)
   const cached = alarmBufferCache.get(key)
-  if (cached) return cached
+  if (cached) {
+    if (audioBufferHasSignal(cached)) return cached
+    alarmBufferCache.delete(key)
+  }
 
   const pending = alarmBufferPending.get(key)
   if (pending) return pending
@@ -263,6 +288,10 @@ export async function ensureBossCheckAlarmBuffer(
     }
 
     const buffer = await offline.startRendering()
+    // Defensive: a cancelled/interrupted offline render can yield silence; never cache it
+    // or preview/alarms will play muted audio forever for this key.
+    if (!audioBufferHasSignal(buffer)) return null
+
     alarmBufferCache.set(key, buffer)
     return buffer
   })()
@@ -287,10 +316,14 @@ export function scheduleBossCheckAlarmOn(
   if (ctx.state === 'closed' || startAt <= ctx.currentTime) return
   if (peakGainForVolume(volume) <= 0) return
 
-  const buffer = alarmBufferCache.get(alarmCacheKey(sound, volume, repeats))
+  const key = alarmCacheKey(sound, volume, repeats)
+  const buffer = alarmBufferCache.get(key)
   if (buffer) {
-    scheduleAlarmBufferOn(ctx, dest, buffer, startAt)
-    return
+    if (audioBufferHasSignal(buffer)) {
+      scheduleAlarmBufferOn(ctx, dest, buffer, startAt)
+      return
+    }
+    alarmBufferCache.delete(key)
   }
 
   scheduleAlarmOscillatorsOn(ctx, dest, sound, volume, repeats, startAt)

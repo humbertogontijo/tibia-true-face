@@ -232,21 +232,35 @@ export function previewBossCheckAudioStream(
   volume: number,
   repeats: BossCheckAlarmRepeats,
 ): void {
-  startBossCheckAudioStream()
-  void ensureBossCheckAlarmBuffer(sound, volume, repeats)
+  if (!startBossCheckAudioStream()) return
 
   const ctx = getBossCheckSharedAudioContext()
   if (!ctx || ctx.state === 'closed') return
 
-  const bus = ensurePlaybackGraph(ctx)
-  if (!bus) return
+  // Keep the silent media graph unlocked for scheduled alarms, but play preview
+  // straight to the destination so an engine teardown of masterGain cannot mute it.
+  ensurePlaybackGraph(ctx)
 
-  scheduleBossCheckAlarmOn(
-    ctx,
-    bus,
-    sound,
-    volume,
-    repeats,
-    ctx.currentTime + MIN_SCHEDULE_LEAD_S,
-  )
+  const play = () => {
+    if (ctx.state === 'closed') return
+    scheduleBossCheckAlarmOn(
+      ctx,
+      ctx.destination,
+      sound,
+      volume,
+      repeats,
+      ctx.currentTime + MIN_SCHEDULE_LEAD_S,
+    )
+  }
+
+  const run = () => {
+    void ensureBossCheckAlarmBuffer(sound, volume, repeats).finally(play)
+  }
+
+  if (ctx.state === 'suspended') {
+    void ctx.resume().then(run).catch(run)
+    return
+  }
+
+  run()
 }
