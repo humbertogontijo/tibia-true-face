@@ -4,16 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { useLocale, useTranslations } from 'next-intl'
 import {
-  BOSS_CHECK_LIST_TIMEZONE,
   bossCheckSpriteNames,
   formatServerBootTime,
+  listBossCheckOccurrences,
   listNextBossChecks,
   parseServerBootTime,
   questSeasonality,
+  serverBootAnchorMs,
   type ServerBootTime,
 } from '@tibia-true-face/shared'
 import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
 import { api } from '@/lib/api'
+import { browserTimeZone } from '@/lib/browser-time-zone'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -51,6 +53,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import {
+  BOSS_CHECK_NOW_BAR_LOOKBACK_MS,
+  useBossCheckAlarmFingerprint,
+} from './boss-check-alarm-fingerprint'
+import {
+  BossCheckWavePlayer,
+  type BossCheckWavePeak,
+} from './boss-check-wave-player'
 
 const BOOT_TIME_KEY = 'tibiaTrueFace:bosses:serverBootTime'
 const CHECK_WORLD_KEY = 'tibiaTrueFace:bosses:checkWorld'
@@ -58,6 +68,8 @@ const SOUND_BY_BOSS_KEY = 'tibiaTrueFace:bosses:checkSoundByBoss'
 const LEGACY_SOUND_KEY = 'tibiaTrueFace:bosses:checkSound'
 const MANUAL_WORLD = '__manual__'
 const DEFAULT_BOOT: ServerBootTime = { hour: 10, minute: 0, second: 0 }
+/** Upcoming mix window — playhead ("now") is pinned to the left edge. */
+const PLAYER_VIEW_AHEAD_MS = 3 * 60 * 60_000
 
 const BOSS_GIF = (name: string) =>
   `/sprites/bosses/${encodeURIComponent(name)}.gif`
@@ -155,12 +167,11 @@ function saveSoundByBoss(ids: Set<string>) {
   localStorage.setItem(SOUND_BY_BOSS_KEY, JSON.stringify([...ids]))
 }
 
-/** Convert an observed boot instant to Berlin wall-clock (matches serverBootAnchorMs). */
+/** Convert an observed boot instant to the browser's local wall-clock. */
 function serverBootTimeFromDetectedAt(iso: string): ServerBootTime | null {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: BOSS_CHECK_LIST_TIMEZONE,
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -183,7 +194,6 @@ function serverBootTimeFromDetectedAt(iso: string): ServerBootTime | null {
 function formatDetectedBootLabel(iso: string, locale: string): string {
   try {
     return new Intl.DateTimeFormat(locale, {
-      timeZone: BOSS_CHECK_LIST_TIMEZONE,
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
@@ -210,6 +220,13 @@ function formatCheckTime(ms: number, locale: string): string {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+  })
+}
+
+function formatAxisTime(ms: number, locale: string): string {
+  return new Date(ms).toLocaleTimeString(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
   })
 }
 
@@ -270,6 +287,8 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
   const [alarmSound, setAlarmSound] = useState<BossCheckAlarmSound>(DEFAULT_BOSS_CHECK_ALARM_SOUND)
   const [alarmVolume, setAlarmVolume] = useState(DEFAULT_BOSS_CHECK_ALARM_VOLUME)
   const [alarmRepeats, setAlarmRepeats] = useState<BossCheckAlarmRepeats>(DEFAULT_BOSS_CHECK_ALARM_REPEATS)
+  /** Master play/stop for scheduled alarm audio (re-syncs to wall clock on play). */
+  const [audioPlaying, setAudioPlaying] = useState(true)
   const [now, setNow] = useState(() => Date.now())
   const [seasonalityMinute, setSeasonalityMinute] = useState(() =>
     Math.floor(Date.now() / 60_000),
@@ -379,15 +398,89 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
       listNextBossChecks(bootTime, {
         now: new Date(now),
         activeQuestSlugs,
+        timeZone: browserTimeZone(),
       }),
     [bootTime, now, activeQuestSlugs],
   )
 
+  /** Recompute schedule geometry at most once per minute (not every tick). */
+  const scheduleMinute = Math.floor(now / 60_000)
+  const soundByBossKey = useMemo(
+    () => [...soundByBoss].sort().join(','),
+    [soundByBoss],
+  )
+
+  const { fingerprint: alarmFingerprint, durationMs: alarmDurationMs } =
+    useBossCheckAlarmFingerprint(alarmSound, alarmVolume, alarmRepeats)
+
+  const scheduleWave = useMemo(() => {
+    const at = new Date(scheduleMinute * 60_000)
+    const timeZone = browserTimeZone()
+    const anchor = serverBootAnchorMs(bootTime, at, timeZone)
+    const listed = listNextBossChecks(bootTime, {
+      now: at,
+      activeQuestSlugs,
+      timeZone,
+    })
+    const horizon = listed[0]?.horizonMs
+    const enabledIds = new Set(
+      soundByBossKey ? soundByBossKey.split(',') : [],
+    )
+    if (horizon == null) {
+      return {
+        bootAnchorMs: anchor,
+        horizonMs: null as number | null,
+        peaks: [] as BossCheckWavePeak[],
+        enabledNames: [] as string[],
+      }
+    }
+    const peaks: BossCheckWavePeak[] = []
+    const enabledNames: string[] = []
+    for (const check of listed) {
+      if (!enabledIds.has(check.def.id)) continue
+      enabledNames.push(check.def.name)
+      const firstCheckMs = anchor + check.def.startOffsetMinutes * 60_000
+      const times = listBossCheckOccurrences(
+        anchor,
+        check.def,
+        firstCheckMs,
+        horizon,
+      )
+      for (const atMs of times) {
+        peaks.push({ atMs, label: check.def.name })
+      }
+    }
+    peaks.sort((a, b) => a.atMs - b.atMs)
+    return {
+      bootAnchorMs: anchor,
+      horizonMs: horizon,
+      peaks,
+      enabledNames,
+    }
+  }, [activeQuestSlugs, bootTime, scheduleMinute, soundByBossKey])
+
+  const horizonMs = scheduleWave.horizonMs
+  const schedulePeaks = scheduleWave.peaks
+  const enabledScheduleNames = scheduleWave.enabledNames
+
+  const playerWindowStartMs = now
+  const playerWindowEndMs = Math.min(
+    horizonMs ?? now + PLAYER_VIEW_AHEAD_MS,
+    now + PLAYER_VIEW_AHEAD_MS,
+  )
+
+  const visibleSchedulePeaks = useMemo(() => {
+    // Future peaks in-window, plus last-59s peaks that only light bar 0.
+    return schedulePeaks.filter(
+      (p) =>
+        p.atMs <= playerWindowEndMs &&
+        p.atMs >= playerWindowStartMs - BOSS_CHECK_NOW_BAR_LOOKBACK_MS,
+    )
+  }, [playerWindowEndMs, playerWindowStartMs, schedulePeaks])
+
   const horizonLabel = useMemo(() => {
-    const horizonMs = checks[0]?.horizonMs
     if (horizonMs == null) return ''
     return new Intl.DateTimeFormat(locale, {
-      timeZone: BOSS_CHECK_LIST_TIMEZONE,
       weekday: 'short',
       month: 'short',
       day: 'numeric',
@@ -395,7 +488,7 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
       minute: '2-digit',
       hour12: false,
     }).format(new Date(horizonMs))
-  }, [checks, locale])
+  }, [horizonMs, locale])
 
   useBossCheckAlarms({
     bootTime,
@@ -404,10 +497,12 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
     alarmSound,
     alarmVolume,
     alarmRepeats,
+    audioEnabled: audioPlaying,
   })
 
   const toggleBossSound = useCallback((bossId: string, enabled: boolean) => {
     if (enabled) {
+      setAudioPlaying(true)
       startBossCheckAudioStream()
     }
     setSoundByBoss((prev) => {
@@ -420,6 +515,13 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
       saveSoundByBoss(next)
       return next
     })
+  }, [])
+
+  const onAudioPlayingChange = useCallback((playing: boolean) => {
+    setAudioPlaying(playing)
+    if (playing) {
+      startBossCheckAudioStream()
+    }
   }, [])
 
   const onWorldChange = useCallback((value: string | null) => {
@@ -631,20 +733,47 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
         <p className="text-xs text-muted-foreground">{t('checkAudioStreamHint')}</p>
       ) : null}
 
+      {horizonMs != null ? (
+        <Card className="gap-2 py-3">
+          <CardHeader className="space-y-1 pb-0">
+            <CardTitle className="text-sm">{t('checkPlayerOverviewTitle')}</CardTitle>
+            <p className="text-xs text-muted-foreground">{t('checkPlayerOverviewHint')}</p>
+            {enabledScheduleNames.length > 0 ? (
+              <p className="pt-1 text-[11px] text-muted-foreground">
+                {t('checkPlayerMix', { bosses: enabledScheduleNames.join(' · ') })}
+              </p>
+            ) : (
+              <p className="pt-1 text-[11px] text-muted-foreground">
+                {t('checkPlayerEmptySelection')}
+              </p>
+            )}
+          </CardHeader>
+          <CardContent className="pt-0">
+            <BossCheckWavePlayer
+              peaks={visibleSchedulePeaks}
+              windowStartMs={playerWindowStartMs}
+              windowEndMs={playerWindowEndMs}
+              peaksLabel={t('checkPlayerPeaks')}
+              fingerprint={alarmFingerprint}
+              alarmDurationMs={alarmDurationMs}
+              formatTime={(ms) => formatAxisTime(ms, locale)}
+              playing={audioPlaying && soundByBoss.size > 0}
+              onPlayingChange={onAudioPlayingChange}
+              playLabel={t('checkPlayerPlay')}
+              stopLabel={t('checkPlayerStop')}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
+
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {checks.map((check) => {
-          const imminent = check.msUntil <= 60_000
           const laterChecks = check.upcomingAtMs.slice(1)
           const soundOn = soundByBoss.has(check.def.id)
 
           return (
             <li key={check.def.id}>
-              <Card
-                className={cn(
-                  'gap-2 py-2.5 sm:py-3',
-                  imminent && 'border-primary/60 bg-primary/5',
-                )}
-              >
+              <Card className="gap-2 py-2.5 sm:py-3">
                 <CardHeader className="flex flex-row items-start gap-2 space-y-0 pb-0">
                   <BossCheckSprite names={bossCheckSpriteNames(check.def)} />
                   <div className="min-w-0 flex-1">
@@ -673,12 +802,7 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
                   </label>
                 </CardHeader>
                 <CardContent className="space-y-2 pt-0">
-                  <div
-                    className={cn(
-                      'rounded-md border px-2 py-1.5',
-                      imminent ? 'border-primary/50 bg-primary/10' : 'border-border/60 bg-muted/30',
-                    )}
-                  >
+                  <div className="rounded-md border border-border/60 bg-muted/30 px-2 py-1.5">
                     <p className="font-mono text-lg tabular-nums" suppressHydrationWarning>
                       {formatCountdown(check.msUntil)}
                     </p>

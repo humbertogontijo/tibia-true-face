@@ -5,6 +5,7 @@ import {
   serverBootAnchorMs,
   type ServerBootTime,
 } from '@tibia-true-face/shared'
+import { browserTimeZone } from '@/lib/browser-time-zone'
 import {
   bossCheckAlarmId,
   type BossCheckAlarmEvent,
@@ -16,6 +17,10 @@ export const BOSS_CHECK_ALARM_GRACE_MS = 120_000
 /** Extended grace when tab wakes from background throttling. */
 export const BOSS_CHECK_ALARM_CATCHUP_GRACE_MS = 30 * 60_000
 
+function bootAnchorMs(bootTime: ServerBootTime, nowMs: number): number {
+  return serverBootAnchorMs(bootTime, new Date(nowMs), browserTimeZone())
+}
+
 function collectDueForGrace(
   bootTime: ServerBootTime,
   enabledBossIds: ReadonlySet<string>,
@@ -23,7 +28,7 @@ function collectDueForGrace(
   nowMs: number,
   graceMs: number,
 ): BossCheckAlarmEvent[] {
-  const anchor = serverBootAnchorMs(bootTime, new Date(nowMs))
+  const anchor = bootAnchorMs(bootTime, nowMs)
   const due: BossCheckAlarmEvent[] = []
 
   for (const def of BOSS_CHECK_DEFINITIONS) {
@@ -86,7 +91,7 @@ export function listUpcomingBossCheckAlarms(
   nowMs: number,
   untilMs: number,
 ): BossCheckAlarmEvent[] {
-  const anchor = serverBootAnchorMs(bootTime, new Date(nowMs))
+  const anchor = bootAnchorMs(bootTime, nowMs)
   const upcoming: BossCheckAlarmEvent[] = []
 
   for (const def of BOSS_CHECK_DEFINITIONS) {
@@ -122,7 +127,7 @@ export function listSchedulableBossCheckAlarms(
   untilMs: number,
   catchUpGraceMs: number = 0,
 ): BossCheckAlarmEvent[] {
-  const anchor = serverBootAnchorMs(bootTime, new Date(nowMs))
+  const anchor = bootAnchorMs(bootTime, nowMs)
   const schedulable: BossCheckAlarmEvent[] = []
 
   for (const def of BOSS_CHECK_DEFINITIONS) {
@@ -162,7 +167,7 @@ export function nextBossCheckAlarmAtMs(
     enabledBossIds,
     activeQuestSlugs,
     nowMs,
-    bossCheckListHorizonMs(new Date(nowMs)),
+    bossCheckListHorizonMs(new Date(nowMs), browserTimeZone()),
   )
   return upcoming[0]?.atMs ?? null
 }

@@ -105,18 +105,22 @@ export function formatServerBootTime(t: ServerBootTime): string {
   return `${hh}:${mm}:${ss}`
 }
 
-/** Most recent server-boot instant on or before `now` (Berlin wall clock). */
+/**
+ * Most recent server-boot instant on or before `now` in `timeZone` wall clock.
+ * Defaults to {@link BOSS_CHECK_LIST_TIMEZONE}; web should pass the browser zone.
+ */
 export function serverBootAnchorMs(
   bootTime: ServerBootTime,
   now: Date = new Date(),
+  timeZone: string = BOSS_CHECK_LIST_TIMEZONE,
 ): number {
-  const parts = zonedDateParts(now, BOSS_CHECK_LIST_TIMEZONE)
+  const parts = zonedDateParts(now, timeZone)
   let utcMs = zonedLocalToUtcMs(
     parts,
     bootTime.hour,
     bootTime.minute,
     bootTime.second,
-    BOSS_CHECK_LIST_TIMEZONE,
+    timeZone,
   )
   if (utcMs > now.getTime()) {
     const yesterday = addCalendarDays(parts, -1)
@@ -125,7 +129,7 @@ export function serverBootAnchorMs(
       bootTime.hour,
       bootTime.minute,
       bootTime.second,
-      BOSS_CHECK_LIST_TIMEZONE,
+      timeZone,
     )
   }
   return utcMs
@@ -192,13 +196,16 @@ export function listNextBossChecks(
     now?: Date
     activeQuestSlugs?: ReadonlySet<string>
     horizonMs?: number
+    /** Wall-clock zone for boot/horizon; web should use the browser timezone. */
+    timeZone?: string
   } = {},
 ): BossCheckNext[] {
   const now = options.now ?? new Date()
   const nowMs = now.getTime()
-  const anchor = serverBootAnchorMs(bootTime, now)
+  const timeZone = options.timeZone ?? BOSS_CHECK_LIST_TIMEZONE
+  const anchor = serverBootAnchorMs(bootTime, now, timeZone)
   const activeQuestSlugs = options.activeQuestSlugs ?? new Set<string>()
-  const horizonMs = options.horizonMs ?? bossCheckListHorizonMs(now)
+  const horizonMs = options.horizonMs ?? bossCheckListHorizonMs(now, timeZone)
 
   return BOSS_CHECK_DEFINITIONS.filter((def) => {
     if (!def.requiresQuestSlug) return true

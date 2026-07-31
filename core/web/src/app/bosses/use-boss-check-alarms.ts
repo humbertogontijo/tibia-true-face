@@ -17,6 +17,8 @@ export function useBossCheckAlarms(options: {
   alarmSound: BossCheckAlarmSound
   alarmVolume: number
   alarmRepeats: BossCheckAlarmRepeats
+  /** Master play/stop for scheduled alarm audio (wall-clock synced on play). */
+  audioEnabled: boolean
 }) {
   const {
     bootTime,
@@ -25,6 +27,7 @@ export function useBossCheckAlarms(options: {
     alarmSound,
     alarmVolume,
     alarmRepeats,
+    audioEnabled,
   } = options
 
   const engineConfig = useMemo<BossCheckAlarmEngineConfig>(
@@ -35,8 +38,17 @@ export function useBossCheckAlarms(options: {
       sound: alarmSound,
       volume: alarmVolume,
       repeats: alarmRepeats,
+      audioEnabled,
     }),
-    [activeQuestSlugs, alarmRepeats, alarmSound, alarmVolume, bootTime, soundByBoss],
+    [
+      activeQuestSlugs,
+      alarmRepeats,
+      alarmSound,
+      alarmVolume,
+      audioEnabled,
+      bootTime,
+      soundByBoss,
+    ],
   )
 
   useEffect(() => {

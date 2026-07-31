@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { zonedLocalToUtcMs, TIBIA_GAME_TIMEZONE } from '@tibia-true-face/shared'
+import { zonedLocalToUtcMs } from '@tibia-true-face/shared'
+import { browserTimeZone } from '@/lib/browser-time-zone'
 import { listDueBossCheckAlarms } from './boss-check-alarm-schedule'
 
 describe('listDueBossCheckAlarms', () => {
   const bootTime = { hour: 10, minute: 0, second: 0 }
+  const timeZone = browserTimeZone()
 
   it('returns hive when now is within grace after a 15-minute check', () => {
     const anchorMs = zonedLocalToUtcMs(
@@ -11,7 +13,7 @@ describe('listDueBossCheckAlarms', () => {
       10,
       0,
       0,
-      TIBIA_GAME_TIMEZONE,
+      timeZone,
     )
     const nowMs = anchorMs + 30_000
     const due = listDueBossCheckAlarms(
@@ -29,7 +31,7 @@ describe('listDueBossCheckAlarms', () => {
       10,
       0,
       0,
-      TIBIA_GAME_TIMEZONE,
+      timeZone,
     )
     const nowMs = anchorMs + 5 * 60_000
     const due = listDueBossCheckAlarms(

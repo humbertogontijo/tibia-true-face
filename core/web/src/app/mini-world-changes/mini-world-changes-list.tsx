@@ -17,7 +17,6 @@ function formatWhen(iso: string | null, locale: string, fallback: string): strin
     return new Intl.DateTimeFormat(locale, {
       dateStyle: 'medium',
       timeStyle: 'short',
-      timeZone: 'Europe/Berlin',
     }).format(new Date(iso))
   } catch {
     return iso

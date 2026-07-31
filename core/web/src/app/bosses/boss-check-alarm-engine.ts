@@ -32,6 +32,8 @@ export type BossCheckAlarmEngineConfig = {
   sound: BossCheckAlarmSound
   volume: number
   repeats: BossCheckAlarmRepeats
+  /** When false, scheduled alarm audio is cleared (playhead still tracks wall clock). */
+  audioEnabled: boolean
 }
 
 const POLL_MS = 1000
@@ -108,18 +110,21 @@ export class BossCheckAlarmEngine {
   }
 
   private engineKey(config: BossCheckAlarmEngineConfig): string {
-    return `${formatServerBootTime(config.bootTime)}:${[...config.enabledBossIds].sort().join(',')}:${[...config.activeQuestSlugs].sort().join(',')}:${this.scheduleKey(config)}`
+    return `${formatServerBootTime(config.bootTime)}:${[...config.enabledBossIds].sort().join(',')}:${[...config.activeQuestSlugs].sort().join(',')}:${this.scheduleKey(config)}:${config.audioEnabled ? '1' : '0'}`
   }
 
   private syncAudioStream(force = false) {
     const config = this.config
-    if (!config || config.enabledBossIds.size === 0) {
+    if (!config || config.enabledBossIds.size === 0 || !config.audioEnabled) {
+      clearBossCheckAudioSchedule()
       stopBossCheckAudioStream()
+      this.lastEngineKey = config ? this.engineKey(config) : ''
       return
     }
 
     const currentKey = this.engineKey(config)
-    if (!force && currentKey === this.lastEngineKey) return
+    const keyChanged = currentKey !== this.lastEngineKey
+    if (!force && !keyChanged) return
     this.lastEngineKey = currentKey
 
     const bootKey = formatServerBootTime(config.bootTime)
@@ -130,7 +135,8 @@ export class BossCheckAlarmEngine {
     }
 
     const scheduleKey = this.scheduleKey(config)
-    if (scheduleKey !== this.lastScheduleKey) {
+    if (scheduleKey !== this.lastScheduleKey || keyChanged) {
+      // Key change includes audioEnabled play → clear and re-anchor to wall clock.
       clearBossCheckAudioSchedule()
       this.lastScheduleKey = scheduleKey
     }
