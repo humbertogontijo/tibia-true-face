@@ -258,6 +258,18 @@ export async function runBossChancesArchiveBackfillJob(
     }
   }
 
+  // Publish chances after every tick so /bosses shows data before the full archive finishes.
+  const existingRows = await db.select().from(bossAppearanceState)
+  const byWorld = new Map<string, BossAppearanceState>()
+  for (const row of existingRows) {
+    byWorld.set(row.worldName, row.payload)
+  }
+  const chanceWorlds = [...byWorld.keys()]
+  const chances = await upsertChancesForWorlds(db, byWorld, chanceWorlds)
+  console.log(
+    `[kill-statistics-archive] published chances=${chances} after tick; remaining=${worldNames.filter((w) => !done.has(w)).length}`,
+  )
+
   const remaining = worldNames.filter((w) => !done.has(w)).length
   if (remaining > 0) {
     await enqueueOnQueues(
@@ -273,20 +285,10 @@ export async function runBossChancesArchiveBackfillJob(
         runAt: new Date(),
       },
     )
-    return { processed: batch.length, remaining, complete: false }
+    return { processed: batch.length, remaining, complete: false, chances }
   }
 
   await markArchiveComplete(db)
-
-  const existingRows =
-    worldNames.length > 0
-      ? await db.select().from(bossAppearanceState)
-      : []
-  const byWorld = new Map<string, BossAppearanceState>()
-  for (const row of existingRows) {
-    byWorld.set(row.worldName, row.payload)
-  }
-  const chances = await upsertChancesForWorlds(db, byWorld, worldNames)
   console.log(
     `[kill-statistics-archive] complete worlds=${worldNames.length} chances=${chances}`,
   )
