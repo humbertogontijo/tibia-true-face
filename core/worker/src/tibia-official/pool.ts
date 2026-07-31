@@ -4,7 +4,6 @@ import {
   bazaarDetailRequestDelayMs,
   bazaarListPageDelayMs,
   bazaarScrapeFastHour,
-  isBossChancesFetchDue,
 } from '@tibia-true-face/shared'
 import {
   classifyTibiaBazaarHttpBlocked,
@@ -20,12 +19,12 @@ import {
 } from '@tibia-true-face/emq-enqueue'
 import type { WorkerJobContext } from '../emq/context'
 import { logWorkerStart, withJobLogs } from '../emq/worker-log'
-import { buildBazaarPollSchedulerTemplate, buildBossChancesSchedulerTemplate, buildObserverMwcSchedulerTemplate } from '../emq/job-scheduler-templates'
+import { buildBazaarPollSchedulerTemplate } from '../emq/job-scheduler-templates'
 import { registerJobSchedulers } from '../emq/register-job-schedulers'
 import { bazaarWorkerConcurrency } from '../emq/worker-concurrency'
 import { superviseWorker } from '../worker-supervisor'
-import { runBossChancesRebuildJob } from './jobs/kill-statistics-rebuild'
-import { runMiniWorldChangeSyncJob } from './jobs/mini-world-change-sync'
+import { killStatisticsTaskIdentifiers } from '../kill-statistics-queue'
+import { observerTaskIdentifiers } from '../observer-queue'
 import { runListPageJob } from './jobs/list-page'
 import { runPastPollJob } from './jobs/past-poll'
 import { runParseJob } from './jobs/parse'
@@ -48,12 +47,8 @@ async function rethrowEmqRateLimitWhenTibiaBazaarBlocked(
 }
 
 /**
- * Tibia.com HTML scraping (character trade) and tibiamaps kill-stats ingest via
- * `@tibia-true-face/tibia-official` / `@tibia-true-face/tibia-data`.
- * Bazaar poll enqueues staggered {@link tibiaOfficialTaskIdentifiers.bazaar.LIST_PAGE} jobs;
- * each list page enqueues parse jobs for new ids. Pacing uses {@link bazaarListPageDelayMs},
- * job `delay`, EMQ rate limiting, and 403/429 cooldowns.
- * Concurrency defaults to 1 ({@link bazaarWorkerConcurrency}) so only one Tibia HTTP job runs at a time.
+ * Tibia.com character-trade HTML scraping (`tibia_official` queue).
+ * Kill-statistics and Observer run on their own queues/workers.
  */
 export async function startTibiaOfficialWorkerPool(args: {
   databaseUrl: string
@@ -67,26 +62,12 @@ export async function startTibiaOfficialWorkerPool(args: {
   const schedulers = [
     buildBazaarPollSchedulerTemplate(workerAppConfig.bazaar.poll.repeatEveryMs),
   ]
-  if (!workerAppConfig.bossChances.skipBootstrap) {
-    schedulers.push(buildBossChancesSchedulerTemplate())
-  }
-  if (!workerAppConfig.observer.skipBootstrap) {
-    schedulers.push(buildObserverMwcSchedulerTemplate())
-  }
 
   logWorkerStart({
     worker: 'tibia-official',
     queue: tibiaOfficialQueueName,
     concurrency,
-    tasks: [
-      ...Object.values(tibiaOfficialTaskIdentifiers.bazaar),
-      ...(workerAppConfig.bossChances.skipBootstrap
-        ? []
-        : [tibiaOfficialTaskIdentifiers.killStatistics.REBUILD]),
-      ...(workerAppConfig.observer.skipBootstrap
-        ? []
-        : [tibiaOfficialTaskIdentifiers.observer.MWC_SYNC]),
-    ].join('|'),
+    tasks: Object.values(tibiaOfficialTaskIdentifiers.bazaar).join('|'),
     extra: {
       poll_repeat_every_ms: workerAppConfig.bazaar.poll.repeatEveryMs,
       bazaar_list_delay_ms: bazaarListPageDelayMs(),
@@ -154,24 +135,20 @@ export async function startTibiaOfficialWorkerPool(args: {
       return
     }
 
-    if (name === tibiaOfficialTaskIdentifiers.killStatistics.REBUILD) {
-      await withJobLogs('tibia-official', name, job, async () => {
-        if (!isBossChancesFetchDue()) {
-          return { skip: 'boss_chances_not_due' }
-        }
-        try {
-          return await runBossChancesRebuildJob(db)
-        } catch (e) {
-          await rethrowEmqRateLimitWhenTibiaBazaarBlocked(e, w)
-        }
-      })
+    // Drain leftover rows from before kill-statistics / observer got their own queues.
+    if (
+      name === killStatisticsTaskIdentifiers.REBUILD ||
+      name === killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL
+    ) {
+      await withJobLogs('tibia-official', name, job, async () => ({
+        skip: 'moved_to_kill_statistics_queue',
+      }))
       return
     }
-
-    if (name === tibiaOfficialTaskIdentifiers.observer.MWC_SYNC) {
-      await withJobLogs('tibia-official', name, job, async () => {
-        return await runMiniWorldChangeSyncJob(db)
-      })
+    if (name === observerTaskIdentifiers.MWC_SYNC) {
+      await withJobLogs('tibia-official', name, job, async () => ({
+        skip: 'moved_to_observer_queue',
+      }))
       return
     }
 

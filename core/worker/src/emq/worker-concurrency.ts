@@ -31,6 +31,16 @@ export function aggregationWorkerConcurrency(): number {
   return readConcurrencyEnv(['API_WORKER_AGGREGATION_CONCURRENCY'], 1, 1)
 }
 
+/** Kill-statistics queue worker `concurrency`; env `API_WORKER_KILL_STATISTICS_CONCURRENCY`. */
+export function killStatisticsWorkerConcurrency(): number {
+  return readConcurrencyEnv(['API_WORKER_KILL_STATISTICS_CONCURRENCY'], 1, 1)
+}
+
+/** Observer queue worker `concurrency`; env `API_WORKER_OBSERVER_CONCURRENCY`. */
+export function observerWorkerConcurrency(): number {
+  return readConcurrencyEnv(['API_WORKER_OBSERVER_CONCURRENCY'], 1, 1)
+}
+
 /** Tibia Data queue worker `concurrency`; env `API_WORKER_TIBIA_DATA_CONCURRENCY`. */
 export function tibiaDataWorkerConcurrency(): number {
   return readConcurrencyEnv(['API_WORKER_TIBIA_DATA_CONCURRENCY'], 10, 1)

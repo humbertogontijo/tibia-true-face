@@ -28,10 +28,19 @@ const sampleDay = {
 }
 
 describe('tibiamaps kill stats', () => {
-  it('builds world slug and day URL', () => {
+  it('builds world slug and day URL (current + archive repos)', () => {
     expect(tibiaMapsWorldSlug('Antica')).toBe('antica')
     expect(tibiaMapsKillStatsDayUrl('Antica', '2026-07-30')).toBe(
       'https://raw.githubusercontent.com/tibiamaps/tibia-kill-stats/main/data/antica/2026-07-30.json',
+    )
+    expect(tibiaMapsKillStatsDayUrl('Antica', '2024-01-15')).toBe(
+      'https://raw.githubusercontent.com/tibiamaps/tibia-kill-stats-from-2022-08-23-to-2025-12-04/main/data/antica/2024-01-15.json',
+    )
+  })
+
+  it('rejects dates in the gap between archive and current repos', () => {
+    expect(() => tibiaMapsKillStatsDayUrl('Antica', '2025-12-05')).toThrow(
+      /no repo/,
     )
   })
 

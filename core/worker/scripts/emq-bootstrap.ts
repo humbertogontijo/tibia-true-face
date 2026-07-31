@@ -1,6 +1,6 @@
 /**
  * Runs after Drizzle migrations: installs/updates elephantmq schema and seeds
- * tibia-official (`tibia_official` queue), aggregation, and Tibia Data domain jobs.
+ * tibia-official, kill-statistics, observer, aggregation, and Tibia Data jobs.
  *
  * Domain jobs: immediate `add` with deduplication keys so migrate-time one-offs do not
  * collide. Bazaar poll uses `keepLastIfActive` (shared with the cron scheduler).
@@ -24,6 +24,17 @@ import {
   tibiaOfficialTaskIdentifiers,
   bazaarPollDeduplication,
 } from '@tibia-true-face/emq-enqueue'
+import {
+  killStatisticsJobPriority,
+  killStatisticsQueueName,
+  killStatisticsSharedJobOpts,
+  killStatisticsTaskIdentifiers,
+} from '../src/kill-statistics-queue'
+import {
+  observerQueueName,
+  observerSharedJobOpts,
+  observerTaskIdentifiers,
+} from '../src/observer-queue'
 import { workerAppConfig } from '../src/emq/config'
 import { readEmqSchema } from '../src/emq/emq'
 import { enqueueOnQueues } from '../src/emq/enqueue-job'
@@ -48,6 +59,8 @@ const clientOpts = {
 
 const queues = {
   [tibiaOfficialQueueName]: new Queue(tibiaOfficialQueueName, clientOpts),
+  [killStatisticsQueueName]: new Queue(killStatisticsQueueName, clientOpts),
+  [observerQueueName]: new Queue(observerQueueName, clientOpts),
   [aggregationQueueName]: new Queue(aggregationQueueName, clientOpts),
   [tibiaDataQueueName]: new Queue(tibiaDataQueueName, clientOpts),
 } as const
@@ -56,9 +69,7 @@ await Promise.all(Object.values(queues).map((q) => q.waitUntilReady()))
 
 try {
   if (workerAppConfig.bazaar.skipScrape) {
-    console.log(
-      '[emq-bootstrap] skip bazaar poll/past_poll/kill_statistics (BAZAAR_SKIP_SCRAPE)',
-    )
+    console.log('[emq-bootstrap] skip bazaar poll/past_poll (BAZAAR_SKIP_SCRAPE)')
   } else {
     await enqueueOnQueues(queues, tibiaOfficialTaskIdentifiers.bazaar.POLL, {}, {
       queueName: tibiaOfficialQueueName,
@@ -102,33 +113,49 @@ try {
     console.log('[emq-bootstrap] skip point_stats_rebuild (BAZAAR_SKIP_POINT_STATS_REBUILD)')
   }
 
-  if (!workerAppConfig.bossChances.skipBootstrap && !workerAppConfig.bazaar.skipScrape) {
-    await enqueueOnQueues(queues, tibiaOfficialTaskIdentifiers.killStatistics.REBUILD, {}, {
-      queueName: tibiaOfficialQueueName,
+  if (!workerAppConfig.bossChances.skipBootstrap) {
+    await enqueueOnQueues(
+      queues,
+      killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL,
+      {},
+      {
+        queueName: killStatisticsQueueName,
+        jobKey: 'bazaar_kill_statistics_archive',
+        jobKeyMode: 'replace',
+        priority: killStatisticsJobPriority.ARCHIVE_BACKFILL,
+        maxAttempts: killStatisticsSharedJobOpts.maxAttempts,
+        runAt: new Date(),
+      },
+    )
+    console.log(
+      `[emq-bootstrap] enqueued ${killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL} (one-time archive backfill)`,
+    )
+
+    await enqueueOnQueues(queues, killStatisticsTaskIdentifiers.REBUILD, {}, {
+      queueName: killStatisticsQueueName,
       jobKey: 'bazaar_kill_statistics_bootstrap',
       jobKeyMode: 'replace',
-      priority: tibiaOfficialJobPriority.killStatistics.REBUILD,
-      maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
+      priority: killStatisticsJobPriority.REBUILD,
+      maxAttempts: killStatisticsSharedJobOpts.maxAttempts,
       runAt: new Date(),
     })
     console.log(
-      `[emq-bootstrap] enqueued ${tibiaOfficialTaskIdentifiers.killStatistics.REBUILD} (bootstrap, immediate)`,
+      `[emq-bootstrap] enqueued ${killStatisticsTaskIdentifiers.REBUILD} (bootstrap, immediate)`,
     )
   } else {
-    console.log('[emq-bootstrap] skip bazaar_kill_statistics (BOSS_CHANCES_SKIP_BOOTSTRAP)')
+    console.log('[emq-bootstrap] skip kill_statistics (BOSS_CHANCES_SKIP_BOOTSTRAP)')
   }
 
-  if (!workerAppConfig.observer.skipBootstrap && !workerAppConfig.bazaar.skipScrape) {
-    await enqueueOnQueues(queues, tibiaOfficialTaskIdentifiers.observer.MWC_SYNC, {}, {
-      queueName: tibiaOfficialQueueName,
+  if (!workerAppConfig.observer.skipBootstrap) {
+    await enqueueOnQueues(queues, observerTaskIdentifiers.MWC_SYNC, {}, {
+      queueName: observerQueueName,
       jobKey: 'observer_mwc_sync_bootstrap',
       jobKeyMode: 'replace',
-      priority: tibiaOfficialJobPriority.observer.MWC_SYNC,
-      maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
+      maxAttempts: observerSharedJobOpts.maxAttempts,
       runAt: new Date(),
     })
     console.log(
-      `[emq-bootstrap] enqueued ${tibiaOfficialTaskIdentifiers.observer.MWC_SYNC} (bootstrap, immediate)`,
+      `[emq-bootstrap] enqueued ${observerTaskIdentifiers.MWC_SYNC} (bootstrap, immediate)`,
     )
   } else {
     console.log('[emq-bootstrap] skip observer_mwc_sync (OBSERVER_MWC_SKIP_BOOTSTRAP)')

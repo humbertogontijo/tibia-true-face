@@ -7,8 +7,12 @@ import { emqConnectionOpts } from './emq/emq'
 import { logEmqRuntimeQueueSnapshot } from './emq/emq-startup-log'
 import { createSharedWorkerPgPool } from './emq/shared-pg-pool'
 import { aggregationQueueName } from './aggregation-queue'
+import { killStatisticsQueueName } from './kill-statistics-queue'
+import { observerQueueName } from './observer-queue'
 import { tibiaDataQueueName } from './tibia-scraper-queues'
 import { startTibiaDataWorkerPool } from './tibia-data/pool'
+import { startKillStatisticsWorkerPool } from './kill-statistics/pool'
+import { startObserverWorkerPool } from './observer/pool'
 import { workerAppConfig } from './emq/config'
 import { startTibiaOfficialWorkerPool } from './tibia-official/pool'
 
@@ -27,7 +31,8 @@ export async function shutdownWorkers(): Promise<void> {
 }
 
 /**
- * Bootstraps elephantmq workers: tibia-official (unless `BAZAAR_SKIP_SCRAPE`), aggregation, tibia-data.
+ * Bootstraps elephantmq workers: tibia-official (unless `BAZAAR_SKIP_SCRAPE`),
+ * kill-statistics, observer, aggregation, tibia-data.
  * One shared `pg.Pool` backs every `Queue` / `Worker`.
  */
 export async function bootstrapWorkers(
@@ -40,6 +45,8 @@ export async function bootstrapWorkers(
   const clientOpts = emqConnectionOpts(sharedPgPool)
   const producerQueues: Record<string, Queue> = {
     [tibiaOfficialQueueName]: new Queue(tibiaOfficialQueueName, clientOpts),
+    [killStatisticsQueueName]: new Queue(killStatisticsQueueName, clientOpts),
+    [observerQueueName]: new Queue(observerQueueName, clientOpts),
     [aggregationQueueName]: new Queue(aggregationQueueName, clientOpts),
     [tibiaDataQueueName]: new Queue(tibiaDataQueueName, clientOpts),
   }
@@ -62,6 +69,38 @@ export async function bootstrapWorkers(
     runners.push({
       promise: tibiaOfficial.promise,
       close: () => tibiaOfficial.worker.close(),
+    })
+  }
+
+  if (workerAppConfig.bossChances.skipBootstrap) {
+    console.log(
+      '[tibia-true-face-worker] skip kill_statistics pool (BOSS_CHANCES_SKIP_BOOTSTRAP)',
+    )
+  } else {
+    const killStatistics = await startKillStatisticsWorkerPool({
+      databaseUrl,
+      db,
+      sharedPgPool,
+    })
+    runners.push({
+      promise: killStatistics.promise,
+      close: () => killStatistics.worker.close(),
+    })
+  }
+
+  if (workerAppConfig.observer.skipBootstrap) {
+    console.log(
+      '[tibia-true-face-worker] skip observer pool (OBSERVER_MWC_SKIP_BOOTSTRAP)',
+    )
+  } else {
+    const observer = await startObserverWorkerPool({
+      databaseUrl,
+      db,
+      sharedPgPool,
+    })
+    runners.push({
+      promise: observer.promise,
+      close: () => observer.worker.close(),
     })
   }
 

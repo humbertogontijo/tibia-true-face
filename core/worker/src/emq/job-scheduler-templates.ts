@@ -12,7 +12,6 @@ import {
   tibiaOfficialSharedJobOpts,
   tibiaOfficialTaskIdentifiers,
   bazaarPollDeduplication,
-  observerMwcDeduplication,
 } from '@tibia-true-face/emq-enqueue'
 import {
   aggregationQueueName,
@@ -20,6 +19,18 @@ import {
   pointStatsTaskIdentifiers,
   rarityCatalogTaskIdentifiers,
 } from '../aggregation-queue'
+import {
+  killStatisticsJobPriority,
+  killStatisticsQueueName,
+  killStatisticsSharedJobOpts,
+  killStatisticsTaskIdentifiers,
+} from '../kill-statistics-queue'
+import {
+  observerMwcDeduplication,
+  observerQueueName,
+  observerSharedJobOpts,
+  observerTaskIdentifiers,
+} from '../observer-queue'
 import {
   tibiaDataJobPriority,
   tibiaDataQueueName,
@@ -162,17 +173,17 @@ export function buildBazaarPollSchedulerTemplate(
   }
 }
 
-/** Boss chances / tibiamaps kill-stats ingest on the `tibia_official` queue. */
+/** Boss chances / tibiamaps kill-stats ingest on the `kill_statistics` queue. */
 export function buildBossChancesSchedulerTemplate(): EmqJobSchedulerTemplate {
   return {
-    task: tibiaOfficialTaskIdentifiers.killStatistics.REBUILD,
+    task: killStatisticsTaskIdentifiers.REBUILD,
     pattern: TIBIA_BOSS_CHANCES_FETCH_CRON_UTC,
-    identifier: 'bazaar_kill_statistics_cron',
+    identifier: 'kill_statistics_rebuild_cron',
     options: {
       backfillPeriod: 0,
-      queueName: tibiaOfficialQueueName,
-      maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
-      priority: tibiaOfficialJobPriority.killStatistics.REBUILD,
+      queueName: killStatisticsQueueName,
+      maxAttempts: killStatisticsSharedJobOpts.maxAttempts,
+      priority: killStatisticsJobPriority.REBUILD,
     },
   }
 }
@@ -183,15 +194,14 @@ export function buildBossChancesSchedulerTemplate(): EmqJobSchedulerTemplate {
  */
 export function buildObserverMwcSchedulerTemplate(): EmqJobSchedulerTemplate {
   return {
-    task: tibiaOfficialTaskIdentifiers.observer.MWC_SYNC,
+    task: observerTaskIdentifiers.MWC_SYNC,
     every: 30 * 1000,
     identifier: 'observer_mwc_sync_every',
     deduplication: observerMwcDeduplication,
     options: {
       backfillPeriod: 0,
-      queueName: tibiaOfficialQueueName,
-      maxAttempts: tibiaOfficialSharedJobOpts.maxAttempts,
-      priority: tibiaOfficialJobPriority.observer.MWC_SYNC,
+      queueName: observerQueueName,
+      maxAttempts: observerSharedJobOpts.maxAttempts,
     },
   }
 }

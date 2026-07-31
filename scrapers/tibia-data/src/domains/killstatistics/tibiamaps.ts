@@ -1,6 +1,9 @@
 /**
  * Kill statistics from [tibiamaps/tibia-kill-stats](https://github.com/tibiamaps/tibia-kill-stats)
  * (TibiaData-shaped daily JSON under `data/{world}/{YYYY-MM-DD}.json`).
+ *
+ * Historical days through 2025-12-04 live in the archived sibling repo
+ * [tibia-kill-stats-from-2022-08-23-to-2025-12-04](https://github.com/tibiamaps/tibia-kill-stats-from-2022-08-23-to-2025-12-04).
  */
 
 import type { BossKills } from './types'
@@ -8,11 +11,29 @@ import type { BossKills } from './types'
 export const TIBIAMAPS_KILL_STATS_REPO =
   'tibiamaps/tibia-kill-stats' as const
 
+/** Archived historical dump (read-only; ends 2025-12-04). */
+export const TIBIAMAPS_KILL_STATS_ARCHIVE_REPO =
+  'tibiamaps/tibia-kill-stats-from-2022-08-23-to-2025-12-04' as const
+
 /** First day present in the current tibiamaps kill-stats repo. */
 export const TIBIAMAPS_KILL_STATS_START_DATE = '2025-12-06' as const
 
-const RAW_BASE =
+/** Inclusive range covered by {@link TIBIAMAPS_KILL_STATS_ARCHIVE_REPO}. */
+export const TIBIAMAPS_KILL_STATS_ARCHIVE_START_DATE = '2022-08-23' as const
+export const TIBIAMAPS_KILL_STATS_ARCHIVE_END_DATE = '2025-12-04' as const
+
+/** Known missing days in the archive (404s; skip to avoid noise). */
+export const TIBIAMAPS_KILL_STATS_ARCHIVE_MISSING_DATES = [
+  '2023-02-28',
+  '2023-05-21',
+  '2023-12-11',
+  '2024-08-25',
+] as const
+
+const RAW_CURRENT =
   `https://raw.githubusercontent.com/${TIBIAMAPS_KILL_STATS_REPO}/main` as const
+const RAW_ARCHIVE =
+  `https://raw.githubusercontent.com/${TIBIAMAPS_KILL_STATS_ARCHIVE_REPO}/main` as const
 
 const DEFAULT_TIMEOUT_MS = 30_000
 
@@ -34,24 +55,44 @@ export type TibiaMapsKillStatsDay = {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const LATEST_LINK_RE = /^(\d{4}-\d{2}-\d{2})\.json\s*$/
 
+const ARCHIVE_MISSING = new Set<string>(TIBIAMAPS_KILL_STATS_ARCHIVE_MISSING_DATES)
+
 export function tibiaMapsWorldSlug(worldName: string): string {
   return worldName.trim().toLowerCase()
+}
+
+/** Which GitHub raw base hosts a given calendar day (null = neither repo). */
+export function tibiaMapsRepoBaseForDate(dateYmd: string): string | null {
+  if (!DATE_RE.test(dateYmd)) {
+    throw new Error(`tibiamaps: invalid date ${dateYmd}`)
+  }
+  if (
+    dateYmd >= TIBIAMAPS_KILL_STATS_ARCHIVE_START_DATE &&
+    dateYmd <= TIBIAMAPS_KILL_STATS_ARCHIVE_END_DATE
+  ) {
+    return RAW_ARCHIVE
+  }
+  if (dateYmd >= TIBIAMAPS_KILL_STATS_START_DATE) {
+    return RAW_CURRENT
+  }
+  return null
 }
 
 export function tibiaMapsKillStatsDayUrl(
   worldName: string,
   dateYmd: string,
 ): string {
-  if (!DATE_RE.test(dateYmd)) {
-    throw new Error(`tibiamaps: invalid date ${dateYmd}`)
+  const base = tibiaMapsRepoBaseForDate(dateYmd)
+  if (!base) {
+    throw new Error(`tibiamaps: no repo for date ${dateYmd}`)
   }
   const world = encodeURIComponent(tibiaMapsWorldSlug(worldName))
-  return `${RAW_BASE}/data/${world}/${dateYmd}.json`
+  return `${base}/data/${world}/${dateYmd}.json`
 }
 
 export function tibiaMapsKillStatsLatestLinkUrl(worldName: string): string {
   const world = encodeURIComponent(tibiaMapsWorldSlug(worldName))
-  return `${RAW_BASE}/data/${world}/latest.json`
+  return `${RAW_CURRENT}/data/${world}/latest.json`
 }
 
 /** Map tibiamaps / TibiaData entries → exevo-shaped last-day kill counts. */
@@ -160,6 +201,8 @@ export async function fetchTibiaMapsKillStatsDay(
   dateYmd: string,
   opts?: { timeoutMs?: number },
 ): Promise<TibiaMapsKillStatsDay | null> {
+  if (ARCHIVE_MISSING.has(dateYmd)) return null
+  if (!tibiaMapsRepoBaseForDate(dateYmd)) return null
   const got = await fetchText(tibiaMapsKillStatsDayUrl(worldName, dateYmd), opts)
   if (!got.ok) return null
   return parseTibiaMapsKillStatsDay(JSON.parse(got.text) as unknown)

@@ -1,7 +1,7 @@
 /** Tibia.com HTML scraping (elephantmq queue `tibia_official`). */
 export const tibiaOfficialQueueName = 'tibia_official' as const
 
-/** elephantmq job `name` values grouped by domain on the tibia-official worker. */
+/** elephantmq job `name` values for the tibia-official (bazaar) worker. */
 export const tibiaOfficialTaskIdentifiers = {
   bazaar: {
     /** Plan list pagination and enqueue {@link LIST_PAGE} jobs. */
@@ -10,14 +10,6 @@ export const tibiaOfficialTaskIdentifiers = {
     /** Fetch one auction list page and enqueue {@link PARSE} for new ids. */
     LIST_PAGE: 'bazaar_list_page',
     PARSE: 'bazaar_parse',
-  },
-  killStatistics: {
-    /** Boss chances from tibiamaps/tibia-kill-stats; was Tibia.com HTML scrape. */
-    REBUILD: 'bazaar_kill_statistics',
-  },
-  observer: {
-    /** Tibia Observer mini world change sync. */
-    MWC_SYNC: 'observer_mwc_sync',
   },
 } as const
 
@@ -32,12 +24,6 @@ export const tibiaOfficialJobPriority = {
     POLL: 3,
     PAST_POLL: 4,
   },
-  killStatistics: {
-    REBUILD: 5,
-  },
-  observer: {
-    MWC_SYNC: 6,
-  },
 } as const
 
 export const tibiaOfficialSharedJobOpts = {
@@ -47,12 +33,6 @@ export const tibiaOfficialSharedJobOpts = {
 /** At most one list-plan job active; overlapping ticks stash one follow-up. */
 export const bazaarPollDeduplication = {
   id: 'bazaar_poll',
-  keepLastIfActive: true,
-} as const
-
-/** At most one MWC sync active; overlapping 5-minute ticks stash one follow-up. */
-export const observerMwcDeduplication = {
-  id: 'observer_mwc_sync',
   keepLastIfActive: true,
 } as const
 

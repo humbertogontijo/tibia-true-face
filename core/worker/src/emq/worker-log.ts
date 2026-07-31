@@ -4,6 +4,8 @@ const LOG_PREFIX = '[tibia-true-face-worker]' as const
 
 export type WorkerPoolId =
   | 'tibia-official'
+  | 'kill-statistics'
+  | 'observer'
   | 'aggregation'
   | 'tibia-data'
 

@@ -448,7 +448,7 @@ export const userCharacters = pgTable(
   ],
 )
 
-/** Key/value flags for auction sync worker idempotency (e.g. one-time past-list ingest; table is `auction_worker_state`). */
+/** Key/value flags for worker idempotency (past-list ingest, tibiamaps archive backfill, …). */
 export const auctionWorkerState = pgTable('auction_worker_state', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
@@ -456,7 +456,7 @@ export const auctionWorkerState = pgTable('auction_worker_state', {
 
 /**
  * Per-world boss tracker payload (exevo-shaped JSON). Written by
- * the `bazaar_kill_statistics` job (tibiamaps kill-stats); read via Hono `GET /boss-chances/...`.
+ * the `bazaar_kill_statistics` job on the `kill_statistics` queue; read via Hono `GET /boss-chances/...`.
  */
 export const bossChances = pgTable(
   'boss_chances',

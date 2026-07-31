@@ -22,6 +22,7 @@ import {
   TIBIAMAPS_KILL_STATS_START_DATE,
 } from '@tibia-true-face/tibia-data'
 import { workerAppConfig } from '../../emq/config'
+import { isTibiaMapsArchiveBackfillComplete } from './kill-statistics-archive'
 
 type Db = ReturnType<typeof createDb>
 
@@ -109,6 +110,7 @@ async function mapPool<T, R>(
 }
 
 async function feedWorldFromTibiaMaps(
+  db: Db,
   worldName: string,
   before: BossAppearanceState,
 ): Promise<{ next: BossAppearanceState; ok: boolean }> {
@@ -130,6 +132,11 @@ async function feedWorldFromTibiaMaps(
   const delay = workerAppConfig.bossChances.httpDelayMs
 
   if (appearanceNeedsBackfill(before)) {
+    // Avoid a shallow current-repo backfill while the one-time archive migration
+    // still owns full history (archive → current) for empty worlds.
+    if (!(await isTibiaMapsArchiveBackfillComplete(db))) {
+      return { next: before, ok: true }
+    }
     const fromYmd = backfillFromYmd(latest.dateYmd)
     const dates = listDateYmdsInclusive(fromYmd, latest.dateYmd)
     const days = await mapPool(dates, BACKFILL_FETCH_CONCURRENCY, async (dateYmd) => {
@@ -187,7 +194,7 @@ export async function runBossChancesRebuildJob(
   for (const w of worldNames) {
     const before = byWorld.get(w) ?? createEmptyBossAppearanceState(w)
     try {
-      const { next, ok } = await feedWorldFromTibiaMaps(w, before)
+      const { next, ok } = await feedWorldFromTibiaMaps(db, w, before)
       if (!ok) {
         console.warn('[kill-statistics-rebuild] tibiamaps miss', w)
         failedWorlds.push(w)
