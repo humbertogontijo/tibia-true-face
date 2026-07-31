@@ -67,7 +67,8 @@ export function bossCheckPeakBarIndex(
 
 /**
  * Scrub time from pointer X. When close to a check, snap to that peak's
- * real atMs (and marker) so hover matches the schedule — not the bar midpoint.
+ * real atMs for the label, and pin the marker to the stamped bar's center
+ * so hover lines up with the fingerprint (not the continuous schedule x).
  */
 export function resolveBossCheckWaveHover(options: {
   x: number
@@ -82,6 +83,7 @@ export function resolveBossCheckWaveHover(options: {
   const snapMs = span / Math.max(1, barCount)
 
   let bestPeak: BossCheckWavePeak | null = null
+  let bestBarIndex: number | null = null
   let bestDist = Number.POSITIVE_INFINITY
   for (const peak of peaks) {
     const idx = bossCheckPeakBarIndex(
@@ -98,14 +100,14 @@ export function resolveBossCheckWaveHover(options: {
     if (dist < bestDist) {
       bestDist = dist
       bestPeak = peak
+      bestBarIndex = idx
     }
   }
 
-  if (bestPeak && bestDist <= snapMs) {
-    const markerMs =
-      bestPeak.atMs < windowStartMs ? windowStartMs : bestPeak.atMs
+  if (bestPeak && bestBarIndex != null && bestDist <= snapMs) {
     return {
-      x: clamp01((markerMs - windowStartMs) / span),
+      // Center of the flex slot that paints this stamp.
+      x: clamp01((bestBarIndex + 0.5) / Math.max(1, barCount)),
       atMs: bestPeak.atMs,
     }
   }

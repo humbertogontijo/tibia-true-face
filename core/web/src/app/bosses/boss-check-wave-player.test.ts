@@ -42,6 +42,8 @@ describe('resolveBossCheckWaveHover', () => {
       peaks: [{ atMs: peakAtMs }],
     })
     expect(hover.atMs).toBe(peakAtMs)
+    // Marker sits on the stamped bar, not the continuous schedule x.
+    expect(hover.x).toBe((barIndex! + 0.5) / BOSS_CHECK_WAVE_BAR_COUNT)
   })
 
   test('away from peaks, scrub time follows the pointer (not bar midpoints)', () => {
@@ -56,5 +58,6 @@ describe('resolveBossCheckWaveHover', () => {
       peaks: [{ atMs: Date.UTC(2026, 0, 1, 12, 30, 0) }],
     })
     expect(hover.atMs).toBe(windowStartMs + x * (windowEndMs - windowStartMs))
+    expect(hover.x).toBe(x)
   })
 })
