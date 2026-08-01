@@ -41,10 +41,13 @@ type Db = ReturnType<typeof createDb>
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 const TIBIAMAPS_FETCH_TIMEOUT_MS = 30_000
-const BACKFILL_FETCH_CONCURRENCY = 8
-/** Worlds per job tick so we stay under the kill_statistics lock duration. */
-const WORLDS_PER_TICK = 3
+/** Parallel fetches per date chunk — kept small so we never buffer years of JSON. */
+const DATE_CHUNK_SIZE = 4
+/** One world per EMQ tick so HTTP/API stay responsive in the shared fullstack process. */
+const WORLDS_PER_TICK = 1
 const WORLDS_LIST_TIMEOUT_MS = 90_000
+/** Yield between date chunks so Bun can serve HTTP while archive runs. */
+const YIELD_BETWEEN_CHUNKS_MS = 25
 
 function berlinDateYmd(at: Date = new Date()): string {
   const p = zonedDateParts(at, TIBIA_GAME_TIMEZONE)
@@ -56,26 +59,6 @@ function berlinNoonForDateYmd(dateYmd: string): Date {
   return new Date(
     zonedLocalToUtcMs({ year: y, month: m, day: d }, 12, 0, 0, TIBIA_GAME_TIMEZONE),
   )
-}
-
-async function mapPool<T, R>(
-  items: T[],
-  concurrency: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-  if (items.length === 0) return []
-  const out = new Array<R>(items.length)
-  let nextIndex = 0
-  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (true) {
-      const i = nextIndex
-      nextIndex += 1
-      if (i >= items.length) return
-      out[i] = await fn(items[i]!)
-    }
-  })
-  await Promise.all(workers)
-  return out
 }
 
 function parseCompletedWorlds(raw: string | undefined): string[] {
@@ -128,6 +111,10 @@ async function markArchiveComplete(db: Db): Promise<void> {
     })
 }
 
+/**
+ * Feed one world's full history chronologically without retaining every day JSON
+ * in memory — fetch a small chunk, apply in order, drop the chunk, yield.
+ */
 async function feedWorldFullHistory(worldName: string): Promise<BossAppearanceState> {
   const todayYmd = berlinDateYmd()
   const yesterday = (() => {
@@ -141,48 +128,64 @@ async function feedWorldFullHistory(worldName: string): Promise<BossAppearanceSt
   })
   const endCurrent = latest?.dateYmd ?? todayYmd
 
-  const archiveDates = listDateYmdsInclusive(
-    TIBIAMAPS_KILL_STATS_ARCHIVE_START_DATE,
-    TIBIAMAPS_KILL_STATS_ARCHIVE_END_DATE,
-  )
-  const currentDates = listDateYmdsInclusive(TIBIAMAPS_KILL_STATS_START_DATE, endCurrent)
-  const dates = [...archiveDates, ...currentDates]
-
-  const days = await mapPool(dates, BACKFILL_FETCH_CONCURRENCY, async (dateYmd) => {
-    if (latest && dateYmd === latest.dateYmd) return { dateYmd, day: latest.day }
-    const day = await fetchTibiaMapsKillStatsDay(worldName, dateYmd, {
-      timeoutMs: TIBIAMAPS_FETCH_TIMEOUT_MS,
-    })
-    return { dateYmd, day }
-  })
+  const dates = [
+    ...listDateYmdsInclusive(
+      TIBIAMAPS_KILL_STATS_ARCHIVE_START_DATE,
+      TIBIAMAPS_KILL_STATS_ARCHIVE_END_DATE,
+    ),
+    ...listDateYmdsInclusive(TIBIAMAPS_KILL_STATS_START_DATE, endCurrent),
+  ]
 
   let next = createEmptyBossAppearanceState(worldName)
-  for (const { dateYmd, day } of days) {
-    if (!day) continue
-    const kills = bossKillsFromTibiaMapsDay(day)
-    next = feedBossAppearanceState(next, kills, berlinNoonForDateYmd(dateYmd)).next
+  const delay = workerAppConfig.bossChances.httpDelayMs
+
+  for (let i = 0; i < dates.length; i += DATE_CHUNK_SIZE) {
+    const chunk = dates.slice(i, i + DATE_CHUNK_SIZE)
+    const fetched = await Promise.all(
+      chunk.map(async (dateYmd) => {
+        if (latest && dateYmd === latest.dateYmd) {
+          return { dateYmd, day: latest.day }
+        }
+        const day = await fetchTibiaMapsKillStatsDay(worldName, dateYmd, {
+          timeoutMs: TIBIAMAPS_FETCH_TIMEOUT_MS,
+        })
+        return { dateYmd, day }
+      }),
+    )
+    for (const { dateYmd, day } of fetched) {
+      if (!day) continue
+      const kills = bossKillsFromTibiaMapsDay(day)
+      next = feedBossAppearanceState(next, kills, berlinNoonForDateYmd(dateYmd)).next
+    }
+    if (delay > 0) await sleep(delay)
+    else await sleep(YIELD_BETWEEN_CHUNKS_MS)
   }
 
-  const delay = workerAppConfig.bossChances.httpDelayMs
-  if (delay > 0) await sleep(delay)
   return next
 }
 
+/** Upsert boss_chances only for `worldNames`, using distributions from those + peers already in DB. */
 async function upsertChancesForWorlds(
   db: Db,
-  byWorld: Map<string, BossAppearanceState>,
   worldNames: string[],
 ): Promise<number> {
+  if (worldNames.length === 0) return 0
+
+  const existingRows = await db.select().from(bossAppearanceState)
+  const byWorld = new Map<string, BossAppearanceState>()
+  for (const row of existingRows) {
+    byWorld.set(row.worldName, row.payload)
+  }
+
   const now = Date.now()
   const ts = new Date()
-  const states = worldNames
-    .map((w) => byWorld.get(w))
-    .filter((s): s is BossAppearanceState => s != null)
+  const states = [...byWorld.values()]
   const distributions = generateBossDistributionsFromStates(states)
 
   let chanceRows = 0
   for (const w of worldNames) {
-    const appearance = byWorld.get(w) ?? createEmptyBossAppearanceState(w)
+    const appearance = byWorld.get(w)
+    if (!appearance) continue
     const payload: BossChances = computeBossChancesForWorld({
       world: w,
       appearance,
@@ -204,7 +207,7 @@ async function upsertChancesForWorlds(
 /**
  * One-time migration: rebuild boss appearance history from the archived tibiamaps
  * kill-stats dump (2022-08-23 → 2025-12-04) plus the current repo through latest.
- * Chunks worlds across re-enqueued ticks; idempotent via `auction_worker_state`.
+ * One world per tick; streams date chunks; publishes chances only for that world.
  */
 export async function runBossChancesArchiveBackfillJob(
   db: Db,
@@ -233,44 +236,36 @@ export async function runBossChancesArchiveBackfillJob(
   }
 
   const ts = new Date()
+  const w = batch[0]!
   console.log(
-    `[kill-statistics-archive] processing ${batch.length} world(s); ${pending.length - batch.length} remaining after tick`,
+    `[kill-statistics-archive] processing ${w}; ${pending.length - 1} remaining after tick`,
   )
 
-  for (const w of batch) {
-    try {
-      const next = await feedWorldFullHistory(w)
-      await db
-        .insert(bossAppearanceState)
-        .values({ worldName: w, payload: next, updatedAt: ts })
-        .onConflictDoUpdate({
-          target: [bossAppearanceState.worldName],
-          set: { payload: next, updatedAt: ts },
-        })
-      done.add(w)
-      await writeCompletedWorlds(db, done)
-      console.log(`[kill-statistics-archive] world ok ${w}`)
-    } catch (err) {
-      console.warn(`[kill-statistics-archive] world failed ${w}`, err)
-      // Still mark done so a single bad world cannot block the migration forever.
-      done.add(w)
-      await writeCompletedWorlds(db, done)
-    }
+  try {
+    const next = await feedWorldFullHistory(w)
+    await db
+      .insert(bossAppearanceState)
+      .values({ worldName: w, payload: next, updatedAt: ts })
+      .onConflictDoUpdate({
+        target: [bossAppearanceState.worldName],
+        set: { payload: next, updatedAt: ts },
+      })
+    done.add(w)
+    await writeCompletedWorlds(db, done)
+    console.log(`[kill-statistics-archive] world ok ${w}`)
+  } catch (err) {
+    console.warn(`[kill-statistics-archive] world failed ${w}`, err)
+    done.add(w)
+    await writeCompletedWorlds(db, done)
   }
 
-  // Publish chances after every tick so /bosses shows data before the full archive finishes.
-  const existingRows = await db.select().from(bossAppearanceState)
-  const byWorld = new Map<string, BossAppearanceState>()
-  for (const row of existingRows) {
-    byWorld.set(row.worldName, row.payload)
-  }
-  const chanceWorlds = [...byWorld.keys()]
-  const chances = await upsertChancesForWorlds(db, byWorld, chanceWorlds)
+  // Only rewrite chances for the world we just finished (distributions still use all peers).
+  const chances = await upsertChancesForWorlds(db, [w])
+  const remaining = worldNames.filter((name) => !done.has(name)).length
   console.log(
-    `[kill-statistics-archive] published chances=${chances} after tick; remaining=${worldNames.filter((w) => !done.has(w)).length}`,
+    `[kill-statistics-archive] published chances=${chances} for ${w}; remaining=${remaining}`,
   )
 
-  const remaining = worldNames.filter((w) => !done.has(w)).length
   if (remaining > 0) {
     await enqueueOnQueues(
       { [killStatisticsQueueName]: killStatisticsQueue },
@@ -282,16 +277,15 @@ export async function runBossChancesArchiveBackfillJob(
         jobKeyMode: 'replace',
         priority: killStatisticsJobPriority.ARCHIVE_BACKFILL,
         maxAttempts: killStatisticsSharedJobOpts.maxAttempts,
-        runAt: new Date(),
+        // Small delay so HTTP can catch up between worlds.
+        runAt: new Date(Date.now() + 2_000),
       },
     )
-    return { processed: batch.length, remaining, complete: false, chances }
+    return { processed: 1, remaining, complete: false, chances }
   }
 
   await markArchiveComplete(db)
-  console.log(
-    `[kill-statistics-archive] complete worlds=${worldNames.length} chances=${chances}`,
-  )
+  console.log(`[kill-statistics-archive] complete worlds=${worldNames.length}`)
 
-  return { processed: batch.length, remaining: 0, complete: true, chances }
+  return { processed: 1, remaining: 0, complete: true, chances }
 }

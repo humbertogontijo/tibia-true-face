@@ -36,17 +36,13 @@ function resolvePollWindow(nowMs: number, maxAfterSsMs: number): WindowState {
   const ssMs = serverSaveInstantOnBerlinDay(nowMs)
   const hardEndMs = ssMs + maxAfterSsMs
 
-  // TEMP: disable SS→SS+3h gate so we can test Observer polling outside 10:00–13:00 Berlin.
-  // Restore by deleting this early return and uncommenting the block below.
-  return { mode: 'aggressive', ssMs, hardEndMs }
-
-  // if (nowMs < ssMs || nowMs > hardEndMs) {
-  //   return { mode: 'outside', ssMs, hardEndMs }
-  // }
-  // if (nowMs <= ssMs + AGGRESSIVE_AFTER_SS_MS) {
-  //   return { mode: 'aggressive', ssMs, hardEndMs }
-  // }
-  // return { mode: 'ceiling', ssMs, hardEndMs }
+  if (nowMs < ssMs || nowMs > hardEndMs) {
+    return { mode: 'outside', ssMs, hardEndMs }
+  }
+  if (nowMs <= ssMs + AGGRESSIVE_AFTER_SS_MS) {
+    return { mode: 'aggressive', ssMs, hardEndMs }
+  }
+  return { mode: 'ceiling', ssMs, hardEndMs }
 }
 
 function resetCycleIfNeeded(ssMs: number) {
