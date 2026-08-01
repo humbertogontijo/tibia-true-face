@@ -38,8 +38,13 @@ type Db = ReturnType<typeof createDb>
 /** One world per EMQ tick so HTTP/API stay responsive in the shared fullstack process. */
 const WORLDS_PER_TICK = 1
 const WORLDS_LIST_TIMEOUT_MS = 90_000
-/** Cap days processed per tick so a world can resume across jobs via the watermark. */
-const MAX_DATES_PER_TICK = 120
+/**
+ * Cap days processed per tick. Keep well under EMQ `lockDuration` (15m): on a 1-CPU
+ * host, ~120 days of tibiamaps fetches ran ~20m and starved lock renewal → process exit.
+ */
+const MAX_DATES_PER_TICK = 24
+/** Pause between archive jobs so HTTP/lock timers can run. */
+const CONTINUE_DELAY_MS = 5_000
 
 function berlinDateYmd(at: Date = new Date()): string {
   const p = zonedDateParts(at, TIBIA_GAME_TIMEZONE)
@@ -153,6 +158,8 @@ async function feedWorldHistoryTick(
   }
 
   const ts = new Date()
+  // Persist once per tick (not per date chunk) so we don't saturate the shared PG pool
+  // that elephantmq also needs for lock renewal.
   const { next, fedThroughYmd, truncated } = await feedKillStatsDateRange({
     worldName,
     before,
@@ -160,9 +167,6 @@ async function feedWorldHistoryTick(
     toYmd: endCurrent,
     cachedDay: latest ?? undefined,
     maxDates: MAX_DATES_PER_TICK,
-    onChunk: async (state) => {
-      await saveWorldAppearance(db, worldName, state, ts)
-    },
   })
 
   await saveWorldAppearance(db, worldName, next, ts)
@@ -221,8 +225,7 @@ async function enqueueArchiveContinue(killStatisticsQueue: Queue): Promise<void>
       jobKeyMode: 'replace',
       priority: killStatisticsJobPriority.ARCHIVE_BACKFILL,
       maxAttempts: killStatisticsSharedJobOpts.maxAttempts,
-      // Small delay so HTTP can catch up between ticks.
-      runAt: new Date(Date.now() + 2_000),
+      runAt: new Date(Date.now() + CONTINUE_DELAY_MS),
     },
   )
 }
@@ -267,7 +270,6 @@ export async function runBossChancesArchiveBackfillJob(
 
   try {
     const { caughtUp, fedThroughYmd } = await feedWorldHistoryTick(db, w)
-    const chances = await upsertChancesForWorlds(db, [w])
 
     if (!caughtUp) {
       console.log(
@@ -278,12 +280,13 @@ export async function runBossChancesArchiveBackfillJob(
         processed: 1,
         remaining: pending.length,
         complete: false,
-        chances,
         caughtUp: false,
         fedThroughYmd,
       }
     }
 
+    // Chances only when a world finishes — avoids full-table distribution work every tick.
+    const chances = await upsertChancesForWorlds(db, [w])
     done.add(w)
     await writeCompletedWorlds(db, done)
     console.log(`[kill-statistics-archive] world ok ${w} through ${fedThroughYmd}`)

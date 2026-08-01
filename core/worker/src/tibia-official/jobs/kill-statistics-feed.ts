@@ -20,10 +20,10 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 export const TIBIAMAPS_FETCH_TIMEOUT_MS = 30_000
 
 /** Parallel fetches per date chunk — kept small so we never buffer years of JSON. */
-export const DATE_CHUNK_SIZE = 4
+export const DATE_CHUNK_SIZE = 2
 
-/** Yield between date chunks so Bun can serve HTTP while archive/rebuild runs. */
-const YIELD_BETWEEN_CHUNKS_MS = 25
+/** Yield between date chunks so Bun can serve HTTP + EMQ lock timers. */
+const YIELD_BETWEEN_CHUNKS_MS = 100
 
 function berlinDateYmd(at: Date = new Date()): string {
   const p = zonedDateParts(at, TIBIA_GAME_TIMEZONE)
