@@ -35,13 +35,18 @@ let cycleSsMs = 0
 function resolvePollWindow(nowMs: number, maxAfterSsMs: number): WindowState {
   const ssMs = serverSaveInstantOnBerlinDay(nowMs)
   const hardEndMs = ssMs + maxAfterSsMs
-  if (nowMs < ssMs || nowMs > hardEndMs) {
-    return { mode: 'outside', ssMs, hardEndMs }
-  }
-  if (nowMs <= ssMs + AGGRESSIVE_AFTER_SS_MS) {
-    return { mode: 'aggressive', ssMs, hardEndMs }
-  }
-  return { mode: 'ceiling', ssMs, hardEndMs }
+
+  // TEMP: disable SS→SS+3h gate so we can test Observer polling outside 10:00–13:00 Berlin.
+  // Restore by deleting this early return and uncommenting the block below.
+  return { mode: 'aggressive', ssMs, hardEndMs }
+
+  // if (nowMs < ssMs || nowMs > hardEndMs) {
+  //   return { mode: 'outside', ssMs, hardEndMs }
+  // }
+  // if (nowMs <= ssMs + AGGRESSIVE_AFTER_SS_MS) {
+  //   return { mode: 'aggressive', ssMs, hardEndMs }
+  // }
+  // return { mode: 'ceiling', ssMs, hardEndMs }
 }
 
 function resetCycleIfNeeded(ssMs: number) {
@@ -183,18 +188,29 @@ export async function runMiniWorldChangeSyncJob(
       bearerToken = await ensureRules(bearerToken, worlds)
       ensuredForSsMs = window.ssMs
     } catch (err) {
-      console.error('[observer-mwc] ensure rules failed', err)
-      return {
-        worlds: 0,
-        observedAt: new Date(nowMs).toISOString(),
-        mode: window.mode,
-        skipped: true,
-        reason: 'ensure_failed',
-      }
+      // Do not abort the SS→boot poll — env bearer may still fetch notifications
+      // even when Account/Login / rule ensure fails (Cloudflare, stale session, …).
+      console.error(
+        '[observer-mwc] ensure rules failed; continuing poll with OBSERVER_BEARER_TOKEN',
+        err,
+      )
+      ensuredForSsMs = window.ssMs
     }
   }
 
-  const notifications = await fetchObserverMiniWorldChanges({ bearerToken })
+  let notifications: MiniWorldChangeNotification[]
+  try {
+    notifications = await fetchObserverMiniWorldChanges({ bearerToken })
+  } catch (err) {
+    console.error('[observer-mwc] MiniWorldChanges fetch failed', err)
+    return {
+      worlds: 0,
+      observedAt: new Date(nowMs).toISOString(),
+      mode: window.mode,
+      skipped: true,
+      reason: 'fetch_failed',
+    }
+  }
   const observedAt = new Date()
   let updated = 0
   const newlyBooted: string[] = []

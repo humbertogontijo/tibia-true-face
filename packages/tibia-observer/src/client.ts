@@ -235,6 +235,25 @@ async function observerFetch(
   return fetch(url, init)
 }
 
+async function observerHttpError(
+  res: Response,
+  label: string,
+): Promise<Error> {
+  let body = ''
+  try {
+    body = (await res.text()).replace(/\s+/g, ' ').trim().slice(0, 160)
+  } catch {
+    body = ''
+  }
+  const proxy = !isBrowserRuntime() && process.env.TIBIA_FETCH_PROXY?.trim() ? 'on' : 'off'
+  const cf =
+    /just a moment|cloudflare|cf-ray/i.test(body) ? ' cloudflare_challenge=1' : ''
+  const bodyPart = body ? ` body=${JSON.stringify(body)}` : ''
+  return new Error(
+    `[tibia-observer] ${label} ${res.status} tibia_fetch_proxy=${proxy}${cf}${bodyPart}`,
+  )
+}
+
 export function parseObserverLoginResult(raw: unknown): ObserverLoginResult {
   if (!isRecord(raw)) {
     throw new Error('[tibia-observer] login response not an object')
@@ -279,7 +298,7 @@ export async function fetchObserverStatus(options?: {
     timeoutMs: options?.timeoutMs,
   })
   if (!res.ok) {
-    throw new Error(`[tibia-observer] Status ${res.status}`)
+    throw await observerHttpError(res, 'Status')
   }
   return parseObserverStatus(await parseObserverJson(res, 'Status'))
 }
@@ -306,7 +325,7 @@ export async function loginWithAccessToken(
     timeoutMs: input.timeoutMs,
   })
   if (!res.ok) {
-    throw new Error(`[tibia-observer] LoginWithAccessToken ${res.status}`)
+    throw await observerHttpError(res, 'LoginWithAccessToken')
   }
   return parseObserverLoginResult(await parseObserverJson(res, 'LoginWithAccessToken'))
 }
@@ -322,11 +341,7 @@ export async function refreshObserverSession(
     timeoutMs: options.timeoutMs,
   })
   if (!res.ok) {
-    const hint =
-      res.status === 403
-        ? ' (often Cloudflare blocking the egress IP — set TIBIA_FETCH_PROXY)'
-        : ''
-    throw new Error(`[tibia-observer] Account/Login ${res.status}${hint}`)
+    throw await observerHttpError(res, 'Account/Login')
   }
   const data = parseObserverLoginResult(await parseObserverJson(res, 'Account/Login'))
   if (!data.bearerToken) {
@@ -352,7 +367,7 @@ export async function fetchObserverMiniWorldChanges(
     timeoutMs: options.timeoutMs,
   })
   if (!res.ok) {
-    throw new Error(`[tibia-observer] MiniWorldChanges ${res.status}`)
+    throw await observerHttpError(res, 'MiniWorldChanges')
   }
   return parseMiniWorldChangeNotifications(await parseObserverJson(res, 'MiniWorldChanges'))
 }
@@ -367,7 +382,7 @@ export async function fetchObserverMiniWorldChangeCatalog(
     timeoutMs: options.timeoutMs,
   })
   if (!res.ok) {
-    throw new Error(`[tibia-observer] GetMiniWorldChanges ${res.status}`)
+    throw await observerHttpError(res, 'GetMiniWorldChanges')
   }
   const raw = await parseObserverJson(res, 'GetMiniWorldChanges')
   if (!Array.isArray(raw)) return []
@@ -392,7 +407,7 @@ export async function fetchObserverWorlds(
     timeoutMs: options.timeoutMs,
   })
   if (!res.ok) {
-    throw new Error(`[tibia-observer] Worlds ${res.status}`)
+    throw await observerHttpError(res, 'Worlds')
   }
   const raw = await parseObserverJson(res, 'Worlds')
   return Array.isArray(raw) ? (raw as WorldData[]) : []
@@ -408,7 +423,7 @@ export async function fetchObserverCharacters(
     timeoutMs: options.timeoutMs,
   })
   if (!res.ok) {
-    throw new Error(`[tibia-observer] Account/characters ${res.status}`)
+    throw await observerHttpError(res, 'Account/characters')
   }
   const raw = await parseObserverJson(res, 'Account/characters')
   return Array.isArray(raw) ? (raw as CharacterData[]) : []
