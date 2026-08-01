@@ -26,10 +26,6 @@ export default async function Home() {
             />
             <div className="flex min-w-0 flex-col items-center gap-5 md:items-start">
               <h1 className="max-w-3xl text-4xl leading-snug sm:text-5xl md:text-6xl">{t('title')}</h1>
-              <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">{t('subtitle')}</p>
-              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                {t('hintBrowse')}
-              </p>
               <p className="text-sm sm:text-base">
                 <Link
                   href="/account#add-character"

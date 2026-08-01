@@ -234,6 +234,20 @@ export async function fetchTibiaMapsLatestKillStats(
   return null
 }
 
+/** Add `deltaDays` to a YYYY-MM-DD using UTC calendar arithmetic. */
+export function addDaysToDateYmd(dateYmd: string, deltaDays: number): string {
+  if (!DATE_RE.test(dateYmd)) {
+    throw new Error(`tibiamaps: invalid date ${dateYmd}`)
+  }
+  const [y, m, d] = dateYmd.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10)
+}
+
+/** Day after `dateYmd` (UTC calendar). */
+export function nextDateYmd(dateYmd: string): string {
+  return addDaysToDateYmd(dateYmd, 1)
+}
+
 /** Inclusive YYYY-MM-DD range (UTC calendar arithmetic). */
 export function listDateYmdsInclusive(fromYmd: string, toYmd: string): string[] {
   if (!DATE_RE.test(fromYmd) || !DATE_RE.test(toYmd)) {
@@ -244,9 +258,7 @@ export function listDateYmdsInclusive(fromYmd: string, toYmd: string): string[] 
   let cur = fromYmd
   while (cur <= toYmd) {
     out.push(cur)
-    const [y, m, d] = cur.split('-').map(Number) as [number, number, number]
-    const next = new Date(Date.UTC(y, m - 1, d + 1))
-    cur = next.toISOString().slice(0, 10)
+    cur = nextDateYmd(cur)
   }
   return out
 }

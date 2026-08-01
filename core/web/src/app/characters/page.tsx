@@ -19,11 +19,7 @@ export default function CharactersIndexPage() {
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-6 sm:space-y-8">
-      <PageHeader
-        eyebrow={t('eyebrow')}
-        title={t('title')}
-        description={t('description')}
-      />
+      <PageHeader eyebrow={t('eyebrow')} title={t('title')} />
       <CharacterSearchInput
         label={t('findLabel')}
         valueId={characterId}

@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
@@ -89,7 +88,6 @@ export function ComparePicker({
     <Card className={cn('relative z-30 overflow-visible', className)}>
       <CardHeader>
         <CardTitle className="text-xl font-bold">{t('cardTitle')}</CardTitle>
-        <CardDescription>{t('cardDescription')}</CardDescription>
       </CardHeader>
       <CardContent>{fields}</CardContent>
     </Card>

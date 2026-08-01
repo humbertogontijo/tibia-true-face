@@ -181,7 +181,6 @@ function BazaarRareCatalogCountFields(props: {
   bandsKey: 'achievementRarities' | 'mountRarities' | 'outfitRarities'
   minLabel: string
   bandLabel: string
-  hint: string
 }) {
   const t = useTranslations('bazaar')
   const {
@@ -192,7 +191,6 @@ function BazaarRareCatalogCountFields(props: {
     bandsKey,
     minLabel,
     bandLabel,
-    hint,
   } = props
   const minVal = filters[minKey]
   const bandVal = filters[bandsKey]
@@ -238,7 +236,6 @@ function BazaarRareCatalogCountFields(props: {
           compact
         />
       </div>
-      <FieldDescription className="text-xs">{hint}</FieldDescription>
     </Field>
   )
 }
@@ -382,7 +379,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
             compact={compact}
             sectionGif={BAZAAR_FILTER_BID_SECTION_GIF}
             title={t('groupBazaar')}
-            hint={t('groupBazaarHint')}
           />
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>
@@ -436,7 +432,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
             compact={compact}
             sectionGif={BAZAAR_FILTER_SECTION_GIFS.stats}
             title={t('groupStats')}
-            hint={t('groupStatsHint')}
           />
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>
@@ -663,7 +658,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
             compact={compact}
             sectionGif={BAZAAR_FILTER_SECTION_GIFS.accomplishments}
             title={t('groupAccomplishments')}
-            hint={t('groupAccomplishmentsHint')}
           />
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>
@@ -729,7 +723,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                         bandsKey="achievementRarities"
                         minLabel={t('minRareAchievements')}
                         bandLabel={t('rarityAtLeast')}
-                        hint={t('rarityByCountHint')}
                       />
                     </RareCountsDisclosure>
                   </div>
@@ -810,7 +803,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
             compact={compact}
             sectionGif={BAZAAR_FILTER_SECTION_GIFS.outfits}
             title={t('groupOutfits')}
-            hint={t('groupOutfitsHint')}
           />
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>
@@ -836,9 +828,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                       },
                     ]}
                   />
-                  <FieldDescription className="text-xs">
-                    {t('outfitGenderHint')}
-                  </FieldDescription>
                 </div>
                 <div className={metricsGrid}>
                   <BazaarCatalogMultiSelect
@@ -890,7 +879,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     bandsKey="outfitRarities"
                     minLabel={t('minRareOutfits')}
                     bandLabel={t('rarityAtLeast')}
-                    hint={t('rarityTradeOutfitsHint')}
                   />
                 </RareCountsDisclosure>
               </div>
@@ -903,7 +891,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
             compact={compact}
             sectionGif={BAZAAR_FILTER_SECTION_GIFS.mounts}
             title={t('groupMounts')}
-            hint={t('groupMountsHint')}
           />
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>
@@ -958,7 +945,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
                     bandsKey="mountRarities"
                     minLabel={t('minRareMounts')}
                     bandLabel={t('rarityAtLeast')}
-                    hint={t('rarityByCountHint')}
                   />
                 </RareCountsDisclosure>
               </div>
@@ -971,7 +957,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
             compact={compact}
             sectionGif={BAZAAR_FILTER_SECTION_GIFS.quests}
             title={t('groupQuests')}
-            hint={t('groupQuestsHint')}
           />
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>
@@ -999,7 +984,6 @@ export function BazaarAdvancedFilters(props: BazaarAdvancedFiltersProps) {
             compact={compact}
             sectionGif={BAZAAR_FILTER_SECTION_GIFS.characterItems}
             title={t('groupCharacterItems')}
-            hint={t('groupCharacterItemsHint')}
           />
           <AccordionContent className="pb-0 pt-0">
             <AccordionPanelBody compact={compact}>

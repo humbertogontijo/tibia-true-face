@@ -1,8 +1,26 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import Image from 'next/image'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { api } from '@/lib/api'
+import { browserTimeZone } from '@/lib/browser-time-zone'
+import { cn } from '@/lib/utils'
 import {
   bossCheckSpriteNames,
   formatServerBootTime,
@@ -13,20 +31,10 @@ import {
   serverBootAnchorMs,
   type ServerBootTime,
 } from '@tibia-true-face/shared'
-import { useTibiaWikiCatalog } from '@/components/tibia-wiki-catalog-provider'
-import { api } from '@/lib/api'
-import { browserTimeZone } from '@/lib/browser-time-zone'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 import { ChevronDown, Volume2 } from 'lucide-react'
+import { useLocale, useTranslations } from 'next-intl'
+import Image from 'next/image'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BOSS_CHECK_ALARM_REPEAT_OPTIONS,
   BOSS_CHECK_ALARM_SOUNDS,
@@ -42,25 +50,16 @@ import {
   type BossCheckAlarmRepeats,
   type BossCheckAlarmSound,
 } from './boss-check-alarm'
-import { startBossCheckAudioStream } from './boss-check-audio-stream'
-import { previewBossCheckAlarm, useBossCheckAlarms } from './use-boss-check-alarms'
-import { isSafariDesktop } from './boss-check-platform'
-import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   BOSS_CHECK_NOW_BAR_LOOKBACK_MS,
   useBossCheckAlarmFingerprint,
 } from './boss-check-alarm-fingerprint'
+import { startBossCheckAudioStream } from './boss-check-audio-stream'
 import {
   BossCheckWavePlayer,
   type BossCheckWavePeak,
 } from './boss-check-wave-player'
+import { previewBossCheckAlarm, useBossCheckAlarms } from './use-boss-check-alarms'
 
 const BOOT_TIME_KEY = 'tibiaTrueFace:bosses:serverBootTime'
 const CHECK_WORLD_KEY = 'tibiaTrueFace:bosses:checkWorld'
@@ -288,7 +287,7 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
   const [alarmVolume, setAlarmVolume] = useState(DEFAULT_BOSS_CHECK_ALARM_VOLUME)
   const [alarmRepeats, setAlarmRepeats] = useState<BossCheckAlarmRepeats>(DEFAULT_BOSS_CHECK_ALARM_REPEATS)
   /** Master play/stop for scheduled alarm audio (re-syncs to wall clock on play). */
-  const [audioPlaying, setAudioPlaying] = useState(true)
+  const [audioPlaying, setAudioPlaying] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [seasonalityMinute, setSeasonalityMinute] = useState(() =>
     Math.floor(Date.now() / 60_000),
@@ -501,10 +500,6 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
   })
 
   const toggleBossSound = useCallback((bossId: string, enabled: boolean) => {
-    if (enabled) {
-      setAudioPlaying(true)
-      startBossCheckAudioStream()
-    }
     setSoundByBoss((prev) => {
       const next = new Set(prev)
       if (enabled) {
@@ -518,10 +513,13 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
   }, [])
 
   const onAudioPlayingChange = useCallback((playing: boolean) => {
-    setAudioPlaying(playing)
+    // Unlock AudioContext + silent media element on the Play click (user gesture).
     if (playing) {
-      startBossCheckAudioStream()
+      if (!startBossCheckAudioStream()) return
+      setAudioPlaying(true)
+      return
     }
+    setAudioPlaying(false)
   }, [])
 
   const onWorldChange = useCallback((value: string | null) => {
@@ -554,20 +552,16 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
     !activeQuestSlugs.has('bewitched') &&
     catalog?.quests.some((q) => q.slug === 'bewitched')
 
-  const showSafariAutoplayHint = isSafariDesktop() && soundByBoss.size > 0
-
-  const showAudioStreamHint = soundByBoss.size > 0
-
   return (
     <section
       className="space-y-3"
       onPointerDown={() => {
-        if (soundByBoss.size > 0) startBossCheckAudioStream()
+        // Keep the unlocked bus alive only while Play is already on.
+        if (audioPlaying && soundByBoss.size > 0) startBossCheckAudioStream()
       }}
     >
       <div className="space-y-1">
         <h2 className="font-mono text-lg">{t('checkTimersTitle')}</h2>
-        <p className="text-sm text-muted-foreground">{t('checkTimersDescription')}</p>
         {horizonLabel ? (
           <p className="text-xs text-muted-foreground" suppressHydrationWarning>
             {t('checkHorizonHint', { t: horizonLabel })}
@@ -617,7 +611,9 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
                   step={1}
                   value={bootInput}
                   onFocus={() => {
-                    if (soundByBoss.size > 0) startBossCheckAudioStream()
+                    if (audioPlaying && soundByBoss.size > 0) {
+                      startBossCheckAudioStream()
+                    }
                   }}
                   onChange={(e) => {
                     onBootInputChange(e.target.value)
@@ -625,9 +621,6 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
                   onBlur={onBootInputBlur}
                   className="font-mono"
                 />
-                <FieldDescription className="text-[11px]">
-                  {t('serverBootTimeHint')}
-                </FieldDescription>
               </Field>
             ) : null}
           </div>
@@ -725,19 +718,10 @@ export function BossCheckTimers({ preferredWorld }: { preferredWorld?: string } 
         </CardContent>
       </Card>
 
-      {showSafariAutoplayHint ? (
-        <p className="text-xs text-muted-foreground">{t('checkSafariAutoplayHint')}</p>
-      ) : null}
-
-      {showAudioStreamHint ? (
-        <p className="text-xs text-muted-foreground">{t('checkAudioStreamHint')}</p>
-      ) : null}
-
       {horizonMs != null ? (
         <Card className="gap-2 py-3">
           <CardHeader className="space-y-1 pb-0">
             <CardTitle className="text-sm">{t('checkPlayerOverviewTitle')}</CardTitle>
-            <p className="text-xs text-muted-foreground">{t('checkPlayerOverviewHint')}</p>
             {enabledScheduleNames.length > 0 ? (
               <p className="pt-1 text-[11px] text-muted-foreground">
                 {t('checkPlayerMix', { bosses: enabledScheduleNames.join(' · ') })}

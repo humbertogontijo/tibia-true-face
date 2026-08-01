@@ -411,7 +411,6 @@ export function CharacterView({
           icon={Sparkles}
           eyebrow={t('appearance')}
           title={t('outfit')}
-          description={t('outfitDescription')}
         >
           <Card className="gap-0 py-0 sm:gap-0 sm:py-0">
             <CardContent className="pt-6">
@@ -483,7 +482,6 @@ export function CharacterView({
           icon={Swords}
           eyebrow={t('combat')}
           title={t('skills')}
-          description={t('skillsDescription')}
         >
           <Card className="overflow-hidden gap-0 py-0 sm:gap-0 sm:py-0">
             <CardContent
@@ -511,7 +509,7 @@ export function CharacterView({
                   .map(([s, n]) => `${s}: ${n}`)
                   .join(' · '),
               })
-            : t('achievementsDescriptionEmpty')
+            : undefined
         }
       >
         <Card className="overflow-hidden gap-0 py-0 sm:gap-0 sm:py-0">
@@ -526,11 +524,6 @@ export function CharacterView({
               <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="text-sm">
                   {achievementRows.length > 0 ? t('fullTable') : t('nothingYet')}
-                </p>
-                <p className="text-xs">
-                  {achievementRows.length > 0
-                    ? t('collapseHint')
-                    : t('ownersHint')}
                 </p>
               </div>
               <ChevronDown
@@ -620,13 +613,7 @@ export function CharacterView({
                   </Table>
                 </div>
               </div>
-            ) : (
-              <div className="px-4 pb-4 pt-3 font-sans sm:px-5">
-                <p className="text-sm">
-                  {t('emptyAchievementsBody')}
-                </p>
-              </div>
-            )}
+            ) : null}
             </details>
           </CardContent>
         </Card>
@@ -638,7 +625,6 @@ export function CharacterView({
           icon={BookOpen}
           eyebrow={t('huntingLog')}
           title={t('creatureCompendium')}
-          description={t('compendiumDescription')}
         >
           <div className={cn('grid lg:grid-cols-2', isDialog ? 'gap-4' : 'gap-6')}>
             {character.bestiary != null && character.bestiary.entries.length > 0 ? (
@@ -790,7 +776,6 @@ export function CharacterView({
             icon={Gem}
             eyebrow={t('account')}
             title={t('servicesTitle')}
-            description={t('servicesDescription')}
           >
             <div className={cn(isDialog ? 'p-3 sm:p-4' : 'p-4 sm:p-6')}>
               <CharacterListingServicesContent c={character} />
@@ -853,7 +838,6 @@ export function CharacterView({
             icon={Package}
             eyebrow={t('storeEyebrow')}
             title={t('storeTitle')}
-            description={t('storeDescription')}
           >
             <div className={cn(isDialog ? 'p-3 sm:p-4' : 'p-4 sm:p-6')}>
               <CharacterListingStoreExtrasContent c={character} />

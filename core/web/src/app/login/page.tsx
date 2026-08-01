@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
@@ -49,7 +48,6 @@ export default function LoginPage() {
       <Card>
         <CardHeader className="space-y-1 text-center sm:text-left">
           <CardTitle>{t('loginTitle')}</CardTitle>
-          <CardDescription>{t('loginDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">

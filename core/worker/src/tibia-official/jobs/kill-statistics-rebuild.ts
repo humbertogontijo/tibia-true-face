@@ -2,26 +2,27 @@ import { inArray } from 'drizzle-orm'
 import type { BossAppearanceState, BossChances } from '@tibia-true-face/shared'
 import {
   createEmptyBossAppearanceState,
-  feedBossAppearanceState,
   generateBossDistributionsFromStates,
   computeBossChancesForWorld,
   nextBossChancesFetchUtcMs,
   TIBIA_GAME_TIMEZONE,
   zonedDateParts,
-  zonedLocalToUtcMs,
 } from '@tibia-true-face/shared'
 import { createDb } from '@tibia-true-face/db'
 import { bossAppearanceState, bossChances } from '@tibia-true-face/db/schema'
 import {
-  bossKillsFromTibiaMapsDay,
   collectWorldNamesFromWorldsResponse,
-  fetchTibiaMapsKillStatsDay,
   fetchTibiaMapsLatestKillStats,
   fetchWorldsFromTibiaData,
-  listDateYmdsInclusive,
   TIBIAMAPS_KILL_STATS_START_DATE,
 } from '@tibia-true-face/tibia-data'
 import { workerAppConfig } from '../../emq/config'
+import { isTibiaMapsArchiveBackfillComplete } from './kill-statistics-archive'
+import {
+  feedKillStatsDateRange,
+  resolveKillStatsFetchFromYmd,
+  TIBIAMAPS_FETCH_TIMEOUT_MS,
+} from './kill-statistics-feed'
 
 type Db = ReturnType<typeof createDb>
 
@@ -29,11 +30,6 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** `/v4/worlds` can exceed the default 30s Tibiadata client timeout during busy periods. */
 const WORLDS_LIST_TIMEOUT_MS = 90_000
-
-const TIBIAMAPS_FETCH_TIMEOUT_MS = 30_000
-
-/** Parallel GitHub raw GETs while backfilling history for one world. */
-const BACKFILL_FETCH_CONCURRENCY = 8
 
 function isLikelyFetchTimeout(err: unknown): boolean {
   if (err instanceof DOMException && err.name === 'TimeoutError') return true
@@ -62,23 +58,6 @@ function berlinDateYmd(at: Date = new Date()): string {
   return `${String(p.year).padStart(4, '0')}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
 }
 
-/** Midday Berlin on a tibiamaps date file — used for SS-relative appearance timestamps. */
-function berlinNoonForDateYmd(dateYmd: string): Date {
-  const [y, m, d] = dateYmd.split('-').map(Number) as [number, number, number]
-  return new Date(
-    zonedLocalToUtcMs({ year: y, month: m, day: d }, 12, 0, 0, TIBIA_GAME_TIMEZONE),
-  )
-}
-
-function appearanceNeedsBackfill(state: BossAppearanceState | undefined): boolean {
-  if (state == null) return true
-  if (!state.latest.hash) return true
-  for (const boss of Object.values(state.bosses)) {
-    if (boss.appearences.length > 0) return false
-  }
-  return true
-}
-
 function backfillFromYmd(latestYmd: string): string {
   const days = workerAppConfig.bossChances.backfillDays
   if (days <= 0) return latestYmd
@@ -86,26 +65,6 @@ function backfillFromYmd(latestYmd: string): string {
   const start = new Date(Date.UTC(y, m - 1, d - (days - 1)))
   const from = start.toISOString().slice(0, 10)
   return from < TIBIAMAPS_KILL_STATS_START_DATE ? TIBIAMAPS_KILL_STATS_START_DATE : from
-}
-
-async function mapPool<T, R>(
-  items: T[],
-  concurrency: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-  if (items.length === 0) return []
-  const out = new Array<R>(items.length)
-  let nextIndex = 0
-  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (true) {
-      const i = nextIndex
-      nextIndex += 1
-      if (i >= items.length) return
-      out[i] = await fn(items[i]!)
-    }
-  })
-  await Promise.all(workers)
-  return out
 }
 
 async function feedWorldFromTibiaMaps(
@@ -126,45 +85,52 @@ async function feedWorldFromTibiaMaps(
     return { next: before, ok: false }
   }
 
-  let next = before
-  const delay = workerAppConfig.bossChances.httpDelayMs
-
-  if (appearanceNeedsBackfill(before)) {
-    const fromYmd = backfillFromYmd(latest.dateYmd)
-    const dates = listDateYmdsInclusive(fromYmd, latest.dateYmd)
-    const days = await mapPool(dates, BACKFILL_FETCH_CONCURRENCY, async (dateYmd) => {
-      if (dateYmd === latest.dateYmd) return { dateYmd, day: latest.day }
-      const day = await fetchTibiaMapsKillStatsDay(worldName, dateYmd, {
-        timeoutMs: TIBIAMAPS_FETCH_TIMEOUT_MS,
-      })
-      return { dateYmd, day }
-    })
-    for (const { dateYmd, day } of days) {
-      if (!day) continue
-      const kills = bossKillsFromTibiaMapsDay(day)
-      next = feedBossAppearanceState(next, kills, berlinNoonForDateYmd(dateYmd)).next
-    }
-    if (delay > 0) await sleep(delay)
-    return { next, ok: true }
+  const fromYmd = resolveKillStatsFetchFromYmd(
+    before,
+    backfillFromYmd(latest.dateYmd),
+  )
+  if (fromYmd > latest.dateYmd) {
+    return { next: before, ok: true }
   }
 
-  const kills = bossKillsFromTibiaMapsDay(latest.day)
-  next = feedBossAppearanceState(
-    next,
-    kills,
-    berlinNoonForDateYmd(latest.dateYmd),
-  ).next
-  if (delay > 0) await sleep(delay)
+  const { next } = await feedKillStatsDateRange({
+    worldName,
+    before,
+    fromYmd,
+    toYmd: latest.dateYmd,
+    cachedDay: latest,
+  })
   return { next, ok: true }
 }
 
 /**
  * Pulls kill statistics from tibiamaps/tibia-kill-stats, updates `boss_appearance_state`,
  * then recomputes distributions and upserts per-world `boss_chances` (exevo pipeline).
+ *
+ * While the one-time archive backfill is still running, skips tibiamaps fetches so it
+ * alone owns chronological history / watermarks.
  */
 export async function runBossChancesRebuildJob(
   db: Db,
-): Promise<{ worlds: number; appearances: number; chances: number; failedWorlds: number; nextRunAt: string }> {
+): Promise<{
+  worlds: number
+  appearances: number
+  chances: number
+  failedWorlds: number
+  nextRunAt: string
+  skip?: string
+}> {
+  if (!(await isTibiaMapsArchiveBackfillComplete(db))) {
+    return {
+      skip: 'waiting_for_archive_backfill',
+      worlds: 0,
+      appearances: 0,
+      chances: 0,
+      failedWorlds: 0,
+      nextRunAt: new Date(nextBossChancesFetchUtcMs()).toISOString(),
+    }
+  }
+
   const response = await fetchWorldsForBossPipeline()
   const worldNames = collectWorldNamesFromWorldsResponse(response)
   const now = Date.now()

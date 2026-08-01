@@ -7,7 +7,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
@@ -41,8 +40,6 @@ import {
   type OutfitGender,
   type TibiaOutfitColors,
 } from '@/lib/outfitLookTypes'
-
-const TIBIA_WIKI_OUTFITER = 'https://tibia.fandom.com/wiki/Outfiter'
 
 /** Radix Select reserves `""` for clearing; mount ids are numeric only. */
 const MOUNT_SELECT_NONE = '__mount_none__'
@@ -177,18 +174,6 @@ export function OutfitEditor({
     <Card>
       <CardHeader>
         <CardTitle>{t('title')}</CardTitle>
-        <CardDescription>
-          {t('tibiaWikiBlurb')}{' '}
-          <a
-            href={TIBIA_WIKI_OUTFITER}
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-foreground underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground"
-          >
-            {t('tibiaWikiLink')}
-          </a>
-          .
-        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -344,7 +329,6 @@ export function OutfitEditor({
                   ))}
                 </SelectContent>
               </Select>
-              <FieldDescription className="text-xs">{t('mountOptional')}</FieldDescription>
             </Field>
           </div>
         </div>
@@ -412,7 +396,6 @@ export function OutfitEditor({
           <CardContent className="space-y-4 p-4">
           <div>
             <FieldTitle className="text-foreground">{t('copyPasteTitle')}</FieldTitle>
-            <FieldDescription className="mt-1 text-xs">{t('copyPasteBlurb')}</FieldDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button

@@ -14,7 +14,7 @@ import {
 /** How long after a check time we still fire (covers throttled background tabs). */
 export const BOSS_CHECK_ALARM_GRACE_MS = 120_000
 
-/** Extended grace when tab wakes from background throttling. */
+/** Max catch-up window when tab wakes (actual window is time spent hidden, capped here). */
 export const BOSS_CHECK_ALARM_CATCHUP_GRACE_MS = 30 * 60_000
 
 function bootAnchorMs(bootTime: ServerBootTime, nowMs: number): number {
@@ -68,22 +68,6 @@ export function listDueBossCheckAlarms(
   )
 }
 
-/** Most recent missed check per boss within extended catch-up grace (tab wake). */
-export function listCatchUpBossCheckAlarms(
-  bootTime: ServerBootTime,
-  enabledBossIds: ReadonlySet<string>,
-  activeQuestSlugs: ReadonlySet<string>,
-  nowMs: number,
-): BossCheckAlarmEvent[] {
-  return collectDueForGrace(
-    bootTime,
-    enabledBossIds,
-    activeQuestSlugs,
-    nowMs,
-    BOSS_CHECK_ALARM_CATCHUP_GRACE_MS,
-  )
-}
-
 export function listUpcomingBossCheckAlarms(
   bootTime: ServerBootTime,
   enabledBossIds: ReadonlySet<string>,
@@ -118,39 +102,63 @@ export function listUpcomingBossCheckAlarms(
   return upcoming.sort((a, b) => a.atMs - b.atMs)
 }
 
-/** Includes recent past checks within catch-up grace for audio scheduling after tab wake. */
+/**
+ * Upcoming checks through {@link untilMs}.
+ * When {@link catchUpFromMs} is set (tab wake), also includes at most one past
+ * check per boss that fell due while backgrounded (from a small pre-hide grace
+ * through {@link nowMs}), capped by {@link BOSS_CHECK_ALARM_CATCHUP_GRACE_MS}.
+ */
 export function listSchedulableBossCheckAlarms(
   bootTime: ServerBootTime,
   enabledBossIds: ReadonlySet<string>,
   activeQuestSlugs: ReadonlySet<string>,
   nowMs: number,
   untilMs: number,
-  catchUpGraceMs: number = 0,
+  catchUpFromMs: number | null = null,
 ): BossCheckAlarmEvent[] {
   const anchor = bootAnchorMs(bootTime, nowMs)
   const schedulable: BossCheckAlarmEvent[] = []
+
+  const catchUpStartMs =
+    catchUpFromMs == null
+      ? null
+      : Math.max(
+          nowMs - BOSS_CHECK_ALARM_CATCHUP_GRACE_MS,
+          catchUpFromMs - BOSS_CHECK_ALARM_GRACE_MS,
+        )
 
   for (const def of BOSS_CHECK_DEFINITIONS) {
     if (!enabledBossIds.has(def.id)) continue
     if (def.requiresQuestSlug && !activeQuestSlugs.has(def.requiresQuestSlug)) continue
 
     const intervalMs = def.intervalMinutes * 60_000
-    let atMs = nextBossCheckAtMs(anchor, def, nowMs - catchUpGraceMs)
-    if (atMs <= nowMs - catchUpGraceMs) {
+    const walkFromMs = catchUpStartMs ?? nowMs
+    let atMs = nextBossCheckAtMs(anchor, def, walkFromMs)
+    if (atMs <= walkFromMs) {
       atMs += intervalMs
     }
 
+    // Ascending walk: last past hit in the wake window is the one to catch up.
+    let catchUp: BossCheckAlarmEvent | null = null
     while (atMs <= untilMs) {
-      if (atMs > nowMs || (catchUpGraceMs > 0 && nowMs - atMs <= catchUpGraceMs)) {
+      if (atMs > nowMs) {
         schedulable.push({
           id: bossCheckAlarmId(def.id, atMs),
           bossId: def.id,
           bossName: def.name,
           atMs,
         })
+      } else if (catchUpStartMs != null && atMs >= catchUpStartMs) {
+        catchUp = {
+          id: bossCheckAlarmId(def.id, atMs),
+          bossId: def.id,
+          bossName: def.name,
+          atMs,
+        }
       }
       atMs += intervalMs
     }
+    if (catchUp) schedulable.push(catchUp)
   }
 
   return schedulable.sort((a, b) => a.atMs - b.atMs)

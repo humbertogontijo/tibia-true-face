@@ -821,9 +821,6 @@ export default function CharacterEditPage() {
                           : t('achievementPointsTibiaMissing'),
                     })}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t('achievementPointsRatioHelp')}
-                  </p>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {t('achievementsSelectedLine', {
@@ -844,9 +841,6 @@ export default function CharacterEditPage() {
             <Card>
               <CardHeader>
                 <CardTitle>{t('bestiaryTitle')}</CardTitle>
-                <CardDescription>
-                  {t('bestiaryDescription')}
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <BestiaryInputEditor
@@ -868,9 +862,6 @@ export default function CharacterEditPage() {
             <Card>
               <CardHeader>
                 <CardTitle>{t('bosstiaryTitle')}</CardTitle>
-                <CardDescription>
-                  {t('bosstiaryDescription')}
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <BosstiaryInputEditor

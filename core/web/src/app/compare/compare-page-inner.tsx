@@ -793,7 +793,7 @@ export function ComparePageInner() {
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-8 md:space-y-10">
-      <PageHeader eyebrow={t('eyebrow')} title={t('title')} description={t('description')}>
+      <PageHeader eyebrow={t('eyebrow')} title={t('title')}>
         {aId ? (
           <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={copyCompareLink}>
             {shareCopied ? t('copyShareLinkDone') : t('copyShareLink')}
@@ -856,12 +856,6 @@ export function ComparePageInner() {
                       ) : null}
                     </button>
                   ) : null}
-                  <FieldDescription className="mt-2 max-w-prose">
-                    {soloMode ? t('roadmapHintSolo') : t('roadmapHintDuo')}
-                  </FieldDescription>
-                  <FieldDescription className="mt-1 max-w-prose text-xs">
-                    {t('populationFooter')}
-                  </FieldDescription>
                 </FieldGroup>
                 <FieldDescription className="text-sm">
                   {t('totalProfiles', { count: result.totalCharacters.toLocaleString() })}

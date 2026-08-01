@@ -6,7 +6,6 @@ import { ComparePicker } from '@/components/compare-picker'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -48,7 +47,6 @@ export function ComparePickerDialog({
       >
         <DialogHeader className="text-left">
           <DialogTitle>{tm('compareWithOther')}</DialogTitle>
-          <DialogDescription>{t('modalDescription')}</DialogDescription>
         </DialogHeader>
         <ComparePicker
           variant="plain"

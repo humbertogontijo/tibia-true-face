@@ -117,12 +117,12 @@ function ensurePlaybackGraph(ctx: AudioContext): GainNode | null {
     mediaSource.connect(masterGain)
   }
 
+  // Resume + play in this call stack when invoked from a user gesture (Play).
+  if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {})
+  }
   if (silentAudio.paused) {
     void silentAudio.play().catch(() => {})
-  }
-
-  if (ctx.state === 'suspended') {
-    void ctx.resume()
   }
 
   return masterGain
@@ -187,7 +187,8 @@ export function syncBossCheckAudioStream(
   firedIds: ReadonlySet<string>,
   nowMs: number,
   untilMs: number,
-  catchUpGraceMs = 0,
+  /** When set, past alarms at/after this time may play immediately (tab wake). */
+  catchUpFromMs: number | null = null,
 ): void {
   if (!active) return
 
@@ -204,10 +205,8 @@ export function syncBossCheckAudioStream(
     if (firedIds.has(alarm.id) || scheduledIds.has(alarm.id)) continue
 
     const isFuture = alarm.atMs > nowMs
-    const isCatchUp =
-      !isFuture &&
-      catchUpGraceMs > 0 &&
-      nowMs - alarm.atMs <= catchUpGraceMs
+    // Past alarms are only present when the engine asked for wake catch-up.
+    const isCatchUp = !isFuture && catchUpFromMs != null
     if (!isFuture && !isCatchUp) continue
 
     let audioTime = isFuture ? wallMsToAudioTime(alarm.atMs) : ctx.currentTime + MIN_SCHEDULE_LEAD_S

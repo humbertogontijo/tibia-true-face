@@ -393,9 +393,6 @@ export function BazaarView(props: {
         <div className="relative space-y-2">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-accent">{t('eyebrow')}</p>
           <h1 className="text-2xl font-bold text-primary md:text-3xl">{t('title')}</h1>
-          <p className="max-w-4xl text-base leading-relaxed text-muted-foreground">
-            {t('description')}
-          </p>
         </div>
       </header>
 
@@ -423,7 +420,7 @@ export function BazaarView(props: {
         </div>
 
         <div className="space-y-2 sm:space-y-3">
-          <BazaarFilterSection title={t('groupListing')} hint={t('groupListingHint')}>
+          <BazaarFilterSection title={t('groupListing')}>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"

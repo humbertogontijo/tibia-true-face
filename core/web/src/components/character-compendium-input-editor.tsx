@@ -44,10 +44,9 @@ function bosstiarySlugs(p: BosstiaryProgress): string[] {
 
 function CompendiumProgressCollapsible(props: {
   count: number
-  hint: ReactNode
   children: ReactNode
 }) {
-  const { count, hint, children } = props
+  const { count, children } = props
   const tc = useTranslations('compendiumInput')
   const [open, setOpen] = useState(false)
   return (
@@ -68,7 +67,6 @@ function CompendiumProgressCollapsible(props: {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="max-h-[min(70vh,32rem)] space-y-3 overflow-y-auto overscroll-contain rounded-md border border-border/60 bg-muted/20 p-3 pr-2">
-          {hint}
           {children}
         </div>
       </CollapsibleContent>
@@ -148,12 +146,7 @@ export function BestiaryInputEditor(props: {
         lockedIds={lockedIds}
       />
       {sortedEntries.length > 0 ? (
-        <CompendiumProgressCollapsible
-          count={sortedEntries.length}
-          hint={
-            <p className="text-xs text-muted-foreground">{tc('bestiaryRowHint')}</p>
-          }
-        >
+        <CompendiumProgressCollapsible count={sortedEntries.length}>
           <ul className="space-y-3">
             {sortedEntries.map((e) => {
               const slug = normalizeBestiaryEntrySlug(e)
@@ -311,12 +304,7 @@ export function BosstiaryInputEditor(props: {
         lockedIds={lockedIds}
       />
       {sortedEntries.length > 0 ? (
-        <CompendiumProgressCollapsible
-          count={sortedEntries.length}
-          hint={
-            <p className="text-xs text-muted-foreground">{tc('bosstiaryRowHint')}</p>
-          }
-        >
+        <CompendiumProgressCollapsible count={sortedEntries.length}>
           <ul className="space-y-3">
             {sortedEntries.map((e) => {
               const slug = normalizeBosstiaryEntrySlug(e)

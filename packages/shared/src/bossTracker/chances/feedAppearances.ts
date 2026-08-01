@@ -58,8 +58,18 @@ export function createEmptyBossAppearanceState(
   return {
     server,
     latest: { hash: '', timestamp: 0 },
+    lastKillStatsDateYmd: undefined,
     bosses,
   }
+}
+
+/** Copy state with an updated tibiamaps day watermark. */
+export function withLastKillStatsDateYmd(
+  state: BossAppearanceState,
+  dateYmd: string,
+): BossAppearanceState {
+  if (state.lastKillStatsDateYmd === dateYmd) return state
+  return { ...state, lastKillStatsDateYmd: dateYmd }
 }
 
 /**

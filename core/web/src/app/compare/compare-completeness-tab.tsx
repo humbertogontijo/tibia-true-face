@@ -8,7 +8,6 @@ import type { CompareCompletenessBreakdown } from '@/lib/compareTypes'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
@@ -153,9 +152,6 @@ export function CompareCompletenessTab({
     <Card className="overflow-hidden border-border/70">
       <CardHeader className="border-b border-border/50 bg-muted/20 pb-4">
         <CardTitle className="text-base font-bold tracking-tight">{t('tabCompleteness')}</CardTitle>
-        <CardDescription className="max-w-prose text-sm leading-relaxed">
-          {t('completenessTabIntro')}
-        </CardDescription>
         <div className="mt-3 flex flex-wrap items-end gap-4">
           <div
             className={cn(
@@ -264,9 +260,6 @@ export function CompareCompletenessTab({
             </TableBody>
           </Table>
         </div>
-        <p className="border-t border-border/50 px-4 py-3 text-xs text-muted-foreground">
-          {t('completenessFormulaHint')}
-        </p>
       </CardContent>
     </Card>
   )

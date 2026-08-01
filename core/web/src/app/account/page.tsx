@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
@@ -92,9 +91,6 @@ export default function AccountPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-xl">{t('signInRequired')}</CardTitle>
-            <CardDescription>
-              {t('signInDescription')}
-            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             <Button asChild>
@@ -111,11 +107,7 @@ export default function AccountPage() {
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-6 sm:space-y-8 md:space-y-10">
-      <PageHeader
-        eyebrow={t('eyebrow')}
-        title={t('title')}
-        description={t('description')}
-      />
+      <PageHeader eyebrow={t('eyebrow')} title={t('title')} />
 
       <FieldDescription className="-mt-6 break-all">{session.user.email}</FieldDescription>
 
@@ -158,12 +150,9 @@ export default function AccountPage() {
 
       <section id="add-character" className="space-y-4 scroll-mt-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h2 className="text-xl font-bold tracking-tight text-foreground md:text-2xl">{t('addCharacterSectionTitle')}</h2>
-            <p className="max-w-4xl text-sm text-muted-foreground">
-              {t('addCharacterSectionDescription')}
-            </p>
-          </div>
+          <h2 className="text-xl font-bold tracking-tight text-foreground md:text-2xl">
+            {t('addCharacterSectionTitle')}
+          </h2>
           <Button
             type="button"
             className="shrink-0"

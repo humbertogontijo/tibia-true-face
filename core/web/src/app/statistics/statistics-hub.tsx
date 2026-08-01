@@ -261,11 +261,7 @@ export function StatisticsHub({
 
   return (
     <div id="statistics-page-top" className="space-y-8 scroll-mt-24">
-      <PageHeader
-        eyebrow={t('eyebrow')}
-        title={t('title')}
-        description={focus === 'points' ? t('purpose') : t('purposeCatalog')}
-      >
+      <PageHeader eyebrow={t('eyebrow')} title={t('title')}>
         <FieldGroup className="max-w-xs items-end gap-2 text-right font-sans text-sm">
           {focus === 'points' && summary != null ? (
             <FieldDescription className="text-right">
@@ -355,8 +351,6 @@ export function StatisticsHub({
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="font-sans text-lg">{t(rarityCatalogMetricLabelKey(query.catalogDomain))}</CardTitle>
-                <FieldDescription>{t('rarityCatalogDescription')}</FieldDescription>
-                <FieldDescription className="text-xs">{t('rarityCatalogItemsHint')}</FieldDescription>
               </CardHeader>
               <CardContent className="space-y-3 pt-0">
                 <p className="text-xs text-muted-foreground">

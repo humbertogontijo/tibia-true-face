@@ -37,7 +37,7 @@ export function BossesHub({ worlds }: { worlds: string[] }) {
 
   return (
     <div className="mx-auto max-w-screen-lg space-y-8 px-3 py-6 sm:px-5 md:py-10">
-      <PageHeader eyebrow={t('hubEyebrow')} title={t('hubTitle')} description={t('hubDescription')} />
+      <PageHeader eyebrow={t('hubEyebrow')} title={t('hubTitle')} />
 
       <BossCheckTimers />
 

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import {
+  addDaysToDateYmd,
   bossKillsFromTibiaMapsDay,
   listDateYmdsInclusive,
+  nextDateYmd,
   parseTibiaMapsKillStatsDay,
   tibiaMapsKillStatsDayUrl,
   tibiaMapsWorldSlug,
@@ -58,6 +60,11 @@ describe('tibiamaps kill stats', () => {
       '2026-07-30',
     ])
     expect(listDateYmdsInclusive('2026-07-31', '2026-07-30')).toEqual([])
+  })
+
+  it('advances calendar days', () => {
+    expect(nextDateYmd('2026-07-31')).toBe('2026-08-01')
+    expect(addDaysToDateYmd('2026-01-01', -1)).toBe('2025-12-31')
   })
 
   it('rejects invalid payloads', () => {

@@ -12,6 +12,12 @@ export type BossAppearanceEntry = {
 export type BossAppearanceState = {
   server: string
   latest: { hash: string; timestamp: number }
+  /**
+   * Last tibiamaps kill-stats calendar day (YYYY-MM-DD) successfully processed
+   * for this world, inclusive. Used as a fetch watermark so jobs only pull
+   * newer day files. Optional for rows written before this field existed.
+   */
+  lastKillStatsDateYmd?: string
   bosses: Record<string, BossAppearanceEntry>
 }
 
