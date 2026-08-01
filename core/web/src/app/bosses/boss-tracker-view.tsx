@@ -10,21 +10,11 @@ import {
   filterRecentlyAppearedBosses,
   listBosses,
 } from '@tibia-true-face/shared'
-import { useRouter } from '@/i18n/navigation'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldLabel } from '@/components/ui/field'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { Pin, RefreshCw } from 'lucide-react'
-import { BossCheckTimers } from './boss-check-timers'
 
 const PIN_KEY = 'tibiaTrueFace:bosses:pinned'
 
@@ -70,12 +60,10 @@ const LIST_OPTIONS: BossListOption[] = [
 type Props = {
   world: string
   initialChances: BossChances
-  worlds: string[]
 }
 
-export function BossTrackerView({ world, initialChances, worlds }: Props) {
+export function BossTrackerView({ world, initialChances }: Props) {
   const t = useTranslations('bossTracker')
-  const router = useRouter()
   const [listOption, setListOption] = useState<BossListOption>('chance')
   const [pinned, setPinned] = useState<Set<string>>(() => new Set())
   const [chances, setChances] = useState<BossChances>(initialChances)
@@ -135,55 +123,29 @@ export function BossTrackerView({ world, initialChances, worlds }: Props) {
   }
 
   return (
-    <div className="space-y-8 px-3 py-6 sm:px-5">
-      <div className="space-y-2">
-        <h1 className="font-mono text-xl sm:text-2xl">{t('title')}</h1>
-        <p className="text-sm">
-          {t('server')}: <strong>{chances.server}</strong>{' '}
-          · {t('updated', { hours: hoursSinceUpdate })}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Field orientation="horizontal" className="min-w-0 flex-row flex-wrap items-center gap-2">
-            <FieldLabel htmlFor="world" className="text-xs">
-              {t('worldLabel')}
-            </FieldLabel>
-            <div className="w-auto min-w-[9rem] max-w-[min(100%,16rem)]">
-              <Select
-                value={world}
-                onValueChange={(w) => {
-                  if (w) router.push(`/bosses/${encodeURIComponent(w)}`)
-                }}
-              >
-                <SelectTrigger id="world">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {worlds.map((w) => (
-                    <SelectItem key={w} value={w}>
-                      {w}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </Field>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="gap-1"
-            onClick={() => {
-              void onRefresh()
-            }}
-            disabled={refreshing}
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
-            {t('refresh')}
-          </Button>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="font-mono text-lg sm:text-xl">{t('title')}</h2>
+          <p className="text-sm">
+            {t('server')}: <strong>{chances.server}</strong>{' '}
+            · {t('updated', { hours: hoursSinceUpdate })}
+          </p>
         </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="gap-1"
+          onClick={() => {
+            void onRefresh()
+          }}
+          disabled={refreshing}
+        >
+          <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
+          {t('refresh')}
+        </Button>
       </div>
-
-      <BossCheckTimers preferredWorld={world} />
 
       {chances.bosses.length > 0 && (
         <section className="space-y-2">

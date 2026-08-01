@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import type { Queue } from 'elephantmq'
 import type { BossAppearanceState, BossChances } from '@tibia-true-face/shared'
 import {
@@ -22,6 +22,7 @@ import {
   killStatisticsSharedJobOpts,
   killStatisticsTaskIdentifiers,
 } from '../../kill-statistics-queue'
+import { workerAppConfig } from '../../emq/config'
 import { enqueueOnQueues } from '../../emq/enqueue-job'
 import {
   TIBIAMAPS_ARCHIVE_BACKFILL_COMPLETE_KEY,
@@ -38,13 +39,15 @@ type Db = ReturnType<typeof createDb>
 /** One world per EMQ tick so HTTP/API stay responsive in the shared fullstack process. */
 const WORLDS_PER_TICK = 1
 const WORLDS_LIST_TIMEOUT_MS = 90_000
+/** Hard cap days/tick — secondary to {@link MAX_WALL_MS_PER_TICK}. */
+const MAX_DATES_PER_TICK = 8
 /**
- * Cap days processed per tick. Keep well under EMQ `lockDuration` (15m): on a 1-CPU
- * host, ~120 days of tibiamaps fetches ran ~20m and starved lock renewal → process exit.
+ * Stop after ~this much wall time and re-enqueue. Keeps each job short so the shared
+ * Bun process can serve HTTP and renew EMQ locks (lockDuration is 15m).
  */
-const MAX_DATES_PER_TICK = 24
-/** Pause between archive jobs so HTTP/lock timers can run. */
-const CONTINUE_DELAY_MS = 5_000
+const MAX_WALL_MS_PER_TICK = 8_000
+/** Pause between archive jobs so other workers / HTTP get the CPU. */
+const CONTINUE_DELAY_MS = 3_000
 
 function berlinDateYmd(at: Date = new Date()): string {
   const p = zonedDateParts(at, TIBIA_GAME_TIMEZONE)
@@ -167,6 +170,7 @@ async function feedWorldHistoryTick(
     toYmd: endCurrent,
     cachedDay: latest ?? undefined,
     maxDates: MAX_DATES_PER_TICK,
+    maxWallMs: MAX_WALL_MS_PER_TICK,
   })
 
   await saveWorldAppearance(db, worldName, next, ts)
@@ -174,23 +178,29 @@ async function feedWorldHistoryTick(
   return { next, caughtUp, fedThroughYmd }
 }
 
-/** Upsert boss_chances only for `worldNames`, using distributions from those + peers already in DB. */
+/**
+ * Upsert boss_chances for just-finished worlds only.
+ * Uses those worlds' appearance for distributions (daily rebuild refreshes globals later)
+ * so we never load every world's history into the heap at once.
+ */
 async function upsertChancesForWorlds(
   db: Db,
   worldNames: string[],
 ): Promise<number> {
   if (worldNames.length === 0) return 0
 
-  const existingRows = await db.select().from(bossAppearanceState)
+  const rows = await db
+    .select()
+    .from(bossAppearanceState)
+    .where(inArray(bossAppearanceState.worldName, worldNames))
   const byWorld = new Map<string, BossAppearanceState>()
-  for (const row of existingRows) {
+  for (const row of rows) {
     byWorld.set(row.worldName, row.payload)
   }
 
   const now = Date.now()
   const ts = new Date()
-  const states = [...byWorld.values()]
-  const distributions = generateBossDistributionsFromStates(states)
+  const distributions = generateBossDistributionsFromStates([...byWorld.values()])
 
   let chanceRows = 0
   for (const w of worldNames) {
@@ -247,6 +257,15 @@ export async function runBossChancesArchiveBackfillJob(
   caughtUp?: boolean
   fedThroughYmd?: string | null
 }> {
+  if (!workerAppConfig.bossChances.archiveBackfill) {
+    return {
+      skip: 'archive_backfill_disabled',
+      processed: 0,
+      remaining: 0,
+      complete: false,
+    }
+  }
+
   if (await isTibiaMapsArchiveBackfillComplete(db)) {
     return { skip: 'tibiamaps_archive_already_complete', processed: 0, remaining: 0, complete: true }
   }

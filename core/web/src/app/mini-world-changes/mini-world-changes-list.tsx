@@ -23,10 +23,27 @@ function formatWhen(iso: string | null, locale: string, fallback: string): strin
   }
 }
 
-export function MiniWorldChangesList({ worlds }: { worlds: MiniWorldChangeWorldDto[] }) {
+export function MiniWorldChangesList({
+  worlds,
+  filterWorld = null,
+}: {
+  worlds: MiniWorldChangeWorldDto[]
+  filterWorld?: string | null
+}) {
   const t = useTranslations('miniWorldChanges')
   const locale = useLocale()
-  const sorted = [...worlds].sort((a, b) => a.worldName.localeCompare(b.worldName))
+  const key = filterWorld?.trim().toLowerCase() || null
+  const sorted = [...worlds]
+    .filter((w) => (key ? w.worldName.toLowerCase() === key : true))
+    .sort((a, b) => a.worldName.localeCompare(b.worldName))
+
+  if (sorted.length === 0) {
+    return (
+      <p className="py-8 text-center text-sm text-muted-foreground">
+        {filterWorld ? t('emptyFiltered', { world: filterWorld }) : t('emptyBody')}
+      </p>
+    )
+  }
 
   return (
     <div className="overflow-x-auto">

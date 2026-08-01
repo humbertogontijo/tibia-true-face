@@ -19,8 +19,7 @@ const mainNavPaths = [
   { href: '/characters' as const, labelKey: 'characters' as const },
   { href: '/compare' as const, labelKey: 'compare' as const },
   { href: '/statistics' as const, labelKey: 'statistics' as const },
-  { href: '/bosses' as const, labelKey: 'bosses' as const },
-  { href: '/mini-world-changes' as const, labelKey: 'miniWorldChanges' as const },
+  { href: '/worlds' as const, labelKey: 'worlds' as const },
 ] as const
 
 const accountHref = '/account' as const

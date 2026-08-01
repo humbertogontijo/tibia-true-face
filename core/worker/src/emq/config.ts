@@ -106,9 +106,13 @@ export const workerAppConfig = {
    * Boss chances: tibiamaps/tibia-kill-stats daily JSON + optional history backfill.
    * `BOSS_CHANCES_HTTP_DELAY_MS` paces GitHub raw fetches; `BOSS_CHANCES_BACKFILL_DAYS`
    * controls how many days to load when appearance history is empty (0 = latest only).
+   * Archive runs by default in short cooperative ticks; pause with
+   * `BOSS_CHANCES_SKIP_ARCHIVE_BACKFILL=1`.
    */
   bossChances: {
     skipBootstrap: optionalEnvFlag('BOSS_CHANCES_SKIP_BOOTSTRAP'),
+    /** One-time tibiamaps archive migration (default on; skip to pause). */
+    archiveBackfill: !optionalEnvFlag('BOSS_CHANCES_SKIP_ARCHIVE_BACKFILL'),
     httpDelayMs: optionalEnvPositiveInt('BOSS_CHANCES_HTTP_DELAY_MS', 50),
     backfillDays: optionalEnvIntAtLeast('BOSS_CHANCES_BACKFILL_DAYS', 90, 0),
   },

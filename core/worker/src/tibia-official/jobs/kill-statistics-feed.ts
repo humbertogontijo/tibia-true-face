@@ -9,7 +9,6 @@ import {
 import {
   bossKillsFromTibiaMapsDay,
   fetchTibiaMapsKillStatsDay,
-  listDateYmdsInclusive,
   nextDateYmd,
   type TibiaMapsKillStatsDay,
 } from '@tibia-true-face/tibia-data'
@@ -19,11 +18,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 export const TIBIAMAPS_FETCH_TIMEOUT_MS = 30_000
 
-/** Parallel fetches per date chunk — kept small so we never buffer years of JSON. */
-export const DATE_CHUNK_SIZE = 2
-
-/** Yield between date chunks so Bun can serve HTTP + EMQ lock timers. */
-const YIELD_BETWEEN_CHUNKS_MS = 100
+/** Default yield after each day so HTTP + EMQ lock timers can run. */
+const YIELD_BETWEEN_DAYS_MS = 50
 
 function berlinDateYmd(at: Date = new Date()): string {
   const p = zonedDateParts(at, TIBIA_GAME_TIMEZONE)
@@ -60,14 +56,28 @@ export type FeedKillStatsRangeResult = {
   next: BossAppearanceState
   /** Inclusive last day considered in this call (fetched or skipped gap). */
   fedThroughYmd: string | null
-  /** True when `toYmd` was not fully covered (hit `maxDates`). */
+  /** True when `toYmd` was not fully covered (hit `maxDates` / `maxWallMs`). */
   truncated: boolean
+}
+
+async function fetchOneDay(
+  worldName: string,
+  dateYmd: string,
+  cachedDay?: { dateYmd: string; day: TibiaMapsKillStatsDay },
+): Promise<TibiaMapsKillStatsDay | null> {
+  if (cachedDay && dateYmd === cachedDay.dateYmd) return cachedDay.day
+  return await fetchTibiaMapsKillStatsDay(worldName, dateYmd, {
+    timeoutMs: TIBIAMAPS_FETCH_TIMEOUT_MS,
+  })
 }
 
 /**
  * Fetch and apply tibiamaps day files from `fromYmd`..`toYmd` (inclusive), oldest first.
- * Advances `lastKillStatsDateYmd` for every day in range — including 404/gap days —
- * so retries never re-walk covered history. Optional `onChunk` persists mid-range.
+ *
+ * Walks dates one-by-one (no multi-year date array, no parallel JSON bodies) so the
+ * Bun heap stays roughly one day-file + appearance state. Advances
+ * `lastKillStatsDateYmd` for every day — including 404/gap days — so retries never
+ * re-walk covered history.
  */
 export async function feedKillStatsDateRange(args: {
   worldName: string
@@ -76,55 +86,48 @@ export async function feedKillStatsDateRange(args: {
   toYmd: string
   /** Avoid re-fetching a day already loaded (e.g. `latest.json` resolution). */
   cachedDay?: { dateYmd: string; day: TibiaMapsKillStatsDay }
+  /** Soft cap on days applied this call. */
   maxDates?: number
-  onChunk?: (state: BossAppearanceState) => Promise<void>
+  /** Soft cap on wall time; stop after the current day once exceeded. */
+  maxWallMs?: number
+  onDay?: (state: BossAppearanceState) => Promise<void>
 }): Promise<FeedKillStatsRangeResult> {
-  const { worldName, before, fromYmd, toYmd, cachedDay, maxDates, onChunk } = args
+  const { worldName, before, fromYmd, toYmd, cachedDay, maxDates, maxWallMs, onDay } =
+    args
   if (fromYmd > toYmd) {
     return { next: before, fedThroughYmd: null, truncated: false }
   }
 
-  let dates = listDateYmdsInclusive(fromYmd, toYmd)
-  let truncated = false
-  if (maxDates != null && maxDates >= 0 && dates.length > maxDates) {
-    dates = dates.slice(0, maxDates)
-    truncated = true
-  }
-  if (dates.length === 0) {
-    return { next: before, fedThroughYmd: null, truncated: false }
-  }
-
   let next = before
-  const delay = workerAppConfig.bossChances.httpDelayMs
+  let fedThroughYmd: string | null = null
+  let truncated = false
+  let applied = 0
+  const startedAt = Date.now()
+  const delay = Math.max(workerAppConfig.bossChances.httpDelayMs, YIELD_BETWEEN_DAYS_MS)
 
-  for (let i = 0; i < dates.length; i += DATE_CHUNK_SIZE) {
-    const chunk = dates.slice(i, i + DATE_CHUNK_SIZE)
-    const fetched = await Promise.all(
-      chunk.map(async (dateYmd) => {
-        if (cachedDay && dateYmd === cachedDay.dateYmd) {
-          return { dateYmd, day: cachedDay.day }
-        }
-        const day = await fetchTibiaMapsKillStatsDay(worldName, dateYmd, {
-          timeoutMs: TIBIAMAPS_FETCH_TIMEOUT_MS,
-        })
-        return { dateYmd, day }
-      }),
-    )
-    for (const { dateYmd, day } of fetched) {
-      if (day) {
-        const kills = bossKillsFromTibiaMapsDay(day)
-        next = feedBossAppearanceState(next, kills, berlinNoonForDateYmd(dateYmd)).next
-      }
-      next = withLastKillStatsDateYmd(next, dateYmd)
+  for (let dateYmd = fromYmd; dateYmd <= toYmd; dateYmd = nextDateYmd(dateYmd)) {
+    if (maxDates != null && applied >= maxDates) {
+      truncated = true
+      break
     }
-    if (onChunk) await onChunk(next)
-    if (delay > 0) await sleep(delay)
-    else await sleep(YIELD_BETWEEN_CHUNKS_MS)
+    if (maxWallMs != null && applied > 0 && Date.now() - startedAt >= maxWallMs) {
+      truncated = true
+      break
+    }
+
+    // One day JSON at a time — never Promise.all a chunk of large kill-stat files.
+    const day = await fetchOneDay(worldName, dateYmd, cachedDay)
+    if (day) {
+      const kills = bossKillsFromTibiaMapsDay(day)
+      next = feedBossAppearanceState(next, kills, berlinNoonForDateYmd(dateYmd)).next
+    }
+    next = withLastKillStatsDateYmd(next, dateYmd)
+    fedThroughYmd = dateYmd
+    applied += 1
+
+    if (onDay) await onDay(next)
+    await sleep(delay)
   }
 
-  return {
-    next,
-    fedThroughYmd: dates[dates.length - 1] ?? null,
-    truncated,
-  }
+  return { next, fedThroughYmd, truncated }
 }

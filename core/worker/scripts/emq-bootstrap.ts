@@ -114,22 +114,29 @@ try {
   }
 
   if (!workerAppConfig.bossChances.skipBootstrap) {
-    await enqueueOnQueues(
-      queues,
-      killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL,
-      {},
-      {
-        queueName: killStatisticsQueueName,
-        jobKey: 'bazaar_kill_statistics_archive',
-        jobKeyMode: 'replace',
-        priority: killStatisticsJobPriority.ARCHIVE_BACKFILL,
-        maxAttempts: killStatisticsSharedJobOpts.maxAttempts,
-        runAt: new Date(),
-      },
-    )
-    console.log(
-      `[emq-bootstrap] enqueued ${killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL} (one-time archive backfill)`,
-    )
+    if (workerAppConfig.bossChances.archiveBackfill) {
+      await enqueueOnQueues(
+        queues,
+        killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL,
+        {},
+        {
+          queueName: killStatisticsQueueName,
+          jobKey: 'bazaar_kill_statistics_archive',
+          jobKeyMode: 'replace',
+          priority: killStatisticsJobPriority.ARCHIVE_BACKFILL,
+          maxAttempts: killStatisticsSharedJobOpts.maxAttempts,
+          // Stagger so boot HTTP/other workers settle first.
+          runAt: new Date(Date.now() + 15_000),
+        },
+      )
+      console.log(
+        `[emq-bootstrap] enqueued ${killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL} (cooperative archive backfill)`,
+      )
+    } else {
+      console.log(
+        '[emq-bootstrap] skip archive backfill (BOSS_CHANCES_SKIP_ARCHIVE_BACKFILL)',
+      )
+    }
 
     await enqueueOnQueues(queues, killStatisticsTaskIdentifiers.REBUILD, {}, {
       queueName: killStatisticsQueueName,

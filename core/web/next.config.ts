@@ -43,6 +43,21 @@ const nextConfig: NextConfig = {
         destination: "/account",
         permanent: true,
       },
+      {
+        source: "/bosses",
+        destination: "/worlds?tab=bosses",
+        permanent: true,
+      },
+      {
+        source: "/bosses/:world",
+        destination: "/worlds/:world?tab=bosses",
+        permanent: true,
+      },
+      {
+        source: "/mini-world-changes",
+        destination: "/worlds?tab=mwc",
+        permanent: true,
+      },
     ];
   },
   images: {
