@@ -9,8 +9,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { FieldLabel } from '@/components/ui/field'
 import {
   Select,
   SelectContent,
@@ -18,15 +17,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { api } from '@/lib/api'
 import { browserTimeZone } from '@/lib/browser-time-zone'
 import { cn } from '@/lib/utils'
 import {
   bossCheckSpriteNames,
-  formatServerBootTime,
   listBossCheckOccurrences,
   listNextBossChecks,
-  parseServerBootTime,
   questSeasonality,
   serverBootAnchorMs,
   type ServerBootTime,
@@ -61,10 +57,8 @@ import {
 } from './boss-check-wave-player'
 import { previewBossCheckAlarm, useBossCheckAlarms } from './use-boss-check-alarms'
 
-const BOOT_TIME_KEY = 'tibiaTrueFace:bosses:serverBootTime'
 const SOUND_BY_BOSS_KEY = 'tibiaTrueFace:bosses:checkSoundByBoss'
 const LEGACY_SOUND_KEY = 'tibiaTrueFace:bosses:checkSound'
-const DEFAULT_BOOT: ServerBootTime = { hour: 10, minute: 0, second: 0 }
 /** Upcoming mix window — playhead ("now") is pinned to the left edge. */
 const PLAYER_VIEW_AHEAD_MS = 3 * 60 * 60_000
 
@@ -72,11 +66,6 @@ const BOSS_GIF = (name: string) =>
   `/sprites/bosses/${encodeURIComponent(name)}.gif`
 
 const BOSS_SPRITE_CYCLE_MS = 1500
-
-type MwcWorldBoot = {
-  worldName: string
-  bootDetectedAt: string | null
-}
 
 function BossCheckSprite({ names }: { names: readonly string[] }) {
   const [index, setIndex] = useState(0)
@@ -107,17 +96,6 @@ function BossCheckSprite({ names }: { names: readonly string[] }) {
   )
 }
 
-function loadBootTime(): ServerBootTime {
-  if (typeof window === 'undefined') return DEFAULT_BOOT
-  try {
-    const raw = localStorage.getItem(BOOT_TIME_KEY)
-    if (!raw) return DEFAULT_BOOT
-    return parseServerBootTime(raw) ?? DEFAULT_BOOT
-  } catch {
-    return DEFAULT_BOOT
-  }
-}
-
 function loadSoundByBoss(): Set<string> {
   if (typeof window === 'undefined') return new Set()
   try {
@@ -143,49 +121,8 @@ function loadSoundByBoss(): Set<string> {
   }
 }
 
-function saveBootTime(t: ServerBootTime) {
-  localStorage.setItem(BOOT_TIME_KEY, formatServerBootTime(t))
-}
-
 function saveSoundByBoss(ids: Set<string>) {
   localStorage.setItem(SOUND_BY_BOSS_KEY, JSON.stringify([...ids]))
-}
-
-/** Convert an observed boot instant to the browser's local wall-clock. */
-function serverBootTimeFromDetectedAt(iso: string): ServerBootTime | null {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return null
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).formatToParts(d)
-  const read = (type: string) => Number(parts.find((p) => p.type === type)?.value)
-  const hour = read('hour') % 24
-  const minute = read('minute')
-  const second = read('second')
-  if (
-    !Number.isFinite(hour) ||
-    !Number.isFinite(minute) ||
-    !Number.isFinite(second)
-  ) {
-    return null
-  }
-  return { hour, minute, second }
-}
-
-function formatDetectedBootLabel(iso: string, locale: string): string {
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
 }
 
 function formatCountdown(ms: number): string {
@@ -212,10 +149,6 @@ function formatAxisTime(ms: number, locale: string): string {
     hour: '2-digit',
     minute: '2-digit',
   })
-}
-
-function bootTimeInputValue(t: ServerBootTime): string {
-  return formatServerBootTime(t)
 }
 
 function BossCheckUpcomingList({
@@ -259,13 +192,10 @@ function BossCheckUpcomingList({
   )
 }
 
-export function BossCheckTimers({ world = null }: { world?: string | null } = {}) {
+export function BossCheckTimers({ bootTime }: { bootTime: ServerBootTime }) {
   const locale = useLocale()
   const t = useTranslations('bossTracker')
   const catalog = useTibiaWikiCatalog()
-  const [manualBoot, setManualBoot] = useState<ServerBootTime>(DEFAULT_BOOT)
-  const [bootInput, setBootInput] = useState(() => bootTimeInputValue(DEFAULT_BOOT))
-  const [mwcWorlds, setMwcWorlds] = useState<MwcWorldBoot[]>([])
   const [soundByBoss, setSoundByBoss] = useState<Set<string>>(() => new Set())
   const [alarmSound, setAlarmSound] = useState<BossCheckAlarmSound>(DEFAULT_BOSS_CHECK_ALARM_SOUND)
   const [alarmVolume, setAlarmVolume] = useState(DEFAULT_BOSS_CHECK_ALARM_VOLUME)
@@ -277,33 +207,11 @@ export function BossCheckTimers({ world = null }: { world?: string | null } = {}
     Math.floor(Date.now() / 60_000),
   )
 
-  const selectedWorld = world?.trim() || null
-
   useEffect(() => {
-    const boot = loadBootTime()
-    setManualBoot(boot)
-    setBootInput(bootTimeInputValue(boot))
     setSoundByBoss(loadSoundByBoss())
     setAlarmSound(loadBossCheckAlarmSound())
     setAlarmVolume(loadBossCheckAlarmVolume())
     setAlarmRepeats(loadBossCheckAlarmRepeats())
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    void api<{ worlds: MwcWorldBoot[] }>('/mini-world-changes').then((res) => {
-      if (cancelled || !res.data?.worlds) return
-      const worlds = [...res.data.worlds]
-        .map((w) => ({
-          worldName: w.worldName,
-          bootDetectedAt: w.bootDetectedAt,
-        }))
-        .sort((a, b) => a.worldName.localeCompare(b.worldName))
-      setMwcWorlds(worlds)
-    })
-    return () => {
-      cancelled = true
-    }
   }, [])
 
   useEffect(() => {
@@ -327,22 +235,6 @@ export function BossCheckTimers({ world = null }: { world?: string | null } = {}
       window.removeEventListener('focus', tick)
     }
   }, [])
-
-  const selectedBootIso = useMemo(() => {
-    if (!selectedWorld) return null
-    const key = selectedWorld.toLowerCase()
-    return (
-      mwcWorlds.find((w) => w.worldName.toLowerCase() === key)?.bootDetectedAt ?? null
-    )
-  }, [mwcWorlds, selectedWorld])
-
-  const detectedBoot = useMemo(
-    () => (selectedBootIso ? serverBootTimeFromDetectedAt(selectedBootIso) : null),
-    [selectedBootIso],
-  )
-
-  const bootTime = detectedBoot ?? manualBoot
-  const needsManualBoot = detectedBoot == null
 
   const activeQuestSlugKey = useMemo(() => {
     const slugs: string[] = []
@@ -491,22 +383,6 @@ export function BossCheckTimers({ world = null }: { world?: string | null } = {}
     setAudioPlaying(false)
   }, [])
 
-  const onBootInputChange = useCallback((raw: string) => {
-    setBootInput(raw)
-    const parsed = parseServerBootTime(raw)
-    if (!parsed) return
-    setManualBoot(parsed)
-    saveBootTime(parsed)
-  }, [])
-
-  const onBootInputBlur = useCallback(() => {
-    const parsed = parseServerBootTime(bootInput) ?? manualBoot
-    const normalized = formatServerBootTime(parsed)
-    setBootInput(normalized)
-    setManualBoot(parsed)
-    saveBootTime(parsed)
-  }, [bootInput, manualBoot])
-
   const previewAlarm = useCallback(() => {
     previewBossCheckAlarm(alarmSound, alarmVolume, alarmRepeats)
   }, [alarmSound, alarmVolume, alarmRepeats])
@@ -530,139 +406,97 @@ export function BossCheckTimers({ world = null }: { world?: string | null } = {}
             {t('checkHorizonHint', { t: horizonLabel })}
           </p>
         ) : null}
-        {selectedWorld ? (
-          <FieldDescription className="text-xs">
-            {selectedBootIso && detectedBoot
-              ? t('checkWorldBootDetected', {
-                  t: formatDetectedBootLabel(selectedBootIso, locale),
-                })
-              : t('checkWorldBootMissing')}
-          </FieldDescription>
-        ) : (
-          <FieldDescription className="text-xs">{t('checkWorldManualHint')}</FieldDescription>
-        )}
       </div>
 
       <Card>
-        <CardContent
-          className={cn(
-            'grid gap-6 pt-4 xl:items-start',
-            needsManualBoot && 'xl:grid-cols-[minmax(14rem,20rem)_minmax(0,1fr)]',
-          )}
-        >
-          {needsManualBoot ? (
-            <Field orientation="vertical" className="gap-1.5">
-              <FieldLabel htmlFor="server-boot-time" className="text-xs">
-                {t('serverBootTimeLabel')}
-              </FieldLabel>
-              <Input
-                id="server-boot-time"
-                type="time"
+        <CardContent className="grid gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <FieldLabel htmlFor="check-alarm-sound" className="h-4 shrink-0 text-xs leading-4">
+              {t('checkAlarmSoundLabel')}
+            </FieldLabel>
+            <Select
+              value={alarmSound}
+              onValueChange={(value) => {
+                if (!value) return
+                const sound = value as BossCheckAlarmSound
+                setAlarmSound(sound)
+                saveBossCheckAlarmSound(sound)
+              }}
+            >
+              <SelectTrigger id="check-alarm-sound" className="h-9 w-full min-w-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" className="w-[var(--radix-select-trigger-width)]">
+                {BOSS_CHECK_ALARM_SOUNDS.map((sound) => (
+                  <SelectItem key={sound} value={sound}>
+                    {t(`checkAlarmSounds.${sound}` as const)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <FieldLabel htmlFor="check-alarm-volume" className="h-4 shrink-0 text-xs leading-4">
+              <span className="tabular-nums whitespace-nowrap">
+                {t('checkAlarmVolumeLabel', { n: alarmVolume })}
+              </span>
+            </FieldLabel>
+            <div className="flex h-9 shrink-0 items-center">
+              <input
+                id="check-alarm-volume"
+                type="range"
+                min={0}
+                max={100}
                 step={1}
-                value={bootInput}
-                onFocus={() => {
-                  if (audioPlaying && soundByBoss.size > 0) {
-                    startBossCheckAudioStream()
-                  }
-                }}
+                value={alarmVolume}
                 onChange={(e) => {
-                  onBootInputChange(e.target.value)
+                  const volume = Number(e.target.value)
+                  setAlarmVolume(volume)
+                  saveBossCheckAlarmVolume(volume)
                 }}
-                onBlur={onBootInputBlur}
-                className="font-mono"
+                className="h-2 w-full min-w-0 cursor-pointer accent-primary"
               />
-            </Field>
-          ) : null}
-
-          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <FieldLabel htmlFor="check-alarm-sound" className="h-4 shrink-0 text-xs leading-4">
-                {t('checkAlarmSoundLabel')}
-              </FieldLabel>
-              <Select
-                value={alarmSound}
-                onValueChange={(value) => {
-                  if (!value) return
-                  const sound = value as BossCheckAlarmSound
-                  setAlarmSound(sound)
-                  saveBossCheckAlarmSound(sound)
-                }}
-              >
-                <SelectTrigger id="check-alarm-sound" className="h-9 w-full min-w-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper" className="w-[var(--radix-select-trigger-width)]">
-                  {BOSS_CHECK_ALARM_SOUNDS.map((sound) => (
-                    <SelectItem key={sound} value={sound}>
-                      {t(`checkAlarmSounds.${sound}` as const)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
+          </div>
 
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <FieldLabel htmlFor="check-alarm-volume" className="h-4 shrink-0 text-xs leading-4">
-                <span className="tabular-nums whitespace-nowrap">
-                  {t('checkAlarmVolumeLabel', { n: alarmVolume })}
-                </span>
-              </FieldLabel>
-              <div className="flex h-9 shrink-0 items-center">
-                <input
-                  id="check-alarm-volume"
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={1}
-                  value={alarmVolume}
-                  onChange={(e) => {
-                    const volume = Number(e.target.value)
-                    setAlarmVolume(volume)
-                    saveBossCheckAlarmVolume(volume)
-                  }}
-                  className="h-2 w-full min-w-0 cursor-pointer accent-primary"
-                />
-              </div>
-            </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <FieldLabel htmlFor="check-alarm-repeats" className="h-4 shrink-0 text-xs leading-4">
+              {t('checkAlarmRepeatsLabel')}
+            </FieldLabel>
+            <Select
+              value={String(alarmRepeats)}
+              onValueChange={(value) => {
+                if (!value) return
+                const repeats = Number(value) as BossCheckAlarmRepeats
+                setAlarmRepeats(repeats)
+                saveBossCheckAlarmRepeats(repeats)
+              }}
+            >
+              <SelectTrigger id="check-alarm-repeats" className="h-9 w-full min-w-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" className="w-[var(--radix-select-trigger-width)]">
+                {BOSS_CHECK_ALARM_REPEAT_OPTIONS.map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {t('checkAlarmRepeatsOption', { n })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <FieldLabel htmlFor="check-alarm-repeats" className="h-4 shrink-0 text-xs leading-4">
-                {t('checkAlarmRepeatsLabel')}
-              </FieldLabel>
-              <Select
-                value={String(alarmRepeats)}
-                onValueChange={(value) => {
-                  if (!value) return
-                  const repeats = Number(value) as BossCheckAlarmRepeats
-                  setAlarmRepeats(repeats)
-                  saveBossCheckAlarmRepeats(repeats)
-                }}
-              >
-                <SelectTrigger id="check-alarm-repeats" className="h-9 w-full min-w-0">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper" className="w-[var(--radix-select-trigger-width)]">
-                  {BOSS_CHECK_ALARM_REPEAT_OPTIONS.map((n) => (
-                    <SelectItem key={n} value={String(n)}>
-                      {t('checkAlarmRepeatsOption', { n })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <div className="h-4 shrink-0" aria-hidden />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-9 w-full min-w-0 sm:w-auto"
-                onClick={previewAlarm}
-              >
-                {t('checkAlarmPreview')}
-              </Button>
-            </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="h-4 shrink-0" aria-hidden />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-9 w-full min-w-0 sm:w-auto"
+              onClick={previewAlarm}
+            >
+              {t('checkAlarmPreview')}
+            </Button>
           </div>
         </CardContent>
       </Card>

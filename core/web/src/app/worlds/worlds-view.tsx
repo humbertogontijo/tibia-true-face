@@ -1,8 +1,14 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
-import { useEffect, useMemo, useState } from 'react'
-import type { BossChances } from '@tibia-true-face/shared'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  formatServerBootTime,
+  parseServerBootTime,
+  type BossChances,
+  type ServerBootTime,
+} from '@tibia-true-face/shared'
+import { Pencil, RotateCcw } from 'lucide-react'
 import { BossCheckTimers } from '@/app/bosses/boss-check-timers'
 import { BossTrackerView } from '@/app/bosses/boss-tracker-view'
 import { MiniWorldChangesList } from '@/app/mini-world-changes/mini-world-changes-list'
@@ -25,6 +31,15 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useRouter } from '@/i18n/navigation'
 import type { MiniWorldChangeWorldDto } from '@/lib/server/mini-world-changes-cached'
+import {
+  clearWorldBootOverride,
+  DEFAULT_SERVER_BOOT,
+  loadManualServerBoot,
+  loadWorldBootOverride,
+  resolveServerBoot,
+  saveManualServerBoot,
+  saveWorldBootOverride,
+} from './server-boot'
 import { DEFAULT_WORLD_TAB, type WorldTab } from './world-tabs'
 
 const NONE_WORLD = '__none__'
@@ -37,8 +52,11 @@ type Props = {
   bossChances: BossChances | null
 }
 
-function formatBootLabel(iso: string | null, locale: string, fallback: string): string {
-  if (!iso) return fallback
+function formatBootClock(time: ServerBootTime): string {
+  return formatServerBootTime(time)
+}
+
+function formatBootDetectedLabel(iso: string, locale: string): string {
   try {
     return new Intl.DateTimeFormat(locale, {
       dateStyle: 'medium',
@@ -64,10 +82,59 @@ export function WorldsView({
   const router = useRouter()
   const [tab, setTab] = useState<WorldTab>(initialTab)
   const [filter, setFilter] = useState('')
+  const [manualBoot, setManualBoot] = useState<ServerBootTime>(DEFAULT_SERVER_BOOT)
+  const [bootInput, setBootInput] = useState(() => formatServerBootTime(DEFAULT_SERVER_BOOT))
+  const [overrideBoot, setOverrideBoot] = useState<ServerBootTime | null>(null)
+  const [editingBoot, setEditingBoot] = useState(false)
+  const [hydrated, setHydrated] = useState(false)
 
   useEffect(() => {
     setTab(initialTab)
   }, [initialTab])
+
+  const selectedMwc = useMemo(() => {
+    if (!selectedWorld) return null
+    const key = selectedWorld.toLowerCase()
+    return mwcWorlds.find((w) => w.worldName.toLowerCase() === key) ?? null
+  }, [mwcWorlds, selectedWorld])
+
+  const bootDetectedAt = selectedMwc?.bootDetectedAt ?? null
+
+  useEffect(() => {
+    const manual = loadManualServerBoot()
+    setManualBoot(manual)
+    setBootInput(formatServerBootTime(manual))
+    setHydrated(true)
+  }, [])
+
+  useEffect(() => {
+    if (!hydrated) return
+    if (!selectedWorld || !bootDetectedAt) {
+      setOverrideBoot(null)
+      setEditingBoot(false)
+      return
+    }
+    setOverrideBoot(loadWorldBootOverride(selectedWorld, bootDetectedAt))
+    setEditingBoot(false)
+  }, [bootDetectedAt, hydrated, selectedWorld])
+
+  const resolvedBoot = useMemo(
+    () =>
+      resolveServerBoot({
+        world: selectedWorld,
+        bootDetectedAt,
+        manualBoot,
+        override: overrideBoot,
+      }),
+    [bootDetectedAt, manualBoot, overrideBoot, selectedWorld],
+  )
+
+  const resolvedBootKey = formatServerBootTime(resolvedBoot.bootTime)
+
+  useEffect(() => {
+    if (!hydrated || editingBoot) return
+    setBootInput(resolvedBootKey)
+  }, [editingBoot, hydrated, resolvedBootKey])
 
   const sortedWorlds = useMemo(
     () => [...worldNames].sort((a, b) => a.localeCompare(b)),
@@ -78,18 +145,6 @@ export function WorldsView({
   const filteredWorlds = useMemo(
     () => (q ? sortedWorlds.filter((w) => w.toLowerCase().includes(q)) : sortedWorlds),
     [sortedWorlds, q],
-  )
-
-  const selectedMwc = useMemo(() => {
-    if (!selectedWorld) return null
-    const key = selectedWorld.toLowerCase()
-    return mwcWorlds.find((w) => w.worldName.toLowerCase() === key) ?? null
-  }, [mwcWorlds, selectedWorld])
-
-  const bootLabel = formatBootLabel(
-    selectedMwc?.bootDetectedAt ?? null,
-    locale,
-    t('bootUnknown'),
   )
 
   const navigate = (
@@ -125,20 +180,74 @@ export function WorldsView({
     navigate(selectedWorld, next, 'replace')
   }
 
+  const applyBootInput = useCallback(
+    (raw: string) => {
+      const parsed = parseServerBootTime(raw)
+      if (!parsed) return
+      setBootInput(formatServerBootTime(parsed))
+      if (resolvedBoot.usesManual) {
+        setManualBoot(parsed)
+        saveManualServerBoot(parsed)
+        return
+      }
+      if (!selectedWorld || !bootDetectedAt) return
+      saveWorldBootOverride(selectedWorld, bootDetectedAt, parsed)
+      setOverrideBoot(parsed)
+      setEditingBoot(false)
+    },
+    [bootDetectedAt, resolvedBoot.usesManual, selectedWorld],
+  )
+
+  const onBootInputChange = (raw: string) => {
+    setBootInput(raw)
+    const parsed = parseServerBootTime(raw)
+    if (!parsed) return
+    if (resolvedBoot.usesManual) {
+      setManualBoot(parsed)
+      saveManualServerBoot(parsed)
+    }
+  }
+
+  const onBootInputBlur = () => {
+    const parsed = parseServerBootTime(bootInput) ?? resolvedBoot.bootTime
+    applyBootInput(formatServerBootTime(parsed))
+  }
+
+  const onStartEdit = () => {
+    setBootInput(formatServerBootTime(resolvedBoot.bootTime))
+    setEditingBoot(true)
+  }
+
+  const onCancelEdit = () => {
+    setBootInput(formatServerBootTime(resolvedBoot.bootTime))
+    setEditingBoot(false)
+  }
+
+  const onResetOverride = () => {
+    if (!selectedWorld) return
+    clearWorldBootOverride(selectedWorld)
+    setOverrideBoot(null)
+    setEditingBoot(false)
+    if (resolvedBoot.detectedBoot) {
+      setBootInput(formatServerBootTime(resolvedBoot.detectedBoot))
+    }
+  }
+
+  const showBootEditor = resolvedBoot.usesManual || editingBoot
+  const observedLabel = bootDetectedAt
+    ? formatBootDetectedLabel(bootDetectedAt, locale)
+    : t('bootUnknown')
+
   return (
     <div className="mx-auto max-w-screen-lg space-y-6 px-3 py-6 sm:px-5 md:py-10">
       <PageHeader
         eyebrow={t('eyebrow')}
         title={selectedWorld ? t('titleWithWorld', { world: selectedWorld }) : t('title')}
-        description={
-          selectedWorld
-            ? t('descriptionWithWorld', { boot: bootLabel })
-            : t('description')
-        }
+        description={selectedWorld ? t('descriptionWithWorld') : t('description')}
       />
 
       <Card>
-        <CardContent className="grid gap-4 pt-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <CardContent className="grid gap-4 pt-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field orientation="vertical" className="gap-1.5">
               <FieldLabel htmlFor="worlds-filter" className="text-xs">
@@ -157,44 +266,123 @@ export function WorldsView({
               <FieldLabel htmlFor="worlds-select" className="text-xs">
                 {t('worldLabel')}
               </FieldLabel>
-              <Select
-                value={selectedWorld ?? NONE_WORLD}
-                onValueChange={onWorldChange}
-              >
-                <SelectTrigger id="worlds-select" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE_WORLD}>{t('noWorld')}</SelectItem>
-                  {(filteredWorlds.length > 0 ? filteredWorlds : sortedWorlds).map((w) => (
-                    <SelectItem key={w} value={w}>
-                      {w}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex gap-2">
+                <Select
+                  value={selectedWorld ?? NONE_WORLD}
+                  onValueChange={onWorldChange}
+                >
+                  <SelectTrigger id="worlds-select" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE_WORLD}>{t('noWorld')}</SelectItem>
+                    {(filteredWorlds.length > 0 ? filteredWorlds : sortedWorlds).map((w) => (
+                      <SelectItem key={w} value={w}>
+                        {w}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {selectedWorld ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => onWorldChange(NONE_WORLD)}
+                  >
+                    {t('clearWorld')}
+                  </Button>
+                ) : null}
+              </div>
             </Field>
           </div>
-          {selectedWorld ? (
-            <div className="flex flex-col gap-2 sm:items-end">
-              <p className="text-sm">
-                <span className="text-muted-foreground">{t('bootLabel')}: </span>
-                <span className="font-mono tabular-nums">{bootLabel}</span>
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onWorldChange(NONE_WORLD)}
-              >
-                {t('clearWorld')}
-              </Button>
-            </div>
-          ) : (
-            <FieldDescription className="sm:max-w-xs sm:text-right">
-              {t('noWorldHint')}
-            </FieldDescription>
-          )}
+
+          <div className="grid gap-2 border-t border-border/60 pt-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <Field orientation="vertical" className="gap-1.5">
+              <FieldLabel htmlFor="worlds-server-boot" className="text-xs">
+                {t('bootLabel')}
+              </FieldLabel>
+              {showBootEditor ? (
+                <Input
+                  id="worlds-server-boot"
+                  type="time"
+                  step={1}
+                  value={bootInput}
+                  onChange={(e) => {
+                    onBootInputChange(e.target.value)
+                  }}
+                  onBlur={onBootInputBlur}
+                  className="max-w-xs font-mono"
+                />
+              ) : (
+                <p className="font-mono text-sm tabular-nums" suppressHydrationWarning>
+                  {formatBootClock(resolvedBoot.bootTime)}
+                  {resolvedBoot.isOverride ? (
+                    <span className="ml-2 font-sans text-xs text-muted-foreground">
+                      {t('bootEdited')}
+                    </span>
+                  ) : null}
+                </p>
+              )}
+              <FieldDescription className="text-[11px]">
+                {resolvedBoot.usesManual
+                  ? selectedWorld
+                    ? t('bootMissingHint')
+                    : t('bootManualHint')
+                  : resolvedBoot.isOverride
+                    ? t('bootOverrideHint', { observed: observedLabel })
+                    : t('bootObservedHint', { observed: observedLabel })}
+              </FieldDescription>
+            </Field>
+
+            {!resolvedBoot.usesManual ? (
+              <div className="flex flex-wrap gap-2">
+                {editingBoot ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => applyBootInput(bootInput)}
+                    >
+                      {t('bootSave')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onCancelEdit}
+                    >
+                      {t('bootCancel')}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={onStartEdit}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                    {t('bootEdit')}
+                  </Button>
+                )}
+                {resolvedBoot.isOverride || editingBoot ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="gap-1.5"
+                    onClick={onResetOverride}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                    {t('bootReset')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 
@@ -206,7 +394,7 @@ export function WorldsView({
         </TabsList>
 
         <TabsContent value="checker">
-          <BossCheckTimers world={selectedWorld} />
+          <BossCheckTimers bootTime={resolvedBoot.bootTime} />
         </TabsContent>
 
         <TabsContent value="bosses">
