@@ -1,11 +1,12 @@
 import {
   TIBIA_BOSS_CHANCES_FETCH_CRON_UTC,
   TIBIA_DATA_DOMAIN_IDS,
+  TIBIA_GAME_TIMEZONE,
   type DomainScheduleCron,
   type TibiaDataDomainId,
 } from '@tibia-true-face/shared'
 import { tibiaDataDomainSchedules } from '@tibia-true-face/tibia-data'
-import type { DeduplicationOptions } from 'elephantmq'
+import type { DeduplicationOptions, JobsOptions } from 'elephantmq'
 import {
   tibiaOfficialJobPriority,
   tibiaOfficialQueueName,
@@ -26,11 +27,17 @@ import {
   killStatisticsTaskIdentifiers,
 } from '../kill-statistics-queue'
 import {
-  observerMwcDeduplication,
   observerQueueName,
   observerSharedJobOpts,
   observerTaskIdentifiers,
 } from '../observer-queue'
+
+/**
+ * Daily MWC cron in the Tibia game timezone.
+ * TEMP test: 13:45 Berlin — restore to `0 10 * * *` after verifying retries.
+ */
+export const OBSERVER_MWC_SS_CRON = '45 13 * * *' as const
+export const OBSERVER_MWC_SS_SCHEDULER_ID = 'observer_mwc_ss_cron' as const
 import {
   tibiaDataJobPriority,
   tibiaDataQueueName,
@@ -44,12 +51,15 @@ type EmqJobSchedulerTemplateBase = {
   identifier: string
   /** Optional elephantmq deduplication (use `keepLastIfActive`, not `replace`, on schedulers). */
   deduplication?: DeduplicationOptions
+  /** IANA tz for cron/`every` (default UTC in {@link registerJobSchedulers}). */
+  tz?: string
   options: {
     backfillPeriod?: number
     queueName: string
     /** Maps to elephantmq repeatable job `attempts`. */
     maxAttempts?: number
     priority?: number
+    backoff?: JobsOptions['backoff']
   }
 }
 
@@ -59,7 +69,7 @@ type EmqJobSchedulerTemplateBase = {
  */
 export type EmqJobSchedulerTemplate =
   | (EmqJobSchedulerTemplateBase & {
-      /** `RepeatOptions.pattern` (cron, UTC). */
+      /** `RepeatOptions.pattern` (cron). */
       pattern: string
     })
   | (EmqJobSchedulerTemplateBase & {
@@ -189,28 +199,20 @@ export function buildBossChancesSchedulerTemplate(): EmqJobSchedulerTemplate {
 }
 
 /**
- * Tibia Observer MWC poll — ~30s ticks so the SS window (SS → SS+2h, ceiling +3h)
- * can sample often; the job no-ops cheaply outside the window.
+ * Tibia Observer MWC poll — daily at server save; retries with fixed 30s backoff
+ * cover SS → SS+3h until all worlds boot (or the window ends).
  */
-/**
- * Identifier must stay on the `observer` queue. The previous id
- * (`observer_mwc_sync_every`) was created on `tibia_official` before the split and
- * kept producing there (noop-skipped), so SS-window polls never ran.
- */
-export const OBSERVER_MWC_SCHEDULER_ID = 'observer_queue_mwc_sync_30s' as const
-/** Leftover scheduler id from when MWC lived on `tibia_official`. */
-export const OBSERVER_MWC_LEGACY_SCHEDULER_ID = 'observer_mwc_sync_every' as const
-
 export function buildObserverMwcSchedulerTemplate(): EmqJobSchedulerTemplate {
   return {
     task: observerTaskIdentifiers.MWC_SYNC,
-    every: 30 * 1000,
-    identifier: OBSERVER_MWC_SCHEDULER_ID,
-    deduplication: observerMwcDeduplication,
+    pattern: OBSERVER_MWC_SS_CRON,
+    tz: TIBIA_GAME_TIMEZONE,
+    identifier: OBSERVER_MWC_SS_SCHEDULER_ID,
     options: {
       backfillPeriod: 0,
       queueName: observerQueueName,
       maxAttempts: observerSharedJobOpts.maxAttempts,
+      backoff: observerSharedJobOpts.backoff,
     },
   }
 }

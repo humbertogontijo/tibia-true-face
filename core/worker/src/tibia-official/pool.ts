@@ -19,17 +19,12 @@ import {
 } from '@tibia-true-face/emq-enqueue'
 import type { WorkerJobContext } from '../emq/context'
 import { logWorkerStart, withJobLogs } from '../emq/worker-log'
-import {
-  buildBazaarPollSchedulerTemplate,
-  OBSERVER_MWC_LEGACY_SCHEDULER_ID,
-} from '../emq/job-scheduler-templates'
+import { buildBazaarPollSchedulerTemplate } from '../emq/job-scheduler-templates'
 import { registerJobSchedulers } from '../emq/register-job-schedulers'
 import { bazaarWorkerConcurrency } from '../emq/worker-concurrency'
 import { superviseWorker } from '../worker-supervisor'
 import { killStatisticsTaskIdentifiers } from '../kill-statistics-queue'
-import { observerTaskIdentifiers } from '../observer-queue'
 import { runListPageJob } from './jobs/list-page'
-import { runMiniWorldChangeSyncJob } from './jobs/mini-world-change-sync'
 import { runPastPollJob } from './jobs/past-poll'
 import { runParseJob } from './jobs/parse'
 import { runPollJob } from './jobs/poll'
@@ -89,22 +84,6 @@ export async function startTibiaOfficialWorkerPool(args: {
   const clientOpts = emqConnectionOpts(sharedPgPool)
   const q = new Queue(tibiaOfficialQueueName, clientOpts)
   await q.waitUntilReady()
-  // Drop pre-split MWC scheduler so it cannot keep enqueueing onto this queue.
-  try {
-    const removed = await (await q.jobScheduler).removeJobScheduler(
-      OBSERVER_MWC_LEGACY_SCHEDULER_ID,
-    )
-    if (removed) {
-      console.log(
-        `[tibia-true-face-worker] removed legacy scheduler ${OBSERVER_MWC_LEGACY_SCHEDULER_ID} from ${tibiaOfficialQueueName}`,
-      )
-    }
-  } catch (err) {
-    console.warn(
-      `[tibia-true-face-worker] failed removing legacy scheduler ${OBSERVER_MWC_LEGACY_SCHEDULER_ID}`,
-      err,
-    )
-  }
   await registerJobSchedulers(q, schedulers)
 
   const processor: Processor = async (job: Job) => {
@@ -155,7 +134,7 @@ export async function startTibiaOfficialWorkerPool(args: {
       return
     }
 
-    // Drain leftover rows from before kill-statistics / observer got their own queues.
+    // Drain leftover rows from before kill-statistics got its own queue.
     if (
       name === killStatisticsTaskIdentifiers.REBUILD ||
       name === killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL
@@ -163,13 +142,6 @@ export async function startTibiaOfficialWorkerPool(args: {
       await withJobLogs('tibia-official', name, job, async () => ({
         skip: 'moved_to_kill_statistics_queue',
       }))
-      return
-    }
-    if (name === observerTaskIdentifiers.MWC_SYNC) {
-      // Leftover rows from the pre-split scheduler: run here so SS polls are not dropped.
-      await withJobLogs('tibia-official', name, job, async () => {
-        return await runMiniWorldChangeSyncJob(db)
-      })
       return
     }
 

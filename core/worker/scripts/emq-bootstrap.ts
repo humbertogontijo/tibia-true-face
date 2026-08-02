@@ -30,11 +30,7 @@ import {
   killStatisticsSharedJobOpts,
   killStatisticsTaskIdentifiers,
 } from '../src/kill-statistics-queue'
-import {
-  observerQueueName,
-  observerSharedJobOpts,
-  observerTaskIdentifiers,
-} from '../src/observer-queue'
+import { observerQueueName } from '../src/observer-queue'
 import { workerAppConfig } from '../src/emq/config'
 import { readEmqSchema } from '../src/emq/emq'
 import { enqueueOnQueues } from '../src/emq/enqueue-job'
@@ -153,19 +149,13 @@ try {
     console.log('[emq-bootstrap] skip kill_statistics (BOSS_CHANCES_SKIP_BOOTSTRAP)')
   }
 
-  if (!workerAppConfig.observer.skipBootstrap) {
-    await enqueueOnQueues(queues, observerTaskIdentifiers.MWC_SYNC, {}, {
-      queueName: observerQueueName,
-      jobKey: 'observer_mwc_sync_bootstrap',
-      jobKeyMode: 'replace',
-      maxAttempts: observerSharedJobOpts.maxAttempts,
-      runAt: new Date(),
-    })
-    console.log(
-      `[emq-bootstrap] enqueued ${observerTaskIdentifiers.MWC_SYNC} (bootstrap, immediate)`,
-    )
-  } else {
+  if (workerAppConfig.observer.skipBootstrap) {
     console.log('[emq-bootstrap] skip observer_mwc_sync (OBSERVER_MWC_SKIP_BOOTSTRAP)')
+  } else {
+    // Recurring SS cron is registered by the observer worker pool — no seed kick.
+    console.log(
+      `[emq-bootstrap] observer_mwc_sync scheduled by worker pool (daily SS cron)`,
+    )
   }
 
   for (const d of TIBIA_DATA_DOMAIN_IDS) {

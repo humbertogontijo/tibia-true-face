@@ -1,4 +1,5 @@
 import { RateLimitError, type Job } from 'elephantmq'
+import { isObserverMwcContinueError } from '../observer/mwc-continue-error'
 
 const LOG_PREFIX = '[tibia-true-face-worker]' as const
 
@@ -146,6 +147,13 @@ export async function withJobLogs(
         cooldownMs != null && cooldownMs > 0 ? ` cooldown_ms=${String(cooldownMs)}` : ''
       console.warn(
         `${LOG_PREFIX} event=job_rate_limit worker=${worker} task=${task} job_id=${String(jobId)}${cooldownPart}`,
+      )
+      throw error
+    }
+    if (isObserverMwcContinueError(error)) {
+      console.log(
+        `${LOG_PREFIX} event=job_continue worker=${worker} task=${task} job_id=${String(jobId)} ` +
+          `booted=${error.booted.length} pending=${error.pending.length} mode=${error.mode}`,
       )
       throw error
     }

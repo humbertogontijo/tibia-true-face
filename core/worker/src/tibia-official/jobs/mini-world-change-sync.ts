@@ -4,7 +4,12 @@ import {
   parseObserverMwcWorlds,
   type MiniWorldChangeNotification,
 } from 'tibia-observer'
-import { serverSaveInstantOnBerlinDay } from '@tibia-true-face/shared'
+import {
+  TIBIA_GAME_TIMEZONE,
+  serverSaveInstantOnBerlinDay,
+  zonedDateParts,
+  zonedLocalToUtcMs,
+} from '@tibia-true-face/shared'
 import type { Db } from '@tibia-true-face/db'
 import { getMiniWorldChangeStateForWorld } from '@tibia-true-face/db'
 import {
@@ -12,10 +17,18 @@ import {
   type MiniWorldChangeNotificationRow,
 } from '@tibia-true-face/db/schema'
 import { workerAppConfig } from '../../emq/config'
+import { ObserverMwcContinueError } from '../../observer/mwc-continue-error'
 
 const AGGRESSIVE_AFTER_SS_MS = 2 * 60 * 60 * 1000
-/** Outside the SS window, re-ensure Observer rules at most this often. */
-const SLOW_ENSURE_INTERVAL_MS = 15 * 60 * 1000
+
+/**
+ * TEMP test: set to `{ hour: 13, minute: 45 }` to match OBSERVER_MWC_SS_CRON.
+ * Restore to `null` (real 10:00 Berlin SS) after verifying retries.
+ */
+const TEMP_TEST_WINDOW_START: { hour: number; minute: number } | null = {
+  hour: 13,
+  minute: 45,
+}
 
 type PollMode = 'outside' | 'aggressive' | 'ceiling'
 
@@ -25,15 +38,28 @@ type WindowState = {
   hardEndMs: number
 }
 
-let lastEnsureAtMs = 0
 let ensuredForSsMs = 0
 let loggedMissingForSsMs = 0
 let warnedMissingEnv = false
 let cycleBootedWorlds = new Set<string>()
 let cycleSsMs = 0
 
+function observerWindowStartMs(nowMs: number): number {
+  if (TEMP_TEST_WINDOW_START) {
+    const parts = zonedDateParts(new Date(nowMs), TIBIA_GAME_TIMEZONE)
+    return zonedLocalToUtcMs(
+      parts,
+      TEMP_TEST_WINDOW_START.hour,
+      TEMP_TEST_WINDOW_START.minute,
+      0,
+      TIBIA_GAME_TIMEZONE,
+    )
+  }
+  return serverSaveInstantOnBerlinDay(nowMs)
+}
+
 function resolvePollWindow(nowMs: number, maxAfterSsMs: number): WindowState {
-  const ssMs = serverSaveInstantOnBerlinDay(nowMs)
+  const ssMs = observerWindowStartMs(nowMs)
   const hardEndMs = ssMs + maxAfterSsMs
 
   if (nowMs < ssMs || nowMs > hardEndMs) {
@@ -83,7 +109,6 @@ function toRows(
 
 async function ensureRules(bearerToken: string, worlds: string[]): Promise<string> {
   const result = await ensureMiniWorldChangeRules({ bearerToken, worlds })
-  lastEnsureAtMs = Date.now()
   if (result.truncated) {
     console.warn(
       `[observer-mwc] OBSERVER_MWC_WORLDS truncated to ${result.worlds.length} (max 5): ${result.worlds.join(', ')}`,
@@ -97,9 +122,8 @@ async function ensureRules(bearerToken: string, worlds: string[]): Promise<strin
 
 /**
  * Poll Tibia Observer for mini world changes using `OBSERVER_BEARER_TOKEN` /
- * `OBSERVER_MWC_WORLDS`. Outside the server-save window this is a slow ensure/no-op;
- * inside SS → SS+2h (ceiling SS+3h) it detects newer notificationIds per world
- * and records `bootDetectedAt`.
+ * `OBSERVER_MWC_WORLDS`. Driven by the daily SS cron; retries (throw
+ * {@link ObserverMwcContinueError}) cover SS → SS+3h until all worlds boot.
  */
 export async function runMiniWorldChangeSyncJob(
   db: Db,
@@ -146,19 +170,7 @@ export async function runMiniWorldChangeSyncJob(
   }
   warnedMissingEnv = false
 
-  let bearerToken = bearerEnv
-
   if (window.mode === 'outside') {
-    const dueEnsure =
-      nowMs - lastEnsureAtMs >= SLOW_ENSURE_INTERVAL_MS || lastEnsureAtMs === 0
-    if (dueEnsure) {
-      try {
-        bearerToken = await ensureRules(bearerToken, worlds)
-        ensuredForSsMs = 0
-      } catch (err) {
-        console.error('[observer-mwc] ensure rules (slow) failed', err)
-      }
-    }
     return {
       worlds: 0,
       observedAt: new Date(nowMs).toISOString(),
@@ -178,6 +190,8 @@ export async function runMiniWorldChangeSyncJob(
       reason: 'all_worlds_booted',
     }
   }
+
+  let bearerToken = bearerEnv
 
   if (ensuredForSsMs !== window.ssMs) {
     try {
@@ -199,13 +213,7 @@ export async function runMiniWorldChangeSyncJob(
     notifications = await fetchObserverMiniWorldChanges({ bearerToken })
   } catch (err) {
     console.error('[observer-mwc] MiniWorldChanges fetch failed', err)
-    return {
-      worlds: 0,
-      observedAt: new Date(nowMs).toISOString(),
-      mode: window.mode,
-      skipped: true,
-      reason: 'fetch_failed',
-    }
+    throw err
   }
   const observedAt = new Date()
   let updated = 0
@@ -275,10 +283,19 @@ export async function runMiniWorldChangeSyncJob(
     loggedMissingForSsMs = window.ssMs
   }
 
-  return {
-    worlds: updated,
-    observedAt: observedAt.toISOString(),
-    mode: window.mode,
-    booted: [...cycleBootedWorlds],
+  if (cycleBootedWorlds.size >= worlds.length) {
+    return {
+      worlds: updated,
+      observedAt: observedAt.toISOString(),
+      mode: window.mode,
+      booted: [...cycleBootedWorlds],
+    }
   }
+
+  const pending = worlds.filter((w) => !cycleBootedWorlds.has(w))
+  throw new ObserverMwcContinueError({
+    booted: [...cycleBootedWorlds],
+    pending,
+    mode: window.mode,
+  })
 }

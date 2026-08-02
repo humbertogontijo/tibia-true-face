@@ -1,5 +1,4 @@
-import type { DeduplicationOptions } from 'elephantmq'
-import type { Queue } from 'elephantmq'
+import type { DeduplicationOptions, JobsOptions, Queue } from 'elephantmq'
 import type { EmqJobSchedulerTemplate } from './job-scheduler-templates'
 
 /**
@@ -16,20 +15,23 @@ export async function registerJobSchedulers(
   const scheduler = await queue.jobScheduler
   for (const item of templates) {
     if (item.options.queueName !== queue.name) continue
+    const tz = item.tz ?? 'UTC'
     const repeatOpts =
       'every' in item
-        ? { every: item.every, tz: 'UTC' as const }
-        : { pattern: item.pattern, tz: 'UTC' as const }
+        ? { every: item.every, tz }
+        : { pattern: item.pattern, tz }
     const templateOpts: {
       attempts: number
       priority?: number
       deduplication?: DeduplicationOptions
+      backoff?: JobsOptions['backoff']
     } = {
       attempts: item.options.maxAttempts ?? 3,
       ...(item.options.priority !== undefined
         ? { priority: item.options.priority }
         : {}),
       ...(item.deduplication ? { deduplication: item.deduplication } : {}),
+      ...(item.options.backoff ? { backoff: item.options.backoff } : {}),
     }
     await scheduler.upsertJobScheduler(
       item.identifier,
