@@ -192,11 +192,20 @@ export function buildBossChancesSchedulerTemplate(): EmqJobSchedulerTemplate {
  * Tibia Observer MWC poll — ~30s ticks so the SS window (SS → SS+2h, ceiling +3h)
  * can sample often; the job no-ops cheaply outside the window.
  */
+/**
+ * Identifier must stay on the `observer` queue. The previous id
+ * (`observer_mwc_sync_every`) was created on `tibia_official` before the split and
+ * kept producing there (noop-skipped), so SS-window polls never ran.
+ */
+export const OBSERVER_MWC_SCHEDULER_ID = 'observer_queue_mwc_sync_30s' as const
+/** Leftover scheduler id from when MWC lived on `tibia_official`. */
+export const OBSERVER_MWC_LEGACY_SCHEDULER_ID = 'observer_mwc_sync_every' as const
+
 export function buildObserverMwcSchedulerTemplate(): EmqJobSchedulerTemplate {
   return {
     task: observerTaskIdentifiers.MWC_SYNC,
     every: 30 * 1000,
-    identifier: 'observer_mwc_sync_every',
+    identifier: OBSERVER_MWC_SCHEDULER_ID,
     deduplication: observerMwcDeduplication,
     options: {
       backfillPeriod: 0,

@@ -1,10 +1,18 @@
 import type { createDb } from '@tibia-true-face/db'
 import type { Pool } from 'pg'
 import { Queue, Worker, type Job, type Processor } from 'elephantmq'
-import { observerQueueName, observerTaskIdentifiers } from '../observer-queue'
+import {
+  observerQueueName,
+  observerSharedJobOpts,
+  observerTaskIdentifiers,
+} from '../observer-queue'
 import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS, workerAppConfig } from '../emq/config'
 import { emqConnectionOpts } from '../emq/emq'
-import { buildObserverMwcSchedulerTemplate } from '../emq/job-scheduler-templates'
+import { enqueueOnQueues } from '../emq/enqueue-job'
+import {
+  buildObserverMwcSchedulerTemplate,
+  OBSERVER_MWC_LEGACY_SCHEDULER_ID,
+} from '../emq/job-scheduler-templates'
 import { registerJobSchedulers } from '../emq/register-job-schedulers'
 import { observerWorkerConcurrency } from '../emq/worker-concurrency'
 import { logWorkerStart, withJobLogs } from '../emq/worker-log'
@@ -36,7 +44,26 @@ export async function startObserverWorkerPool(args: {
   const clientOpts = emqConnectionOpts(sharedPgPool)
   const q = new Queue(observerQueueName, clientOpts)
   await q.waitUntilReady()
+  try {
+    await (await q.jobScheduler).removeJobScheduler(OBSERVER_MWC_LEGACY_SCHEDULER_ID)
+  } catch {
+    // ignore — legacy id may never have existed on this queue
+  }
   await registerJobSchedulers(q, schedulers)
+  if (!workerAppConfig.observer.skipBootstrap) {
+    await enqueueOnQueues(
+      { [observerQueueName]: q },
+      observerTaskIdentifiers.MWC_SYNC,
+      {},
+      {
+        queueName: observerQueueName,
+        jobKey: 'observer_mwc_sync_pool_start',
+        jobKeyMode: 'replace',
+        maxAttempts: observerSharedJobOpts.maxAttempts,
+        runAt: new Date(),
+      },
+    )
+  }
 
   const processor: Processor = async (job: Job) => {
     const name = job.name
