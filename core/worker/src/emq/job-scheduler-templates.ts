@@ -32,11 +32,8 @@ import {
   observerTaskIdentifiers,
 } from '../observer-queue'
 
-/**
- * Daily MWC cron in the Tibia game timezone.
- * TEMP test: 13:45 Berlin — restore to `0 10 * * *` after verifying retries.
- */
-export const OBSERVER_MWC_SS_CRON = '45 13 * * *' as const
+/** Daily at server save (10:00) in the Tibia game timezone. */
+export const OBSERVER_MWC_SS_CRON = '0 10 * * *' as const
 export const OBSERVER_MWC_SS_SCHEDULER_ID = 'observer_mwc_ss_cron' as const
 import {
   tibiaDataJobPriority,

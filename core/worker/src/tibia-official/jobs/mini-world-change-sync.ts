@@ -4,12 +4,7 @@ import {
   parseObserverMwcWorlds,
   type MiniWorldChangeNotification,
 } from 'tibia-observer'
-import {
-  TIBIA_GAME_TIMEZONE,
-  serverSaveInstantOnBerlinDay,
-  zonedDateParts,
-  zonedLocalToUtcMs,
-} from '@tibia-true-face/shared'
+import { serverSaveInstantOnBerlinDay } from '@tibia-true-face/shared'
 import type { Db } from '@tibia-true-face/db'
 import { getMiniWorldChangeStateForWorld } from '@tibia-true-face/db'
 import {
@@ -20,15 +15,6 @@ import { workerAppConfig } from '../../emq/config'
 import { ObserverMwcContinueError } from '../../observer/mwc-continue-error'
 
 const AGGRESSIVE_AFTER_SS_MS = 2 * 60 * 60 * 1000
-
-/**
- * TEMP test: set to `{ hour: 13, minute: 45 }` to match OBSERVER_MWC_SS_CRON.
- * Restore to `null` (real 10:00 Berlin SS) after verifying retries.
- */
-const TEMP_TEST_WINDOW_START: { hour: number; minute: number } | null = {
-  hour: 13,
-  minute: 45,
-}
 
 type PollMode = 'outside' | 'aggressive' | 'ceiling'
 
@@ -44,22 +30,8 @@ let warnedMissingEnv = false
 let cycleBootedWorlds = new Set<string>()
 let cycleSsMs = 0
 
-function observerWindowStartMs(nowMs: number): number {
-  if (TEMP_TEST_WINDOW_START) {
-    const parts = zonedDateParts(new Date(nowMs), TIBIA_GAME_TIMEZONE)
-    return zonedLocalToUtcMs(
-      parts,
-      TEMP_TEST_WINDOW_START.hour,
-      TEMP_TEST_WINDOW_START.minute,
-      0,
-      TIBIA_GAME_TIMEZONE,
-    )
-  }
-  return serverSaveInstantOnBerlinDay(nowMs)
-}
-
 function resolvePollWindow(nowMs: number, maxAfterSsMs: number): WindowState {
-  const ssMs = observerWindowStartMs(nowMs)
+  const ssMs = serverSaveInstantOnBerlinDay(nowMs)
   const hardEndMs = ssMs + maxAfterSsMs
 
   if (nowMs < ssMs || nowMs > hardEndMs) {
