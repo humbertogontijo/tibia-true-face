@@ -85,6 +85,20 @@ export async function startTibiaOfficialWorkerPool(args: {
   const q = new Queue(tibiaOfficialQueueName, clientOpts)
   await q.waitUntilReady()
   await registerJobSchedulers(q, schedulers)
+  // Pre-split leftover: boss chances now live on `kill_statistics`.
+  try {
+    const removed = await q.removeJobScheduler('bazaar_kill_statistics_cron')
+    if (removed) {
+      console.log(
+        '[tibia-true-face-worker] event=removed_legacy_scheduler queue=tibia_official id=bazaar_kill_statistics_cron',
+      )
+    }
+  } catch (err) {
+    console.warn(
+      '[tibia-true-face-worker] event=remove_legacy_scheduler_failed queue=tibia_official id=bazaar_kill_statistics_cron',
+      err,
+    )
+  }
 
   const processor: Processor = async (job: Job) => {
     const name = job.name

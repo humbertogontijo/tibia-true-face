@@ -103,18 +103,23 @@ export const workerAppConfig = {
   },
 
   /**
-   * Boss chances: tibiamaps/tibia-kill-stats daily JSON + optional history backfill.
-   * `BOSS_CHANCES_HTTP_DELAY_MS` paces GitHub raw fetches; `BOSS_CHANCES_BACKFILL_DAYS`
-   * controls how many days to load when appearance history is empty (0 = latest only).
-   * Archive runs by default in short cooperative ticks; pause with
-   * `BOSS_CHANCES_SKIP_ARCHIVE_BACKFILL=1`.
+   * Boss chances: tibiamaps kill-stats → `boss_appearance_state` / `boss_chances`.
+   * - **Migrate** (`boss-chances-migrate`, after Drizzle): archive + current repos through
+   *   latest; idempotent via watermarks. Skip with `BOSS_CHANCES_SKIP_MIGRATE=1`
+   *   (also honors legacy `BOSS_CHANCES_SKIP_ARCHIVE_BACKFILL=1`).
+   * - **Worker** (hourly cron): `latest.json` only for watermarked worlds.
+   * `BOSS_CHANCES_HTTP_DELAY_MS` paces GitHub raw day fetches.
    */
   bossChances: {
     skipBootstrap: optionalEnvFlag('BOSS_CHANCES_SKIP_BOOTSTRAP'),
-    /** One-time tibiamaps archive migration (default on; skip to pause). */
-    archiveBackfill: !optionalEnvFlag('BOSS_CHANCES_SKIP_ARCHIVE_BACKFILL'),
+    /**
+     * Skip migrate-time full kill-stats catch-up (history + gap fill).
+     * Worker still runs when pool is enabled.
+     */
+    skipMigrate:
+      optionalEnvFlag('BOSS_CHANCES_SKIP_MIGRATE') ||
+      optionalEnvFlag('BOSS_CHANCES_SKIP_ARCHIVE_BACKFILL'),
     httpDelayMs: optionalEnvPositiveInt('BOSS_CHANCES_HTTP_DELAY_MS', 50),
-    backfillDays: optionalEnvIntAtLeast('BOSS_CHANCES_BACKFILL_DAYS', 90, 0),
   },
 
   observer: {

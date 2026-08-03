@@ -5,12 +5,15 @@ export const PAST_LIST_INGEST_STATE_KEY = 'bazaar:past-list-ingest:complete'
 export const PAST_LIST_PAGES_PROGRESS_KEY = 'bazaar:past-list-ingest:pages'
 
 /**
- * One-time tibiamaps archive backfill (2022-08-23 → 2025-12-04) finished.
- * @see https://github.com/tibiamaps/tibia-kill-stats-from-2022-08-23-to-2025-12-04
+ * @deprecated Cooperative archive complete flag. History/gap fill is now
+ * `boss-chances-migrate` (watermarks on `boss_appearance_state`). Kept for
+ * any external readers of old rows.
  */
 export const TIBIAMAPS_ARCHIVE_BACKFILL_COMPLETE_KEY =
   'boss:tibiamaps-archive-backfill:complete'
 
-/** JSON string[] of world names already rebuilt from the archive dump. */
+/**
+ * @deprecated See {@link TIBIAMAPS_ARCHIVE_BACKFILL_COMPLETE_KEY}.
+ */
 export const TIBIAMAPS_ARCHIVE_BACKFILL_WORLDS_KEY =
   'boss:tibiamaps-archive-backfill:worlds'

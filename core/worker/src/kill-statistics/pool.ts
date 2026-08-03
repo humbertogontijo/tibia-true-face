@@ -2,6 +2,7 @@ import type { createDb } from '@tibia-true-face/db'
 import type { Pool } from 'pg'
 import { isBossChancesFetchDue } from '@tibia-true-face/shared'
 import { bossChances } from '@tibia-true-face/db/schema'
+import { asc } from 'drizzle-orm'
 import { Queue, Worker, type Job, type Processor } from 'elephantmq'
 import {
   killStatisticsQueueName,
@@ -17,6 +18,9 @@ import { superviseWorker } from '../worker-supervisor'
 import { runBossChancesArchiveBackfillJob } from '../tibia-official/jobs/kill-statistics-archive'
 import { runBossChancesRebuildJob } from '../tibia-official/jobs/kill-statistics-rebuild'
 
+/** If the oldest `boss_chances` row is older than this, run latest outside the daily window. */
+const BOSS_CHANCES_STALE_MS = 30 * 60 * 60 * 1000
+
 async function bossChancesTableEmpty(
   db: ReturnType<typeof createDb>,
 ): Promise<boolean> {
@@ -24,8 +28,23 @@ async function bossChancesTableEmpty(
   return row == null
 }
 
+/** True when no rows exist or the oldest row is older than {@link BOSS_CHANCES_STALE_MS}. */
+async function bossChancesDataStale(
+  db: ReturnType<typeof createDb>,
+  nowMs: number = Date.now(),
+): Promise<boolean> {
+  const [row] = await db
+    .select({ updatedAt: bossChances.updatedAt })
+    .from(bossChances)
+    .orderBy(asc(bossChances.updatedAt))
+    .limit(1)
+  if (row == null) return true
+  return nowMs - row.updatedAt.getTime() >= BOSS_CHANCES_STALE_MS
+}
+
 /**
- * Tibiamaps kill-stats → boss chances. Dedicated queue so bazaar backlog cannot starve it.
+ * Tibiamaps kill-stats → boss chances (latest only).
+ * Full history + gap fill: migrate-time `boss-chances-migrate`.
  */
 export async function startKillStatisticsWorkerPool(args: {
   databaseUrl: string
@@ -43,10 +62,7 @@ export async function startKillStatisticsWorkerPool(args: {
     worker: 'kill-statistics',
     queue: killStatisticsQueueName,
     concurrency,
-    tasks: [
-      killStatisticsTaskIdentifiers.REBUILD,
-      killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL,
-    ].join('|'),
+    tasks: killStatisticsTaskIdentifiers.REBUILD,
   })
 
   const clientOpts = emqConnectionOpts(sharedPgPool)
@@ -61,12 +77,17 @@ export async function startKillStatisticsWorkerPool(args: {
       await withJobLogs('kill-statistics', name, job, async () => {
         const due = isBossChancesFetchDue()
         const empty = !due && (await bossChancesTableEmpty(db))
-        if (!due && !empty) {
+        const stale = !due && !empty && (await bossChancesDataStale(db))
+        if (!due && !empty && !stale) {
           return { skip: 'boss_chances_not_due' }
         }
         if (empty) {
           console.log(
-            '[kill-statistics-rebuild] cold start (boss_chances empty); ignoring due window',
+            '[kill-statistics-latest] boss_chances empty; run boss-chances-migrate for history',
+          )
+        } else if (stale) {
+          console.log(
+            '[kill-statistics-latest] stale boss_chances; ignoring due window',
           )
         }
         return await runBossChancesRebuildJob(db)
@@ -74,6 +95,7 @@ export async function startKillStatisticsWorkerPool(args: {
       return
     }
 
+    // Drain leftover cooperative-archive jobs after the migrate cutover.
     if (name === killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL) {
       await withJobLogs('kill-statistics', name, job, async () => {
         return await runBossChancesArchiveBackfillJob(db, q)

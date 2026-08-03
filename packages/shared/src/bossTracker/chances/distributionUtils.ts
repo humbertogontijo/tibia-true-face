@@ -96,15 +96,16 @@ const apply1DayRule = (distribution: Distribution): Distribution => {
 
 const calculateDistribution = (intervals: number[]): Distribution => {
   if (intervals.length === 0) return new Map()
-  const min = Math.min(...intervals)
-  const max = Math.max(...intervals)
+  // Single pass O(n) histogram — never scan the whole sample for each day bin.
+  const counts = new Map<number, number>()
+  for (let i = 0; i < intervals.length; i++) {
+    const interval = intervals[i]!
+    counts.set(interval, (counts.get(interval) ?? 0) + 1)
+  }
   const dataSize = intervals.length
   const distribution: Distribution = new Map()
-  for (let currentInterval = min; currentInterval <= max; currentInterval += 1) {
-    const occurrences = intervals.filter((interval) => interval === currentInterval)
-      .length
-    const frequency = occurrences / dataSize
-    distribution.set(currentInterval, +frequency.toFixed(4))
+  for (const [interval, occurrences] of counts) {
+    distribution.set(interval, +(occurrences / dataSize).toFixed(4))
   }
   return distribution
 }

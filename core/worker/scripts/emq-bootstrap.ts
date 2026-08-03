@@ -30,6 +30,7 @@ import {
   killStatisticsSharedJobOpts,
   killStatisticsTaskIdentifiers,
 } from '../src/kill-statistics-queue'
+// ARCHIVE rows are drained by the worker (no longer seeded here).
 import { observerQueueName } from '../src/observer-queue'
 import { workerAppConfig } from '../src/emq/config'
 import { readEmqSchema } from '../src/emq/emq'
@@ -45,7 +46,9 @@ const connectionString = getDatabaseUrl()
 const schema = readEmqSchema()
 const pool = new Pool({ connectionString })
 
+console.log('[emq-bootstrap] starting elephantmq migrate + seed jobs…')
 await migrate(pool, schema)
+console.log('[emq-bootstrap] elephantmq migrate complete')
 
 const clientOpts = {
   connection: pool,
@@ -110,30 +113,8 @@ try {
   }
 
   if (!workerAppConfig.bossChances.skipBootstrap) {
-    if (workerAppConfig.bossChances.archiveBackfill) {
-      await enqueueOnQueues(
-        queues,
-        killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL,
-        {},
-        {
-          queueName: killStatisticsQueueName,
-          jobKey: 'bazaar_kill_statistics_archive',
-          jobKeyMode: 'replace',
-          priority: killStatisticsJobPriority.ARCHIVE_BACKFILL,
-          maxAttempts: killStatisticsSharedJobOpts.maxAttempts,
-          // Stagger so boot HTTP/other workers settle first.
-          runAt: new Date(Date.now() + 15_000),
-        },
-      )
-      console.log(
-        `[emq-bootstrap] enqueued ${killStatisticsTaskIdentifiers.ARCHIVE_BACKFILL} (cooperative archive backfill)`,
-      )
-    } else {
-      console.log(
-        '[emq-bootstrap] skip archive backfill (BOSS_CHANCES_SKIP_ARCHIVE_BACKFILL)',
-      )
-    }
-
+    // History / gap fill runs in `boss-chances-migrate` (db:migrate).
+    // Seed an immediate latest check; recurring cron is registered by the worker pool.
     await enqueueOnQueues(queues, killStatisticsTaskIdentifiers.REBUILD, {}, {
       queueName: killStatisticsQueueName,
       jobKey: 'bazaar_kill_statistics_bootstrap',
@@ -143,7 +124,7 @@ try {
       runAt: new Date(),
     })
     console.log(
-      `[emq-bootstrap] enqueued ${killStatisticsTaskIdentifiers.REBUILD} (bootstrap, immediate)`,
+      `[emq-bootstrap] enqueued ${killStatisticsTaskIdentifiers.REBUILD} (latest bootstrap; history via migrate)`,
     )
   } else {
     console.log('[emq-bootstrap] skip kill_statistics (BOSS_CHANCES_SKIP_BOOTSTRAP)')

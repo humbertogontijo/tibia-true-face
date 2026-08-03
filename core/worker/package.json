@@ -13,7 +13,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "emq-bootstrap": "bun run scripts/emq-bootstrap.ts"
+    "emq-bootstrap": "bun run scripts/emq-bootstrap.ts",
+    "boss-chances-migrate": "bun run scripts/boss-chances-migrate.ts"
   },
   "dependencies": {
     "@tibia-true-face/emq-enqueue": "workspace:*",

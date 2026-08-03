@@ -58,6 +58,8 @@ export type FeedKillStatsRangeResult = {
   fedThroughYmd: string | null
   /** True when `toYmd` was not fully covered (hit `maxDates` / `maxWallMs`). */
   truncated: boolean
+  /** Number of calendar days walked this call. */
+  daysApplied: number
 }
 
 async function fetchOneDay(
@@ -95,7 +97,7 @@ export async function feedKillStatsDateRange(args: {
   const { worldName, before, fromYmd, toYmd, cachedDay, maxDates, maxWallMs, onDay } =
     args
   if (fromYmd > toYmd) {
-    return { next: before, fedThroughYmd: null, truncated: false }
+    return { next: before, fedThroughYmd: null, truncated: false, daysApplied: 0 }
   }
 
   let next = before
@@ -129,5 +131,5 @@ export async function feedKillStatsDateRange(args: {
     await sleep(delay)
   }
 
-  return { next, fedThroughYmd, truncated }
+  return { next, fedThroughYmd, truncated, daysApplied: applied }
 }
