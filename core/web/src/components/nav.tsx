@@ -66,7 +66,7 @@ export function Nav({ boosts }: NavProps) {
         'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:z-0 after:h-px after:bg-gradient-to-r after:from-transparent after:via-border after:to-transparent',
       )}
     >
-      <div className="relative z-10 mx-auto flex w-full max-w-screen-2xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-5 sm:py-3 lg:px-8 xl:px-10">
+      <div className="relative z-10 mx-auto flex w-full max-w-screen-2xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-5 sm:py-2.5 lg:px-8 xl:px-10">
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
           <Link
             href="/"

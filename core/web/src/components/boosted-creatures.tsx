@@ -39,7 +39,7 @@ export function BoostedCreatures({ boosts, className }: Props) {
   return (
     <div
       className={cn(
-        'group relative flex h-[3.25rem] w-[4.25rem] shrink-0 select-none items-end justify-center sm:h-[3.5rem] sm:w-[4.75rem]',
+        'group relative flex h-[4.75rem] w-[6.5rem] shrink-0 select-none items-end justify-center sm:h-[5.5rem] sm:w-[7.5rem]',
         className,
       )}
       role="img"
@@ -48,9 +48,9 @@ export function BoostedCreatures({ boosts, className }: Props) {
       <Image
         src={BOOSTED_PEDESTAL_URL}
         alt=""
-        width={64}
-        height={64}
-        className="pixelated pointer-events-none absolute bottom-0 left-1/2 z-0 h-[2.15rem] w-[4.25rem] -translate-x-1/2 object-contain object-bottom sm:h-[2.35rem] sm:w-[4.75rem]"
+        width={128}
+        height={128}
+        className="pixelated pointer-events-none absolute bottom-0 left-1/2 z-0 h-[3.15rem] w-[6.5rem] -translate-x-1/2 object-contain object-bottom sm:h-[3.65rem] sm:w-[7.5rem]"
         unoptimized
         priority
       />
@@ -59,15 +59,15 @@ export function BoostedCreatures({ boosts, className }: Props) {
           src={creatureSrc}
           alt=""
           title={creatureTitle}
-          width={64}
-          height={64}
-          className="pixelated pointer-events-none absolute bottom-[0.85rem] left-[-0.1rem] z-10 h-9 w-9 object-contain object-bottom drop-shadow-sm sm:bottom-[0.9rem] sm:left-0 sm:h-10 sm:w-10"
+          width={96}
+          height={96}
+          className="pixelated pointer-events-none absolute bottom-[1.25rem] left-[-0.15rem] z-10 h-[3.25rem] w-[3.25rem] object-contain object-bottom drop-shadow-sm sm:bottom-[1.4rem] sm:left-0 sm:h-[3.75rem] sm:w-[3.75rem]"
           unoptimized
           priority
         />
       ) : creature?.name ? (
         <span
-          className="absolute bottom-[1.1rem] left-0 z-10 max-w-[2rem] truncate text-[9px] font-bold leading-tight text-primary"
+          className="absolute bottom-[1.6rem] left-0 z-10 max-w-[2.75rem] truncate text-[10px] font-bold leading-tight text-primary sm:max-w-[3.25rem] sm:text-xs"
           title={creatureTitle}
         >
           {creature.name}
@@ -78,15 +78,15 @@ export function BoostedCreatures({ boosts, className }: Props) {
           src={bossSrc}
           alt=""
           title={bossTitle}
-          width={64}
-          height={64}
-          className="pixelated pointer-events-none absolute bottom-[0.85rem] right-[-0.1rem] z-10 h-9 w-9 object-contain object-bottom drop-shadow-sm sm:bottom-[0.9rem] sm:right-0 sm:h-10 sm:w-10"
+          width={96}
+          height={96}
+          className="pixelated pointer-events-none absolute bottom-[1.25rem] right-[-0.15rem] z-10 h-[3.25rem] w-[3.25rem] object-contain object-bottom drop-shadow-sm sm:bottom-[1.4rem] sm:right-0 sm:h-[3.75rem] sm:w-[3.75rem]"
           unoptimized
           priority
         />
       ) : boss?.name ? (
         <span
-          className="absolute bottom-[1.1rem] right-0 z-10 max-w-[2rem] truncate text-right text-[9px] font-bold leading-tight text-primary"
+          className="absolute bottom-[1.6rem] right-0 z-10 max-w-[2.75rem] truncate text-right text-[10px] font-bold leading-tight text-primary sm:max-w-[3.25rem] sm:text-xs"
           title={bossTitle}
         >
           {boss.name}

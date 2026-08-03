@@ -16,9 +16,13 @@ const TIBIA_HEADER = 'https://static.tibia.com/images/global/header'
 /** Official Tibia pedestal under header monsters. */
 export const BOOSTED_PEDESTAL_URL = `${TIBIA_HEADER}/pedestal.gif`
 
-/** Header monster sprite from Observer `fileName` (e.g. `rat.gif`). */
+/** Header monster sprite from Observer `fileName` (e.g. `rat` or `rat.gif`). */
 export function boostedMonsterUrl(fileName: string): string {
-  const base = fileName.trim().replace(/^\/+/, '')
+  let base = fileName.trim().replace(/^\/+/, '')
   if (!base) return ''
+  // Observer often returns basename without extension; official assets are .gif.
+  if (!/\.[a-z0-9]+$/i.test(base)) {
+    base = `${base}.gif`
+  }
   return `${TIBIA_HEADER}/monsters/${encodeURIComponent(base)}`
 }
