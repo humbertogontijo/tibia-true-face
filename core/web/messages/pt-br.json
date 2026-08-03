@@ -51,7 +51,14 @@
     "openMenu": "Abrir menu",
     "closeMenu": "Fechar menu",
     "sectionLanguage": "Idioma",
-    "sectionTheme": "Tema"
+    "sectionTheme": "Tema",
+    "boostedCreatureTitle": "Criatura boosted de hoje: {name}",
+    "boostedBossTitle": "Boss boosted de hoje: {name}",
+    "checkActivityLabel": "Checks",
+    "checkActivityArmed": "Alarmes armados",
+    "checkActivityNext": "{boss} · {time}",
+    "checkActivityOpen": "Abrir checker de criaturas",
+    "checkActivityStop": "Parar rastreamento de alarmes"
   },
   "worlds": {
     "metaTitle": "Mundos",
@@ -101,6 +108,8 @@
     "coverageBoot": "Boot do servidor",
     "coverageYes": "Coberto",
     "coverageNo": "Não coberto",
+    "coverageMwcDataOnly": "Só dados",
+    "coverageMwcDataOnlyHint": "Ainda temos boot/MWC armazenados para este mundo, mas nenhuma conexão Observer ativa está atribuída a ele no momento.",
     "coverageBootDetected": "Detectado",
     "coverageBootPending": "Pendente",
     "coverageBootNa": "N/A",

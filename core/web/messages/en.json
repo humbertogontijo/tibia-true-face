@@ -51,7 +51,14 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "sectionLanguage": "Language",
-    "sectionTheme": "Theme"
+    "sectionTheme": "Theme",
+    "boostedCreatureTitle": "Today's boosted creature: {name}",
+    "boostedBossTitle": "Today's boosted boss: {name}",
+    "checkActivityLabel": "Checks",
+    "checkActivityArmed": "Alarms armed",
+    "checkActivityNext": "{boss} · {time}",
+    "checkActivityOpen": "Open creature checker",
+    "checkActivityStop": "Stop alarm tracking"
   },
   "worlds": {
     "metaTitle": "Worlds",
@@ -101,6 +108,8 @@
     "coverageBoot": "Server boot",
     "coverageYes": "Covered",
     "coverageNo": "Not covered",
+    "coverageMwcDataOnly": "Data only",
+    "coverageMwcDataOnlyHint": "We still have stored boot/MWC observations for this world, but no active Observer connection is assigned to track it right now.",
     "coverageBootDetected": "Detected",
     "coverageBootPending": "Pending",
     "coverageBootNa": "N/A",

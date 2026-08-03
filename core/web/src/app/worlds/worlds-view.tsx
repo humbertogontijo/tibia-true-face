@@ -31,7 +31,6 @@ import {
 } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useRouter } from '@/i18n/navigation'
-import type { DailyBoostsDto } from '@/lib/server/boosts-cached'
 import type { MiniWorldChangeWorldDto } from '@/lib/server/mini-world-changes-cached'
 import type { ObserverCoverageDto } from '@/lib/observer-coverage'
 import { coverageForWorld } from '@/lib/observer-coverage'
@@ -47,6 +46,7 @@ import {
 } from './server-boot'
 import { WorldObserverCoverage } from './world-observer-coverage'
 import { DEFAULT_WORLD_TAB, type WorldTab } from './world-tabs'
+import { useBossCheckSession } from '@/app/bosses/boss-check-session'
 
 const NONE_WORLD = '__none__'
 
@@ -56,7 +56,6 @@ type Props = {
   initialTab: WorldTab
   mwcWorlds: MiniWorldChangeWorldDto[]
   raidWorlds: RaidWorldDto[]
-  boosts: DailyBoostsDto
   coverage: ObserverCoverageDto
   bossChances: BossChances | null
 }
@@ -83,7 +82,6 @@ export function WorldsView({
   initialTab,
   mwcWorlds,
   raidWorlds,
-  boosts,
   coverage,
   bossChances,
 }: Props) {
@@ -93,6 +91,7 @@ export function WorldsView({
   const tRaids = useTranslations('raids')
   const locale = useLocale()
   const router = useRouter()
+  const { setBootTime } = useBossCheckSession()
   const [tab, setTab] = useState<WorldTab>(initialTab)
   const [filter, setFilter] = useState('')
   const [manualBoot, setManualBoot] = useState<ServerBootTime>(DEFAULT_SERVER_BOOT)
@@ -111,17 +110,20 @@ export function WorldsView({
     return mwcWorlds.find((w) => w.worldName.toLowerCase() === key) ?? null
   }, [mwcWorlds, selectedWorld])
 
-  const worldCoverage = useMemo(
-    () => coverageForWorld(coverage, selectedWorld),
-    [coverage, selectedWorld],
-  )
+  const worldCoverage = useMemo(() => {
+    const base = coverageForWorld(coverage, selectedWorld)
+    if (!base) return null
+    // Align coverage strip with the boot clock (from MWC list when present).
+    const bootDetectedAt = selectedMwc?.bootDetectedAt ?? base.bootDetectedAt
+    const mwcObservedAt = selectedMwc?.observedAt ?? base.mwcObservedAt
+    return {
+      ...base,
+      bootDetectedAt,
+      mwcObservedAt,
+    }
+  }, [coverage, selectedMwc, selectedWorld])
 
-  const bootDetectedAt = selectedMwc?.bootDetectedAt ?? worldCoverage?.bootDetectedAt ?? null
-
-  const boostsAvailable =
-    coverage.boosts.available ||
-    Boolean(boosts.boostedCreature?.name) ||
-    Boolean(boosts.boostedBoss?.name)
+  const bootDetectedAt = worldCoverage?.bootDetectedAt ?? selectedMwc?.bootDetectedAt ?? null
 
   useEffect(() => {
     const manual = loadManualServerBoot()
@@ -151,6 +153,12 @@ export function WorldsView({
       }),
     [bootDetectedAt, manualBoot, overrideBoot, selectedWorld],
   )
+
+  // Keep global creature-checker alarms on the same boot while browsing Worlds.
+  useEffect(() => {
+    if (!hydrated) return
+    setBootTime(resolvedBoot.bootTime)
+  }, [hydrated, resolvedBoot.bootTime, setBootTime])
 
   const resolvedBootKey = formatServerBootTime(resolvedBoot.bootTime)
 
@@ -319,37 +327,6 @@ export function WorldsView({
                 ) : null}
               </div>
             </Field>
-          </div>
-
-          <div className="space-y-1.5 border-t border-border/60 pt-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {t('boostsLabel')}
-              </p>
-              <p className="text-[11px] text-muted-foreground">{t('boostsGlobalHint')}</p>
-            </div>
-            {boostsAvailable ? (
-              <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2 sm:text-sm">
-                <div className="flex flex-wrap gap-x-2">
-                  <dt className="text-muted-foreground">{t('boostsCreature')}:</dt>
-                  <dd className="font-medium">
-                    {boosts.boostedCreature?.name ??
-                      coverage.boosts.boostedCreatureName ??
-                      t('boostsUnknown')}
-                  </dd>
-                </div>
-                <div className="flex flex-wrap gap-x-2">
-                  <dt className="text-muted-foreground">{t('boostsBoss')}:</dt>
-                  <dd className="font-medium">
-                    {boosts.boostedBoss?.name ??
-                      coverage.boosts.boostedBossName ??
-                      t('boostsUnknown')}
-                  </dd>
-                </div>
-              </dl>
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('boostsUnavailable')}</p>
-            )}
           </div>
 
           <div className="grid gap-2 border-t border-border/60 pt-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">

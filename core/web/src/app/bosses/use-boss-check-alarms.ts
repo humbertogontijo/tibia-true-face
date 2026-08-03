@@ -51,12 +51,17 @@ export function useBossCheckAlarms(options: {
     ],
   )
 
+  // Push live config without tearing down the engine on every change (SPA nav / prefs).
   useEffect(() => {
     bossCheckAlarmEngine.start(engineConfig)
+  }, [engineConfig])
+
+  // Only stop when the host leaves the tree (full app unload).
+  useEffect(() => {
     return () => {
       bossCheckAlarmEngine.stop()
     }
-  }, [engineConfig])
+  }, [])
 }
 
 export function previewBossCheckAlarm(

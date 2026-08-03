@@ -1,19 +1,11 @@
 import 'server-only'
+import type { DailyBoostsDto } from '@/lib/boosts'
 import { getServerApiOrigin } from './api-origin'
+
+export type { BoostedEntityDto, DailyBoostsDto } from '@/lib/boosts'
 
 const TTL_MS = 60_000
 const REQUEST_TIMEOUT_MS = 10_000
-
-export type BoostedEntityDto = {
-  name: string
-  fileName: string | null
-}
-
-export type DailyBoostsDto = {
-  boostedCreature: BoostedEntityDto | null
-  boostedBoss: BoostedEntityDto | null
-  observedAt: string | null
-}
 
 let cache: { t: number; v: DailyBoostsDto } | null = null
 let inFlight: Promise<DailyBoostsDto> | null = null

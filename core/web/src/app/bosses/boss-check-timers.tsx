@@ -23,7 +23,6 @@ import {
   bossCheckSpriteNames,
   listBossCheckOccurrences,
   listNextBossChecks,
-  questSeasonality,
   serverBootAnchorMs,
   type ServerBootTime,
 } from '@tibia-true-face/shared'
@@ -34,15 +33,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   BOSS_CHECK_ALARM_REPEAT_OPTIONS,
   BOSS_CHECK_ALARM_SOUNDS,
-  DEFAULT_BOSS_CHECK_ALARM_REPEATS,
-  DEFAULT_BOSS_CHECK_ALARM_SOUND,
-  DEFAULT_BOSS_CHECK_ALARM_VOLUME,
-  loadBossCheckAlarmRepeats,
-  loadBossCheckAlarmSound,
-  loadBossCheckAlarmVolume,
-  saveBossCheckAlarmRepeats,
-  saveBossCheckAlarmSound,
-  saveBossCheckAlarmVolume,
   type BossCheckAlarmRepeats,
   type BossCheckAlarmSound,
 } from './boss-check-alarm'
@@ -55,10 +45,9 @@ import {
   BossCheckWavePlayer,
   type BossCheckWavePeak,
 } from './boss-check-wave-player'
-import { previewBossCheckAlarm, useBossCheckAlarms } from './use-boss-check-alarms'
+import { previewBossCheckAlarm } from './use-boss-check-alarms'
+import { useBossCheckSession } from './boss-check-session'
 
-const SOUND_BY_BOSS_KEY = 'tibiaTrueFace:bosses:checkSoundByBoss'
-const LEGACY_SOUND_KEY = 'tibiaTrueFace:bosses:checkSound'
 /** Upcoming mix window — playhead ("now") is pinned to the left edge. */
 const PLAYER_VIEW_AHEAD_MS = 3 * 60 * 60_000
 
@@ -94,35 +83,6 @@ function BossCheckSprite({ names }: { names: readonly string[] }) {
       unoptimized
     />
   )
-}
-
-function loadSoundByBoss(): Set<string> {
-  if (typeof window === 'undefined') return new Set()
-  try {
-    const raw = localStorage.getItem(SOUND_BY_BOSS_KEY)
-    if (raw) {
-      const arr = JSON.parse(raw) as unknown
-      if (Array.isArray(arr)) {
-        return new Set(arr.filter((x) => typeof x === 'string') as string[])
-      }
-    }
-    if (localStorage.getItem(LEGACY_SOUND_KEY) === '1') {
-      return new Set([
-        'mystic-jaguar',
-        'hive',
-        'mawhawk',
-        'albino-dragon',
-        'banelord',
-      ])
-    }
-    return new Set()
-  } catch {
-    return new Set()
-  }
-}
-
-function saveSoundByBoss(ids: Set<string>) {
-  localStorage.setItem(SOUND_BY_BOSS_KEY, JSON.stringify([...ids]))
 }
 
 function formatCountdown(ms: number): string {
@@ -196,36 +156,33 @@ export function BossCheckTimers({ bootTime }: { bootTime: ServerBootTime }) {
   const locale = useLocale()
   const t = useTranslations('bossTracker')
   const catalog = useTibiaWikiCatalog()
-  const [soundByBoss, setSoundByBoss] = useState<Set<string>>(() => new Set())
-  const [alarmSound, setAlarmSound] = useState<BossCheckAlarmSound>(DEFAULT_BOSS_CHECK_ALARM_SOUND)
-  const [alarmVolume, setAlarmVolume] = useState(DEFAULT_BOSS_CHECK_ALARM_VOLUME)
-  const [alarmRepeats, setAlarmRepeats] = useState<BossCheckAlarmRepeats>(DEFAULT_BOSS_CHECK_ALARM_REPEATS)
-  /** Master play/stop for scheduled alarm audio (re-syncs to wall clock on play). */
-  const [audioPlaying, setAudioPlaying] = useState(false)
+  const {
+    soundByBoss,
+    setBossSoundEnabled,
+    alarmSound,
+    setAlarmSound,
+    alarmVolume,
+    setAlarmVolume,
+    alarmRepeats,
+    setAlarmRepeats,
+    audioPlaying,
+    setAudioPlaying,
+    activeQuestSlugs,
+    setBootTime,
+  } = useBossCheckSession()
+
   const [now, setNow] = useState(() => Date.now())
-  const [seasonalityMinute, setSeasonalityMinute] = useState(() =>
-    Math.floor(Date.now() / 60_000),
-  )
+
+  // Keep the global session boot in sync with the worlds page resolution.
+  useEffect(() => {
+    setBootTime(bootTime)
+  }, [bootTime, setBootTime])
 
   useEffect(() => {
-    setSoundByBoss(loadSoundByBoss())
-    setAlarmSound(loadBossCheckAlarmSound())
-    setAlarmVolume(loadBossCheckAlarmVolume())
-    setAlarmRepeats(loadBossCheckAlarmRepeats())
-  }, [])
-
-  useEffect(() => {
-    const tick = () => {
-      const ts = Date.now()
-      setNow(ts)
-      const minute = Math.floor(ts / 60_000)
-      setSeasonalityMinute((prev) => (prev === minute ? prev : minute))
-    }
+    const tick = () => setNow(Date.now())
     const id = window.setInterval(tick, 1000)
     const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        tick()
-      }
+      if (document.visibilityState === 'visible') tick()
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', tick)
@@ -235,23 +192,6 @@ export function BossCheckTimers({ bootTime }: { bootTime: ServerBootTime }) {
       window.removeEventListener('focus', tick)
     }
   }, [])
-
-  const activeQuestSlugKey = useMemo(() => {
-    const slugs: string[] = []
-    if (!catalog?.quests) return ''
-    const nowDate = new Date(seasonalityMinute * 60_000)
-    for (const q of catalog.quests) {
-      if (questSeasonality(q, nowDate).activeNow) {
-        slugs.push(q.slug)
-      }
-    }
-    return slugs.sort().join(',')
-  }, [catalog?.quests, seasonalityMinute])
-
-  const activeQuestSlugs = useMemo(
-    () => new Set(activeQuestSlugKey ? activeQuestSlugKey.split(',') : []),
-    [activeQuestSlugKey],
-  )
 
   const checks = useMemo(
     () =>
@@ -350,38 +290,19 @@ export function BossCheckTimers({ bootTime }: { bootTime: ServerBootTime }) {
     }).format(new Date(horizonMs))
   }, [horizonMs, locale])
 
-  useBossCheckAlarms({
-    bootTime,
-    soundByBoss,
-    activeQuestSlugs,
-    alarmSound,
-    alarmVolume,
-    alarmRepeats,
-    audioEnabled: audioPlaying,
-  })
+  const toggleBossSound = useCallback(
+    (bossId: string, enabled: boolean) => {
+      setBossSoundEnabled(bossId, enabled)
+    },
+    [setBossSoundEnabled],
+  )
 
-  const toggleBossSound = useCallback((bossId: string, enabled: boolean) => {
-    setSoundByBoss((prev) => {
-      const next = new Set(prev)
-      if (enabled) {
-        next.add(bossId)
-      } else {
-        next.delete(bossId)
-      }
-      saveSoundByBoss(next)
-      return next
-    })
-  }, [])
-
-  const onAudioPlayingChange = useCallback((playing: boolean) => {
-    // Unlock AudioContext + silent media element on the Play click (user gesture).
-    if (playing) {
-      if (!startBossCheckAudioStream()) return
-      setAudioPlaying(true)
-      return
-    }
-    setAudioPlaying(false)
-  }, [])
+  const onAudioPlayingChange = useCallback(
+    (playing: boolean) => {
+      setAudioPlaying(playing)
+    },
+    [setAudioPlaying],
+  )
 
   const previewAlarm = useCallback(() => {
     previewBossCheckAlarm(alarmSound, alarmVolume, alarmRepeats)
@@ -418,9 +339,7 @@ export function BossCheckTimers({ bootTime }: { bootTime: ServerBootTime }) {
               value={alarmSound}
               onValueChange={(value) => {
                 if (!value) return
-                const sound = value as BossCheckAlarmSound
-                setAlarmSound(sound)
-                saveBossCheckAlarmSound(sound)
+                setAlarmSound(value as BossCheckAlarmSound)
               }}
             >
               <SelectTrigger id="check-alarm-sound" className="h-9 w-full min-w-0">
@@ -451,9 +370,7 @@ export function BossCheckTimers({ bootTime }: { bootTime: ServerBootTime }) {
                 step={1}
                 value={alarmVolume}
                 onChange={(e) => {
-                  const volume = Number(e.target.value)
-                  setAlarmVolume(volume)
-                  saveBossCheckAlarmVolume(volume)
+                  setAlarmVolume(Number(e.target.value))
                 }}
                 className="h-2 w-full min-w-0 cursor-pointer accent-primary"
               />
@@ -468,9 +385,7 @@ export function BossCheckTimers({ bootTime }: { bootTime: ServerBootTime }) {
               value={String(alarmRepeats)}
               onValueChange={(value) => {
                 if (!value) return
-                const repeats = Number(value) as BossCheckAlarmRepeats
-                setAlarmRepeats(repeats)
-                saveBossCheckAlarmRepeats(repeats)
+                setAlarmRepeats(Number(value) as BossCheckAlarmRepeats)
               }}
             >
               <SelectTrigger id="check-alarm-repeats" className="h-9 w-full min-w-0">

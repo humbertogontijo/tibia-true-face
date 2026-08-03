@@ -3,10 +3,12 @@ import localFont from 'next/font/local'
 import { Press_Start_2P } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale, getMessages, getTranslations, setRequestLocale } from 'next-intl/server'
+import { BossCheckSessionProvider } from '@/app/bosses/boss-check-session'
 import { DomainRarityPopulationProvider } from '@/components/domain-rarity-population-provider'
 import { TibiaWikiCatalogProvider } from '@/components/tibia-wiki-catalog-provider'
 import { Nav } from '@/components/nav'
 import { ThemeProvider } from '@/components/theme-provider'
+import { emptyDailyBoosts, getDailyBoosts } from '@/lib/server/boosts-cached'
 import './globals.css'
 
 const tibiaSans = localFont({
@@ -42,7 +44,10 @@ export default async function RootLayout({
 }>) {
   const locale = await getLocale()
   setRequestLocale(locale)
-  const messages = await getMessages()
+  const [messages, boosts] = await Promise.all([
+    getMessages(),
+    getDailyBoosts().catch(() => emptyDailyBoosts()),
+  ])
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -53,7 +58,8 @@ export default async function RootLayout({
           <ThemeProvider>
             <DomainRarityPopulationProvider>
             <TibiaWikiCatalogProvider>
-            <Nav />
+            <BossCheckSessionProvider>
+            <Nav boosts={boosts} />
             <main
               id="main-content"
               tabIndex={-1}
@@ -63,6 +69,7 @@ export default async function RootLayout({
                 {children}
               </div>
             </main>
+            </BossCheckSessionProvider>
             </TibiaWikiCatalogProvider>
             </DomainRarityPopulationProvider>
           </ThemeProvider>

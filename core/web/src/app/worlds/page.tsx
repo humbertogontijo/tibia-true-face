@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { getLocale, getTranslations } from 'next-intl/server'
-import { emptyDailyBoosts, getDailyBoosts } from '@/lib/server/boosts-cached'
 import { getBossChancesWorlds } from '@/lib/server/boss-chances-cached'
 import { getMiniWorldChanges } from '@/lib/server/mini-world-changes-cached'
 import {
@@ -26,11 +25,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function WorldsPage(props: Props) {
   const sp = await props.searchParams
-  const [bossWorlds, mwcWorlds, raidWorlds, boosts, coverage] = await Promise.all([
+  const [bossWorlds, mwcWorlds, raidWorlds, coverage] = await Promise.all([
     getBossChancesWorlds().catch(() => [] as string[]),
     getMiniWorldChanges().catch(() => []),
     getRaids().catch(() => []),
-    getDailyBoosts().catch(() => emptyDailyBoosts()),
     getObserverCoverage().catch(() => emptyObserverCoverage()),
   ])
 
@@ -51,7 +49,6 @@ export default async function WorldsPage(props: Props) {
       initialTab={parseWorldTab(sp.tab)}
       mwcWorlds={mwcWorlds}
       raidWorlds={raidWorlds}
-      boosts={boosts}
       coverage={coverage}
       bossChances={null}
     />

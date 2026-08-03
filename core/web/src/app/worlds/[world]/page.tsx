@@ -4,7 +4,6 @@ import {
   getBossChancesForWorld,
   getBossChancesWorlds,
 } from '@/lib/server/boss-chances-cached'
-import { emptyDailyBoosts, getDailyBoosts } from '@/lib/server/boosts-cached'
 import { getMiniWorldChanges } from '@/lib/server/mini-world-changes-cached'
 import {
   emptyObserverCoverage,
@@ -34,12 +33,11 @@ export default async function WorldsWorldPage(props: Props) {
   const [{ world: raw }, sp] = await Promise.all([props.params, props.searchParams])
   const world = decodeURIComponent(raw)
 
-  const [bossWorlds, mwcWorlds, raidWorlds, boosts, coverage, bossChances] =
+  const [bossWorlds, mwcWorlds, raidWorlds, coverage, bossChances] =
     await Promise.all([
       getBossChancesWorlds().catch(() => [] as string[]),
       getMiniWorldChanges().catch(() => []),
       getRaids().catch(() => []),
-      getDailyBoosts().catch(() => emptyDailyBoosts()),
       getObserverCoverage().catch(() => emptyObserverCoverage()),
       getBossChancesForWorld(world).catch(() => null),
     ])
@@ -62,7 +60,6 @@ export default async function WorldsWorldPage(props: Props) {
       initialTab={parseWorldTab(sp.tab)}
       mwcWorlds={mwcWorlds}
       raidWorlds={raidWorlds}
-      boosts={boosts}
       coverage={coverage}
       bossChances={bossChances}
     />
