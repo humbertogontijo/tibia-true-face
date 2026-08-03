@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import {
   OBSERVER_CLIENT_VERSION,
-  OBSERVER_MAX_MWC_RULES,
   ensureMiniWorldChangeRules,
   fetchObserverMiniWorldChanges,
   fetchObserverStatus,
@@ -19,10 +18,6 @@ Usage:
   tibia-observer configure-mwc --bearer <token> --worlds A,B,C
   tibia-observer mwc --bearer <token>
   tibia-observer worlds --bearer <token>
-
-Env:
-  OBSERVER_BEARER_TOKEN   default for --bearer
-  OBSERVER_MWC_WORLDS     default for --worlds (max ${OBSERVER_MAX_MWC_RULES})
 `)
   process.exit(1)
 }
@@ -34,11 +29,9 @@ function argValue(args: string[], name: string): string | undefined {
 }
 
 function requireBearer(args: string[]): string {
-  const fromArg = argValue(args, '--bearer')
-  const fromEnv = process.env.OBSERVER_BEARER_TOKEN
-  const token = (fromArg ?? fromEnv ?? '').trim()
+  const token = (argValue(args, '--bearer') ?? '').trim()
   if (!token) {
-    console.error('Missing --bearer or OBSERVER_BEARER_TOKEN')
+    console.error('Missing --bearer')
     process.exit(1)
   }
   return token
@@ -77,11 +70,10 @@ async function main(): Promise<void> {
 
   if (cmd === 'configure-mwc') {
     const bearer = requireBearer(args)
-    const worldsRaw =
-      argValue(args, '--worlds') ?? process.env.OBSERVER_MWC_WORLDS ?? ''
+    const worldsRaw = argValue(args, '--worlds') ?? ''
     const worlds = parseObserverMwcWorlds(worldsRaw)
     if (worlds.length === 0) {
-      console.error('Missing --worlds or OBSERVER_MWC_WORLDS')
+      console.error('Missing --worlds')
       process.exit(1)
     }
     const result = await ensureMiniWorldChangeRules({ bearerToken: bearer, worlds })

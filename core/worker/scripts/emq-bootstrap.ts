@@ -150,11 +150,11 @@ try {
   }
 
   if (workerAppConfig.observer.skipBootstrap) {
-    console.log('[emq-bootstrap] skip observer_mwc_sync (OBSERVER_MWC_SKIP_BOOTSTRAP)')
+    console.log('[emq-bootstrap] skip observer_mwc_plan (OBSERVER_MWC_SKIP_BOOTSTRAP)')
   } else {
     // Recurring SS cron is registered by the observer worker pool — no seed kick.
     console.log(
-      `[emq-bootstrap] observer_mwc_sync scheduled by worker pool (daily SS cron)`,
+      `[emq-bootstrap] observer_mwc_plan scheduled by worker pool (daily SS cron)`,
     )
   }
 

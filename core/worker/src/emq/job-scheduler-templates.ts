@@ -27,8 +27,8 @@ import {
   killStatisticsTaskIdentifiers,
 } from '../kill-statistics-queue'
 import {
+  observerPlanJobOpts,
   observerQueueName,
-  observerSharedJobOpts,
   observerTaskIdentifiers,
 } from '../observer-queue'
 
@@ -196,20 +196,20 @@ export function buildBossChancesSchedulerTemplate(): EmqJobSchedulerTemplate {
 }
 
 /**
- * Tibia Observer MWC poll — daily at server save; retries with fixed 30s backoff
- * cover SS → SS+3h until all worlds boot (or the window ends).
+ * Tibia Observer MWC plan — daily at server save; fans out per-world poll jobs
+ * that self-continue with adaptive backoff until boot or SS window ends.
  */
 export function buildObserverMwcSchedulerTemplate(): EmqJobSchedulerTemplate {
   return {
-    task: observerTaskIdentifiers.MWC_SYNC,
+    task: observerTaskIdentifiers.MWC_PLAN,
     pattern: OBSERVER_MWC_SS_CRON,
     tz: TIBIA_GAME_TIMEZONE,
     identifier: OBSERVER_MWC_SS_SCHEDULER_ID,
     options: {
       backfillPeriod: 0,
       queueName: observerQueueName,
-      maxAttempts: observerSharedJobOpts.maxAttempts,
-      backoff: observerSharedJobOpts.backoff,
+      maxAttempts: observerPlanJobOpts.maxAttempts,
+      backoff: observerPlanJobOpts.backoff,
     },
   }
 }

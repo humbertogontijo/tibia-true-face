@@ -74,6 +74,7 @@
         "hono": "^4.12.15",
         "pg": "^8.13.1",
         "postgres": "^3.4.9",
+        "tibia-observer": "workspace:*",
         "zod": "^4.3.6",
       },
       "devDependencies": {

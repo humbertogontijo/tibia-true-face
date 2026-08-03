@@ -43,6 +43,27 @@ export {
   type MiniWorldChangeWorldState,
 } from './miniWorldChangeState'
 export {
+  assignWorldsForConnection,
+  decryptObserverBearer,
+  deleteObserverConnectionForUser,
+  encryptObserverBearer,
+  flattenAssignedWorlds,
+  getObserverConnectionById,
+  getObserverConnectionForUser,
+  getObserverCoverageSummary,
+  getPreferredWorldsForUser,
+  listActiveObserverConnections,
+  listKnownWorldNamesFromDb,
+  markObserverConnectionAuthFailed,
+  markObserverConnectionOk,
+  resolveObserverSourceForWorld,
+  revokeObserverConnection,
+  updateObserverConnectionBearer,
+  upsertObserverConnection,
+  type ObserverConnectionRow,
+  type ResolvedObserverWorldSource,
+} from './observerConnection'
+export {
   getRarityCatalogPctsForMetric,
   rebuildRarityCatalog,
   liveAchievementHolderCountsBySlug,

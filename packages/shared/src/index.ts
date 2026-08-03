@@ -1,3 +1,4 @@
+export * from './secretBox'
 export * from './characterOutfit'
 export * from './snowflake'
 export * from './snowflakeCodec'

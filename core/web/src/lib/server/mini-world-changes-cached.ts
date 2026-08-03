@@ -1,7 +1,10 @@
 import 'server-only'
 import { getServerApiOrigin } from './api-origin'
+import { serverSaveInstantOnBerlinDay } from '@tibia-true-face/shared'
 
-const TTL_MS = 20_000
+const TTL_MS_DEFAULT = 20_000
+const TTL_MS_SS_WINDOW = 5_000
+const SS_POLL_WINDOW_MS = 3 * 60 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 10_000
 
 export type MiniWorldChangeWorldDto = {
@@ -23,9 +26,18 @@ export type MiniWorldChangesResponse = { worlds: MiniWorldChangeWorldDto[] }
 let cache: { t: number; v: MiniWorldChangeWorldDto[] } | null = null
 let inFlight: Promise<MiniWorldChangeWorldDto[]> | null = null
 
+function cacheTtlMs(nowMs: number = Date.now()): number {
+  const ssMs = serverSaveInstantOnBerlinDay(nowMs)
+  if (nowMs >= ssMs && nowMs <= ssMs + SS_POLL_WINDOW_MS) {
+    return TTL_MS_SS_WINDOW
+  }
+  return TTL_MS_DEFAULT
+}
+
 export async function getMiniWorldChanges(): Promise<MiniWorldChangeWorldDto[]> {
   const now = Date.now()
-  if (cache && now - cache.t < TTL_MS) {
+  const ttl = cacheTtlMs(now)
+  if (cache && now - cache.t < ttl) {
     return cache.v
   }
   if (inFlight) return inFlight

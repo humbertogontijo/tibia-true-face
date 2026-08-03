@@ -134,6 +134,13 @@
       "when": 1797000000000,
       "tag": "0018_tibiamaps_archive_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798000000000,
+      "tag": "0019_observer_connection",
+      "breakpoints": true
     }
   ]
 }

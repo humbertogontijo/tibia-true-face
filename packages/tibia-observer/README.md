@@ -18,20 +18,18 @@ npm install -g tibia-observer
 import {
   fetchObserverMiniWorldChanges,
   ensureMiniWorldChangeRules,
-  parseObserverMwcWorlds,
 } from 'tibia-observer'
 
-const worlds = parseObserverMwcWorlds(process.env.OBSERVER_MWC_WORLDS)
 await ensureMiniWorldChangeRules({
-  bearerToken: process.env.OBSERVER_BEARER_TOKEN!,
-  worlds,
+  bearerToken: bearer,
+  worlds: ['Yubra', 'Sombra'],
 })
-const active = await fetchObserverMiniWorldChanges({
-  bearerToken: process.env.OBSERVER_BEARER_TOKEN!,
-})
+const active = await fetchObserverMiniWorldChanges({ bearerToken: bearer })
 ```
 
-CipSoft allows at most **5** mini-world-change notification rules (one world each). Use `OBSERVER_MWC_WORLDS` for the worlds to cover.
+CipSoft allows at most **5** mini-world-change notification rules (one world each) **per Observer connection**.
+
+tibiagram stores community-contributed connections (user App Tokens) and runs a **planner + per-world poll** fan-out on the `observer` queue. Set `OBSERVER_TOKEN_ENCRYPTION_KEY` so bearers can be stored encrypted.
 
 On servers (Bun/Node), set `TIBIA_FETCH_PROXY` (same HTTP proxy as bazaar, e.g. Tailscale exit node) so requests to `observer.tibia.com` are not blocked by Cloudflare with HTTP 403. Browsers ignore this env.
 
@@ -40,7 +38,7 @@ On servers (Bun/Node), set `TIBIA_FETCH_PROXY` (same HTTP proxy as bazaar, e.g. 
 ```bash
 tibia-observer status
 tibia-observer login --token ABCDE --device M2007J20CG
-tibia-observer configure-mwc --bearer "$OBSERVER_BEARER_TOKEN" --worlds Yubra,Sombra
-tibia-observer mwc --bearer "$OBSERVER_BEARER_TOKEN"
-tibia-observer worlds --bearer "$OBSERVER_BEARER_TOKEN"
+tibia-observer configure-mwc --bearer "$BEARER" --worlds Yubra,Sombra
+tibia-observer mwc --bearer "$BEARER"
+tibia-observer worlds --bearer "$BEARER"
 ```

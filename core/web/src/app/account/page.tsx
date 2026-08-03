@@ -21,6 +21,34 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
+type ObserverConnectionPublic = {
+  status: string
+  worlds: string[]
+  lastOkAt: string | null
+  lastError: string | null
+  lastRefreshedAt: string | null
+  createdAt: string
+  updatedAt: string
+  websiteConnectUrl: string
+  maxWorlds: number
+}
+
+type ObserverMeResponse =
+  | {
+      connected: false
+      websiteConnectUrl: string
+      maxWorlds: number
+    }
+  | {
+      connected: true
+      connection: ObserverConnectionPublic
+    }
+
+type CoverageResponse = {
+  coveredCount: number
+  activeConnections: number
+}
+
 export default function AccountPage() {
   const t = useTranslations('account')
   const tc = useTranslations('common')
@@ -33,6 +61,12 @@ export default function AccountPage() {
   const [addCharacterError, setAddCharacterError] = useState<string | null>(null)
   const [addCharacterOpen, setAddCharacterOpen] = useState(false)
 
+  const [observer, setObserver] = useState<ObserverMeResponse | null>(null)
+  const [observerError, setObserverError] = useState<string | null>(null)
+  const [accessToken, setAccessToken] = useState('')
+  const [observerBusy, setObserverBusy] = useState(false)
+  const [coverage, setCoverage] = useState<CoverageResponse | null>(null)
+
   useEffect(() => {
     if (!session?.user) return
     void (async () => {
@@ -44,6 +78,20 @@ export default function AccountPage() {
       else if (res.data?.characters) setCharacters(res.data.characters)
     })()
   }, [session?.user])
+
+  useEffect(() => {
+    if (!session?.user) return
+    void (async () => {
+      setObserverError(null)
+      const [me, cov] = await Promise.all([
+        api<ObserverMeResponse>('/me/observer'),
+        api<CoverageResponse>('/observer/coverage'),
+      ])
+      if (me.error) setObserverError(t('observerLoadError'))
+      else if (me.data) setObserver(me.data)
+      if (cov.data) setCoverage(cov.data)
+    })()
+  }, [session?.user, t])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -79,6 +127,48 @@ export default function AccountPage() {
     if (list.data?.characters) setCharacters(list.data.characters)
   }
 
+  async function connectObserver(e: React.FormEvent) {
+    e.preventDefault()
+    if (!session?.user) return
+    setObserverBusy(true)
+    setObserverError(null)
+    const res = await api<ObserverMeResponse>('/me/observer/connect', {
+      method: 'POST',
+      body: JSON.stringify({ accessToken }),
+    })
+    setObserverBusy(false)
+    if (res.error) {
+      if (res.error === 'observer_not_configured') {
+        setObserverError(t('observerNotConfigured'))
+      } else {
+        setObserverError(t('observerConnectError'))
+      }
+      return
+    }
+    setAccessToken('')
+    if (res.data) setObserver(res.data)
+    const cov = await api<CoverageResponse>('/observer/coverage')
+    if (cov.data) setCoverage(cov.data)
+  }
+
+  async function disconnectObserver() {
+    if (!session?.user) return
+    setObserverBusy(true)
+    setObserverError(null)
+    const res = await api<{ ok: boolean }>('/me/observer/connect', {
+      method: 'DELETE',
+    })
+    setObserverBusy(false)
+    if (res.error) {
+      setObserverError(t('observerConnectError'))
+      return
+    }
+    const me = await api<ObserverMeResponse>('/me/observer')
+    if (me.data) setObserver(me.data)
+    const cov = await api<CoverageResponse>('/observer/coverage')
+    if (cov.data) setCoverage(cov.data)
+  }
+
   if (isPending) {
     return (
       <p className="text-muted-foreground animate-pulse">{t('loadingSession')}</p>
@@ -104,6 +194,13 @@ export default function AccountPage() {
       </div>
     )
   }
+
+  const connectUrl =
+    observer?.connected === false
+      ? observer.websiteConnectUrl
+      : observer?.connected
+        ? observer.connection.websiteConnectUrl
+        : 'https://www.tibia.com/account/?subtopic=accountmanagement&page=tibiaobserver&step=showconnecttibiaobservertoken&source=tibiaobserver&rejectcookies='
 
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-6 sm:space-y-8 md:space-y-10">
@@ -147,6 +244,89 @@ export default function AccountPage() {
           </div>
         </form>
       </AccountDialog>
+
+      <section id="observer" className="space-y-4 scroll-mt-8">
+        <h2 className="text-xl font-bold tracking-tight text-foreground md:text-2xl">
+          {t('observerSectionTitle')}
+        </h2>
+        <p className="max-w-2xl text-sm text-muted-foreground">{t('observerDescription')}</p>
+        {coverage ? (
+          <p className="text-sm text-muted-foreground">
+            {t('observerCoverage', {
+              count: coverage.coveredCount,
+              connections: coverage.activeConnections,
+            })}
+          </p>
+        ) : null}
+        {observerError ? (
+          <Alert variant="destructive">
+            <AlertDescription>{observerError}</AlertDescription>
+          </Alert>
+        ) : null}
+        {observer?.connected ? (
+          <Card>
+            <CardContent className="flex flex-col gap-3 py-6">
+              <p className="text-sm font-medium text-foreground">{t('observerConnected')}</p>
+              <p className="text-sm text-muted-foreground">
+                {t('observerStatus', { status: observer.connection.status })}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {observer.connection.worlds.length > 0
+                  ? t('observerWorlds', {
+                      worlds: observer.connection.worlds.join(', '),
+                    })
+                  : t('observerNoWorlds')}
+              </p>
+              {observer.connection.lastError ? (
+                <p className="text-sm text-destructive">{observer.connection.lastError}</p>
+              ) : null}
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={observerBusy}
+                  onClick={() => void disconnectObserver()}
+                >
+                  {observerBusy ? t('observerDisconnecting') : t('observerDisconnect')}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col gap-4 py-6">
+              <p className="text-sm text-muted-foreground">{t('observerConnectHint')}</p>
+              <div>
+                <Button asChild variant="secondary">
+                  <a href={connectUrl} target="_blank" rel="noopener noreferrer">
+                    {t('observerOpenTibia')}
+                  </a>
+                </Button>
+              </div>
+              <form onSubmit={connectObserver} className="flex flex-col gap-3 sm:max-w-sm">
+                <Field orientation="vertical" className="gap-2">
+                  <FieldLabel htmlFor="observer-access-token">
+                    {t('observerAccessToken')}
+                  </FieldLabel>
+                  <Input
+                    id="observer-access-token"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={t('observerAccessTokenPlaceholder')}
+                    value={accessToken}
+                    onChange={(e) => setAccessToken(e.target.value)}
+                    required
+                    maxLength={8}
+                  />
+                </Field>
+                <Button type="submit" disabled={observerBusy || !accessToken.trim()}>
+                  {observerBusy ? t('observerConnecting') : t('observerConnect')}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        )}
+      </section>
 
       <section id="add-character" className="space-y-4 scroll-mt-8">
         <div className="flex flex-wrap items-start justify-between gap-3">

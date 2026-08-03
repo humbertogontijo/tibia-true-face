@@ -124,5 +124,15 @@ export const workerAppConfig = {
       'OBSERVER_MWC_POLL_MAX_AFTER_SS_MS',
       3 * 60 * 60 * 1000,
     ),
+    /** Per-world poll delay SS → SS+2h (default 5s). */
+    backoffAggressiveMs: optionalEnvPositiveInt(
+      'OBSERVER_MWC_BACKOFF_AGGRESSIVE_MS',
+      5_000,
+    ),
+    /** Per-world poll delay SS+2h → hard end (default 15s). */
+    backoffCeilingMs: optionalEnvPositiveInt(
+      'OBSERVER_MWC_BACKOFF_CEILING_MS',
+      15_000,
+    ),
   },
 } as const

@@ -506,6 +506,38 @@ export const miniWorldChangeState = pgTable(
   (t) => [index('mini_world_change_state_observed_at_idx').on(t.observedAt)],
 )
 
+/**
+ * Community (or seed) Tibia Observer session used for MWC rules / boot detection.
+ * Bearer is AES-GCM encrypted (`v1.…`) with OBSERVER_TOKEN_ENCRYPTION_KEY.
+ */
+export type ObserverConnectionStatus = 'active' | 'auth_failed' | 'revoked'
+
+export const observerConnection = pgTable(
+  'observer_connection',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    deviceIdentification: text('device_identification').notNull(),
+    bearerTokenEncrypted: text('bearer_token_encrypted').notNull(),
+    status: text('status').$type<ObserverConnectionStatus>().notNull().default('active'),
+    /** Assigned MWC worlds for this connection (max 5 / CipSoft). */
+    worlds: jsonb('worlds').$type<string[]>().notNull().default([]),
+    lastOkAt: timestamp('last_ok_at', { mode: 'date' }),
+    lastError: text('last_error'),
+    lastRefreshedAt: timestamp('last_refreshed_at', { mode: 'date' }),
+    /** Server-save instant (ms) for which MWC rules were last ensured. */
+    rulesEnsuredForSsMs: bigint('rules_ensured_for_ss_ms', { mode: 'number' }),
+    createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('observer_connection_user_id_unique').on(t.userId),
+    index('observer_connection_status_idx').on(t.status),
+  ],
+)
+
 /** TibiaWiki `achievement` domain (columns mirror {@link AchievementCatalogEntry}; unmapped keys in `extra`). */
 export const achievement = pgTable('achievement', {
   slug: text('slug').primaryKey(),
@@ -744,6 +776,11 @@ export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),
   userCharacters: many(userCharacters),
+  observerConnections: many(observerConnection),
+}))
+
+export const observerConnectionRelations = relations(observerConnection, ({ one }) => ({
+  user: one(user, { fields: [observerConnection.userId], references: [user.id] }),
 }))
 
 export const charactersRelations = relations(characters, ({ many, one }) => ({
