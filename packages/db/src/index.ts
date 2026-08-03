@@ -43,10 +43,12 @@ export {
   type MiniWorldChangeWorldState,
 } from './miniWorldChangeState'
 export {
+  assignRaidWorldsForConnection,
   assignWorldsForConnection,
   decryptObserverBearer,
   deleteObserverConnectionForUser,
   encryptObserverBearer,
+  flattenAssignedRaidWorlds,
   flattenAssignedWorlds,
   getObserverConnectionById,
   getObserverConnectionForUser,
@@ -56,13 +58,32 @@ export {
   listKnownWorldNamesFromDb,
   markObserverConnectionAuthFailed,
   markObserverConnectionOk,
+  mergeWorldCatalogs,
+  resolveObserverSourceForRaidWorld,
   resolveObserverSourceForWorld,
+  resolveObserverWorldSelection,
   revokeObserverConnection,
   updateObserverConnectionBearer,
+  updateObserverConnectionRaidWorlds,
+  updateObserverConnectionWorlds,
   upsertObserverConnection,
   type ObserverConnectionRow,
+  type ObserverCoverageSummary,
+  type ObserverWorldCoverage,
+  type ResolveObserverWorldSelectionResult,
   type ResolvedObserverWorldSource,
 } from './observerConnection'
+export {
+  getAllRaidStates,
+  getRaidStateForWorld,
+  upsertRaidState,
+  type RaidWorldState,
+} from './raidState'
+export {
+  getDailyBoosts,
+  upsertDailyBoosts,
+  type DailyBoostsRow,
+} from './dailyBoosts'
 export {
   getRarityCatalogPctsForMetric,
   rebuildRarityCatalog,

@@ -507,10 +507,42 @@ export const miniWorldChangeState = pgTable(
 )
 
 /**
- * Community (or seed) Tibia Observer session used for MWC rules / boot detection.
+ * Community (or seed) Tibia Observer session used for MWC rules / boot detection
+ * and raid tracking on fully unlocked worlds.
  * Bearer is AES-GCM encrypted (`v1.…`) with OBSERVER_TOKEN_ENCRYPTION_KEY.
  */
 export type ObserverConnectionStatus = 'active' | 'auth_failed' | 'revoked'
+
+export type RaidAnnouncementRow = {
+  raidId: string
+  announcementDate: string
+  startDate: string
+  areaName: string
+  subareaName: string
+  ruleIds: string[]
+}
+
+export const raidState = pgTable(
+  'raid_state',
+  {
+    worldName: text('world_name').primaryKey(),
+    announcements: jsonb('announcements').$type<RaidAnnouncementRow[]>().notNull().default([]),
+    observedAt: timestamp('observed_at', { mode: 'date' }).notNull().defaultNow(),
+  },
+  (t) => [index('raid_state_observed_at_idx').on(t.observedAt)],
+)
+
+/** Singleton row key for today’s global boosted creature + boss. */
+export const DAILY_BOOSTS_ROW_ID = 'current' as const
+
+export const dailyBoosts = pgTable('daily_boosts', {
+  id: text('id').primaryKey().default(DAILY_BOOSTS_ROW_ID),
+  boostedCreatureName: text('boosted_creature_name'),
+  boostedCreatureFileName: text('boosted_creature_file_name'),
+  boostedBossName: text('boosted_boss_name'),
+  boostedBossFileName: text('boosted_boss_file_name'),
+  observedAt: timestamp('observed_at', { mode: 'date' }).notNull().defaultNow(),
+})
 
 export const observerConnection = pgTable(
   'observer_connection',
@@ -524,11 +556,15 @@ export const observerConnection = pgTable(
     status: text('status').$type<ObserverConnectionStatus>().notNull().default('active'),
     /** Assigned MWC worlds for this connection (max 5 / CipSoft). */
     worlds: jsonb('worlds').$type<string[]>().notNull().default([]),
+    /** Assigned raid worlds (full Measuring Tibia unlock; independent of MWC slots). */
+    raidWorlds: jsonb('raid_worlds').$type<string[]>().notNull().default([]),
     lastOkAt: timestamp('last_ok_at', { mode: 'date' }),
     lastError: text('last_error'),
     lastRefreshedAt: timestamp('last_refreshed_at', { mode: 'date' }),
     /** Server-save instant (ms) for which MWC rules were last ensured. */
     rulesEnsuredForSsMs: bigint('rules_ensured_for_ss_ms', { mode: 'number' }),
+    /** When raid notification rules were last pushed for `raidWorlds`. */
+    raidRulesEnsuredAt: timestamp('raid_rules_ensured_at', { mode: 'date' }),
     createdAt: timestamp('created_at', { mode: 'date' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { mode: 'date' }).notNull().defaultNow(),
   },

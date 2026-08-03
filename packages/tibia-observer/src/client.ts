@@ -4,10 +4,14 @@ import {
   OBSERVER_ENDPOINTS,
 } from './endpoints'
 import type {
+  Area,
+  BoostedCreatureResponse,
   CharacterData,
+  ExploredAreaData,
   LoginAccessTokenData,
   MiniWorldChange,
   MiniWorldChangeNotification,
+  RaidAnnouncementNotification,
   UserSettings,
   WorldData,
 } from './types'
@@ -35,6 +39,12 @@ export const MWC_GLOBAL_WORLD_SENTINEL = '*'
 
 /** CipSoft `maximumMiniWorldChangeNotificationRules` (confirmed via `/Status`). */
 export const OBSERVER_MAX_MWC_RULES = 5
+
+/**
+ * Fallback when `/Status` dynamic settings are unavailable.
+ * Override via dynamicClientSettings.maximumRaidNotificationRules when present.
+ */
+export const OBSERVER_MAX_RAID_RULES_DEFAULT = 10
 
 export type ObserverMiniWorldChangesByWorld = Map<string, string[]>
 
@@ -535,4 +545,309 @@ export function maskObserverToken(token: string): string {
   const t = token.trim()
   if (t.length <= 4) return '••••'
   return `••••${t.slice(-4)}`
+}
+
+/** Parse unique world names (no CipSoft MWC cap). */
+export function parseObserverWorldList(
+  value: string | readonly string[] | undefined | null,
+  max = Number.POSITIVE_INFINITY,
+): string[] {
+  const parts =
+    typeof value === 'string'
+      ? value.split(',')
+      : Array.isArray(value)
+        ? value
+        : []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const part of parts) {
+    const w = (typeof part === 'string' ? part : '').trim()
+    if (!w) continue
+    const key = w.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(w)
+    if (out.length >= max) break
+  }
+  return out
+}
+
+/** Max raid rules from Status dynamic settings, else {@link OBSERVER_MAX_RAID_RULES_DEFAULT}. */
+export function maximumRaidNotificationRulesFromStatus(
+  status: ObserverStatus | null | undefined,
+): number {
+  const dyn = status?.dynamicClientSettings
+  if (isRecord(dyn)) {
+    const n = asNumber(dyn.maximumRaidNotificationRules)
+    if (n != null && n > 0) return Math.floor(n)
+  }
+  return OBSERVER_MAX_RAID_RULES_DEFAULT
+}
+
+function asArea(raw: unknown): Area | null {
+  if (!isRecord(raw)) return null
+  const areaId = asNumber(raw.areaId)
+  const name = asString(raw.name)
+  if (areaId == null || !name) return null
+  return { areaId, name }
+}
+
+export function parseObserverAreaData(raw: unknown): Area[] {
+  const areasRaw = isRecord(raw) ? raw.areas : null
+  const arr = Array.isArray(areasRaw) ? areasRaw : Array.isArray(raw) ? raw : []
+  const out: Area[] = []
+  for (const item of arr) {
+    const a = asArea(item)
+    if (a) out.push(a)
+  }
+  return out
+}
+
+export function parseObserverExploredAreas(raw: unknown): ExploredAreaData[] {
+  const arr = Array.isArray(raw) ? raw : []
+  const out: ExploredAreaData[] = []
+  for (const item of arr) {
+    if (!isRecord(item)) continue
+    const world = asString(item.world)
+    if (!world) continue
+    const exploredRaw = item.exploredAreas
+    const exploredAreas: Area[] = []
+    if (Array.isArray(exploredRaw)) {
+      for (const a of exploredRaw) {
+        const area = asArea(a)
+        if (area) exploredAreas.push(area)
+      }
+    }
+    out.push({ world, exploredAreas })
+  }
+  return out
+}
+
+/** True when every catalog area id is present in explored (full Measuring Tibia unlock). */
+export function isWorldRaidCapable(
+  exploredAreaIds: readonly number[],
+  catalogAreaIds: readonly number[],
+): boolean {
+  if (catalogAreaIds.length === 0) return false
+  const have = new Set(exploredAreaIds)
+  for (const id of catalogAreaIds) {
+    if (!have.has(id)) return false
+  }
+  return true
+}
+
+/**
+ * Worlds where the Observer account has fully explored every catalog area
+ * (raid-subscribable coverage).
+ */
+export function listRaidCapableWorlds(
+  explored: readonly ExploredAreaData[],
+  catalog: readonly Area[],
+): string[] {
+  const catalogIds = catalog.map((a) => a.areaId)
+  if (catalogIds.length === 0) return []
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const e of explored) {
+    const world = e.world?.trim()
+    if (!world) continue
+    const key = world.toLowerCase()
+    if (seen.has(key)) continue
+    const ids = e.exploredAreas.map((a) => a.areaId)
+    if (!isWorldRaidCapable(ids, catalogIds)) continue
+    seen.add(key)
+    out.push(world)
+  }
+  return out.sort((a, b) => a.localeCompare(b))
+}
+
+export function parseRaidAnnouncements(raw: unknown): RaidAnnouncementNotification[] {
+  const arr = Array.isArray(raw) ? raw : []
+  const out: RaidAnnouncementNotification[] = []
+  for (const item of arr) {
+    if (!isRecord(item)) continue
+    const raidIdRaw = item.raidId
+    const raidId =
+      typeof raidIdRaw === 'string' || typeof raidIdRaw === 'number'
+        ? raidIdRaw
+        : null
+    const announcementDate = asString(item.announcementDate)
+    const startDate = asString(item.startDate)
+    const worldName = asString(item.worldName)
+    const areaName = asString(item.areaName) ?? ''
+    const subareaName = asString(item.subareaName) ?? ''
+    if (raidId == null || !announcementDate || !startDate || !worldName) continue
+    const ruleIds = Array.isArray(item.ruleIds)
+      ? item.ruleIds.filter((x): x is string => typeof x === 'string')
+      : []
+    out.push({
+      raidId,
+      announcementDate,
+      startDate,
+      worldName,
+      areaName,
+      subareaName,
+      ruleIds,
+    })
+  }
+  return out
+}
+
+export function parseBoostedCreatureResponse(raw: unknown): BoostedCreatureResponse {
+  if (!isRecord(raw)) {
+    return { boostedCreature: null, boostedBoss: null }
+  }
+  const parseOne = (v: unknown) => {
+    if (!isRecord(v)) return null
+    const name = asString(v.name)
+    const fileName = asString(v.fileName)
+    if (!name) return null
+    return { name, fileName: fileName ?? '' }
+  }
+  return {
+    boostedCreature: parseOne(raw.boostedCreature),
+    boostedBoss: parseOne(raw.boostedBoss),
+  }
+}
+
+export async function fetchObserverAreaData(
+  options: FetchObserverOptions,
+): Promise<Area[]> {
+  const ep = OBSERVER_ENDPOINTS.areaGetAreaData
+  const res = await observerFetch(ep.path, {
+    method: ep.method,
+    bearerToken: options.bearerToken,
+    timeoutMs: options.timeoutMs,
+  })
+  if (!res.ok) {
+    throw await observerHttpError(res, 'Area/GetAreaData')
+  }
+  return parseObserverAreaData(await parseObserverJson(res, 'Area/GetAreaData'))
+}
+
+export async function fetchObserverExploredAreas(
+  options: FetchObserverOptions,
+): Promise<ExploredAreaData[]> {
+  const ep = OBSERVER_ENDPOINTS.areaExploredAreas
+  const res = await observerFetch(ep.path, {
+    method: ep.method,
+    bearerToken: options.bearerToken,
+    timeoutMs: options.timeoutMs,
+  })
+  if (!res.ok) {
+    throw await observerHttpError(res, 'Area/ExploredAreas')
+  }
+  return parseObserverExploredAreas(
+    await parseObserverJson(res, 'Area/ExploredAreas'),
+  )
+}
+
+export async function fetchObserverRaids(
+  options: FetchObserverOptions,
+): Promise<RaidAnnouncementNotification[]> {
+  const ep = OBSERVER_ENDPOINTS.raids
+  const res = await observerFetch(ep.path, {
+    method: ep.method,
+    bearerToken: options.bearerToken,
+    timeoutMs: options.timeoutMs,
+  })
+  if (!res.ok) {
+    throw await observerHttpError(res, 'Raids')
+  }
+  return parseRaidAnnouncements(await parseObserverJson(res, 'Raids'))
+}
+
+export async function fetchObserverBoostedCreature(
+  options: FetchObserverOptions,
+): Promise<BoostedCreatureResponse> {
+  const ep = OBSERVER_ENDPOINTS.dashboardBoostedCreature
+  const res = await observerFetch(ep.path, {
+    method: ep.method,
+    bearerToken: options.bearerToken,
+    timeoutMs: options.timeoutMs,
+  })
+  if (!res.ok) {
+    throw await observerHttpError(res, 'Dashboard/boostedCreature')
+  }
+  return parseBoostedCreatureResponse(
+    await parseObserverJson(res, 'Dashboard/boostedCreature'),
+  )
+}
+
+export type EnsureRaidNotificationRulesResult = {
+  bearerToken: string
+  worlds: string[]
+  regionIds: number[]
+  truncated: boolean
+  rules: UserSettings['raidNotificationRules']
+}
+
+/**
+ * Ensure raid notification rules for `worlds` (max rules), each covering `regionIds`.
+ * Refreshes the bearer via Account/login and stores settings (other rule groups preserved).
+ */
+export async function ensureRaidNotificationRules(options: {
+  bearerToken: string
+  worlds: string[]
+  regionIds: number[]
+  maxRules?: number
+  timeoutMs?: number
+}): Promise<EnsureRaidNotificationRulesResult> {
+  const max = options.maxRules ?? OBSERVER_MAX_RAID_RULES_DEFAULT
+  const truncated = options.worlds.filter((w) => w.trim()).length > max
+  const requested = parseObserverWorldList(options.worlds, max)
+  const regionIds = [
+    ...new Set(
+      options.regionIds.filter((id) => typeof id === 'number' && Number.isFinite(id)),
+    ),
+  ].sort((a, b) => a - b)
+
+  const login = await refreshObserverSession({
+    bearerToken: options.bearerToken,
+    timeoutMs: options.timeoutMs,
+  })
+  const bearerToken = login.bearerToken!
+  const settings = login.userSettings
+  if (!settings) {
+    throw new Error('[tibia-observer] login missing userSettings')
+  }
+
+  const existingByWorld = new Map(
+    (settings.raidNotificationRules ?? [])
+      .filter((r) => typeof r.world === 'string' && r.world.trim())
+      .map((r) => [r.world!.toLowerCase(), r]),
+  )
+
+  const rules = requested.map((world) => {
+    const prev = existingByWorld.get(world.toLowerCase())
+    return {
+      ruleId: prev?.ruleId ?? randomRuleId(),
+      ruleName: prev?.ruleName?.trim() || `All raids ${world}`,
+      world,
+      regionIds,
+      areaRevealed: 'appAndPushNotifications' as const,
+      subareaRevealed: 'appAndPushNotifications' as const,
+      raidStarted: 'appAndPushNotifications' as const,
+    }
+  })
+
+  const next: UserSettings = {
+    ...settings,
+    appSetupCompleted: true,
+    raidNotificationRules: rules,
+  }
+
+  const stored = await storeObserverUserSettings({
+    bearerToken,
+    settings: next,
+    timeoutMs: options.timeoutMs,
+  })
+
+  return {
+    bearerToken,
+    worlds: requested,
+    regionIds,
+    truncated,
+    rules: stored.raidNotificationRules ?? rules,
+  }
 }

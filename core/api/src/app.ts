@@ -10,6 +10,8 @@ import { bossChancesRoutes } from './routes/boss-chances'
 import { wikiRoutes } from './routes/wiki'
 import { miniWorldChangesRoutes } from './routes/mini-world-changes'
 import { observerRoutes } from './routes/observer'
+import { raidsRoutes } from './routes/raids'
+import { boostsRoutes } from './routes/boosts'
 
 /** JSON + auth surface mounted at `/api/*` (standalone Bun and Next `hono/vercel`). */
 const api = new Hono()
@@ -41,6 +43,8 @@ api.use('/characters/*', readRateLimit)
 api.use('/statistics/*', readRateLimit)
 api.use('/boss-chances/*', readRateLimit)
 api.use('/mini-world-changes', readRateLimit)
+api.use('/raids', readRateLimit)
+api.use('/boosts', readRateLimit)
 api.use('/observer/*', readRateLimit)
 api.use('/me/observer', readRateLimit)
 api.use('/me/observer/*', writeRateLimit)
@@ -53,6 +57,8 @@ api.route('/', charactersRoutes)
 api.route('/', internalRoutes)
 api.route('/', bossChancesRoutes)
 api.route('/', miniWorldChangesRoutes)
+api.route('/', raidsRoutes)
+api.route('/', boostsRoutes)
 api.route('/', observerRoutes)
 api.route('/', wikiRoutes)
 

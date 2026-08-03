@@ -12,7 +12,9 @@ import {
   type ObserverConnectionStatus,
   userCharacters,
 } from './schema'
+import { getDailyBoosts } from './dailyBoosts'
 import { getAllMiniWorldChangeStates } from './miniWorldChangeState'
+import { getAllRaidStates } from './raidState'
 
 export type ObserverConnectionRow = {
   id: string
@@ -21,12 +23,48 @@ export type ObserverConnectionRow = {
   bearerTokenEncrypted: string
   status: ObserverConnectionStatus
   worlds: string[]
+  raidWorlds: string[]
   lastOkAt: Date | null
   lastError: string | null
   lastRefreshedAt: Date | null
   rulesEnsuredForSsMs: number | null
+  raidRulesEnsuredAt: Date | null
   createdAt: Date
   updatedAt: Date
+}
+
+function mapObserverConnectionRow(r: {
+  id: string
+  userId: string
+  deviceIdentification: string
+  bearerTokenEncrypted: string
+  status: ObserverConnectionStatus
+  worlds: string[] | null
+  raidWorlds: string[] | null
+  lastOkAt: Date | null
+  lastError: string | null
+  lastRefreshedAt: Date | null
+  rulesEnsuredForSsMs: number | null
+  raidRulesEnsuredAt: Date | null
+  createdAt: Date
+  updatedAt: Date
+}): ObserverConnectionRow {
+  return {
+    id: r.id,
+    userId: r.userId,
+    deviceIdentification: r.deviceIdentification,
+    bearerTokenEncrypted: r.bearerTokenEncrypted,
+    status: r.status,
+    worlds: r.worlds ?? [],
+    raidWorlds: r.raidWorlds ?? [],
+    lastOkAt: r.lastOkAt,
+    lastError: r.lastError,
+    lastRefreshedAt: r.lastRefreshedAt,
+    rulesEnsuredForSsMs: r.rulesEnsuredForSsMs,
+    raidRulesEnsuredAt: r.raidRulesEnsuredAt,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  }
 }
 
 export type ResolvedObserverWorldSource = {
@@ -57,20 +95,7 @@ export async function listActiveObserverConnections(
     .select()
     .from(observerConnection)
     .where(eq(observerConnection.status, 'active'))
-  return rows.map((r) => ({
-    id: r.id,
-    userId: r.userId,
-    deviceIdentification: r.deviceIdentification,
-    bearerTokenEncrypted: r.bearerTokenEncrypted,
-    status: r.status,
-    worlds: r.worlds ?? [],
-    lastOkAt: r.lastOkAt,
-    lastError: r.lastError,
-    lastRefreshedAt: r.lastRefreshedAt,
-    rulesEnsuredForSsMs: r.rulesEnsuredForSsMs,
-    createdAt: r.createdAt,
-    updatedAt: r.updatedAt,
-  }))
+  return rows.map(mapObserverConnectionRow)
 }
 
 export async function getObserverConnectionForUser(
@@ -83,20 +108,7 @@ export async function getObserverConnectionForUser(
     .where(eq(observerConnection.userId, userId))
     .limit(1)
   if (!row) return null
-  return {
-    id: row.id,
-    userId: row.userId,
-    deviceIdentification: row.deviceIdentification,
-    bearerTokenEncrypted: row.bearerTokenEncrypted,
-    status: row.status,
-    worlds: row.worlds ?? [],
-    lastOkAt: row.lastOkAt,
-    lastError: row.lastError,
-    lastRefreshedAt: row.lastRefreshedAt,
-    rulesEnsuredForSsMs: row.rulesEnsuredForSsMs,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }
+  return mapObserverConnectionRow(row)
 }
 
 export async function getObserverConnectionById(
@@ -109,20 +121,7 @@ export async function getObserverConnectionById(
     .where(eq(observerConnection.id, id))
     .limit(1)
   if (!row) return null
-  return {
-    id: row.id,
-    userId: row.userId,
-    deviceIdentification: row.deviceIdentification,
-    bearerTokenEncrypted: row.bearerTokenEncrypted,
-    status: row.status,
-    worlds: row.worlds ?? [],
-    lastOkAt: row.lastOkAt,
-    lastError: row.lastError,
-    lastRefreshedAt: row.lastRefreshedAt,
-    rulesEnsuredForSsMs: row.rulesEnsuredForSsMs,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }
+  return mapObserverConnectionRow(row)
 }
 
 /** All worlds currently claimed by active community connections. lower → display. */
@@ -139,17 +138,54 @@ export function flattenAssignedWorlds(
   return map
 }
 
-/** Resolve bearer + connection id for a world (first active community connection). */
-export async function resolveObserverSourceForWorld(
+/** Raid worlds claimed by active connections. lower → display. */
+export function flattenAssignedRaidWorlds(
+  connections: readonly { raidWorlds: string[] }[],
+): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const c of connections) {
+    for (const w of c.raidWorlds) {
+      const key = w.toLowerCase()
+      if (!map.has(key)) map.set(key, w)
+    }
+  }
+  return map
+}
+
+/**
+ * Greedy assign raid worlds up to `maxSlots`: prefer capability list not covered
+ * by others (first-wins community cover).
+ */
+export function assignRaidWorldsForConnection(args: {
+  capable: readonly string[]
+  coveredByOthers: Set<string>
+  maxSlots: number
+}): string[] {
+  const out: string[] = []
+  const used = new Set<string>()
+  for (const w of args.capable) {
+    if (out.length >= args.maxSlots) break
+    const name = w.trim()
+    if (!name) continue
+    const low = name.toLowerCase()
+    if (used.has(low) || args.coveredByOthers.has(low)) continue
+    used.add(low)
+    out.push(name)
+  }
+  return out
+}
+
+async function resolveSourceFromWorldList(
   db: Db,
   worldName: string,
+  pickWorlds: (c: ObserverConnectionRow) => string[],
 ): Promise<ResolvedObserverWorldSource | null> {
   const key = worldName.trim().toLowerCase()
   if (!key) return null
 
   const active = await listActiveObserverConnections(db)
   for (const c of active) {
-    const match = c.worlds.find((w) => w.toLowerCase() === key)
+    const match = pickWorlds(c).find((w) => w.toLowerCase() === key)
     if (!match) continue
     try {
       const bearerToken = await decryptObserverBearer(c.bearerTokenEncrypted)
@@ -164,6 +200,22 @@ export async function resolveObserverSourceForWorld(
     }
   }
   return null
+}
+
+/** Resolve bearer + connection id for an MWC world (first active community connection). */
+export async function resolveObserverSourceForWorld(
+  db: Db,
+  worldName: string,
+): Promise<ResolvedObserverWorldSource | null> {
+  return resolveSourceFromWorldList(db, worldName, (c) => c.worlds)
+}
+
+/** Resolve bearer for a raid-tracked world (first active connection with raidWorlds). */
+export async function resolveObserverSourceForRaidWorld(
+  db: Db,
+  worldName: string,
+): Promise<ResolvedObserverWorldSource | null> {
+  return resolveSourceFromWorldList(db, worldName, (c) => c.raidWorlds)
 }
 
 /** Worlds preferred by verified user characters (from character_data.world). */
@@ -227,6 +279,80 @@ export function assignWorldsForConnection(args: {
   return out
 }
 
+export type ResolveObserverWorldSelectionResult =
+  | { ok: true; worlds: string[] }
+  | {
+      ok: false
+      error: 'empty' | 'too_many' | 'unknown_world' | 'world_taken' | 'duplicate'
+      detail?: string
+    }
+
+/**
+ * Resolve user-picked world names against a catalog (case-insensitive).
+ * Rejects empty/oversized lists, unknown names, and worlds claimed by others.
+ */
+export function resolveObserverWorldSelection(args: {
+  requested: readonly string[]
+  catalog: readonly string[]
+  coveredByOthers: Set<string>
+  maxSlots?: number
+}): ResolveObserverWorldSelectionResult {
+  const max = args.maxSlots ?? 5
+  if (args.requested.length === 0) {
+    return { ok: false, error: 'empty' }
+  }
+  if (args.requested.length > max) {
+    return { ok: false, error: 'too_many', detail: String(max) }
+  }
+
+  const catalogByKey = new Map<string, string>()
+  for (const w of args.catalog) {
+    const name = w.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (!catalogByKey.has(key)) catalogByKey.set(key, name)
+  }
+
+  const out: string[] = []
+  const used = new Set<string>()
+  for (const raw of args.requested) {
+    const trimmed = raw.trim()
+    if (!trimmed) continue
+    const key = trimmed.toLowerCase()
+    if (used.has(key)) {
+      return { ok: false, error: 'duplicate', detail: trimmed }
+    }
+    const resolved = catalogByKey.get(key)
+    if (!resolved) {
+      return { ok: false, error: 'unknown_world', detail: trimmed }
+    }
+    if (args.coveredByOthers.has(key)) {
+      return { ok: false, error: 'world_taken', detail: resolved }
+    }
+    used.add(key)
+    out.push(resolved)
+  }
+
+  if (out.length === 0) {
+    return { ok: false, error: 'empty' }
+  }
+  return { ok: true, worlds: out }
+}
+
+/** Merge catalog sources into a unique, sorted list preserving first-seen casing. */
+export function mergeWorldCatalogs(...lists: readonly (readonly string[])[]): string[] {
+  const map = new Map<string, string>()
+  for (const list of lists) {
+    for (const w of list) {
+      const name = w.trim()
+      if (!name) continue
+      const key = name.toLowerCase()
+      if (!map.has(key)) map.set(key, name)
+    }
+  }
+  return [...map.values()].sort((a, b) => a.localeCompare(b))
+}
+
 export async function upsertObserverConnection(
   db: Db,
   row: {
@@ -236,10 +362,12 @@ export async function upsertObserverConnection(
     bearerTokenEncrypted: string
     status?: ObserverConnectionStatus
     worlds: string[]
+    raidWorlds?: string[]
     lastOkAt?: Date | null
     lastError?: string | null
     lastRefreshedAt?: Date | null
     rulesEnsuredForSsMs?: number | null
+    raidRulesEnsuredAt?: Date | null
   },
 ): Promise<void> {
   const now = new Date()
@@ -252,10 +380,12 @@ export async function upsertObserverConnection(
       bearerTokenEncrypted: row.bearerTokenEncrypted,
       status: row.status ?? 'active',
       worlds: row.worlds,
+      raidWorlds: row.raidWorlds ?? [],
       lastOkAt: row.lastOkAt ?? now,
       lastError: row.lastError ?? null,
       lastRefreshedAt: row.lastRefreshedAt ?? now,
       rulesEnsuredForSsMs: row.rulesEnsuredForSsMs ?? null,
+      raidRulesEnsuredAt: row.raidRulesEnsuredAt ?? null,
       createdAt: now,
       updatedAt: now,
     })
@@ -267,10 +397,14 @@ export async function upsertObserverConnection(
         bearerTokenEncrypted: row.bearerTokenEncrypted,
         status: row.status ?? 'active',
         worlds: row.worlds,
+        ...(row.raidWorlds != null ? { raidWorlds: row.raidWorlds } : {}),
         lastOkAt: row.lastOkAt ?? now,
         lastError: row.lastError ?? null,
         lastRefreshedAt: row.lastRefreshedAt ?? now,
         rulesEnsuredForSsMs: row.rulesEnsuredForSsMs ?? null,
+        ...(row.raidRulesEnsuredAt !== undefined
+          ? { raidRulesEnsuredAt: row.raidRulesEnsuredAt }
+          : {}),
         updatedAt: now,
       },
     })
@@ -294,6 +428,33 @@ export async function updateObserverConnectionBearer(
     .where(eq(observerConnection.id, id))
 }
 
+/** Replace tracked worlds; clears `rulesEnsuredForSsMs` so the next planner re-pushes rules. */
+export async function updateObserverConnectionWorlds(
+  db: Db,
+  id: string,
+  worlds: string[],
+  opts?: { bearerTokenEncrypted?: string; lastError?: string | null },
+): Promise<void> {
+  const now = new Date()
+  await db
+    .update(observerConnection)
+    .set({
+      worlds,
+      rulesEnsuredForSsMs: null,
+      lastOkAt: now,
+      lastError: opts?.lastError ?? null,
+      status: 'active',
+      ...(opts?.bearerTokenEncrypted != null
+        ? {
+            bearerTokenEncrypted: opts.bearerTokenEncrypted,
+            lastRefreshedAt: now,
+          }
+        : {}),
+      updatedAt: now,
+    })
+    .where(eq(observerConnection.id, id))
+}
+
 export async function markObserverConnectionAuthFailed(
   db: Db,
   id: string,
@@ -312,7 +473,12 @@ export async function markObserverConnectionAuthFailed(
 export async function markObserverConnectionOk(
   db: Db,
   id: string,
-  opts?: { rulesEnsuredForSsMs?: number; bearerTokenEncrypted?: string },
+  opts?: {
+    rulesEnsuredForSsMs?: number
+    bearerTokenEncrypted?: string
+    raidWorlds?: string[]
+    raidRulesEnsuredAt?: Date | null
+  },
 ): Promise<void> {
   await db
     .update(observerConnection)
@@ -329,7 +495,42 @@ export async function markObserverConnectionOk(
             lastRefreshedAt: new Date(),
           }
         : {}),
+      ...(opts?.raidWorlds != null ? { raidWorlds: opts.raidWorlds } : {}),
+      ...(opts?.raidRulesEnsuredAt !== undefined
+        ? { raidRulesEnsuredAt: opts.raidRulesEnsuredAt }
+        : {}),
       updatedAt: new Date(),
+    })
+    .where(eq(observerConnection.id, id))
+}
+
+/** Replace raid worlds and (optionally) mark rules ensured. */
+export async function updateObserverConnectionRaidWorlds(
+  db: Db,
+  id: string,
+  raidWorlds: string[],
+  opts?: {
+    bearerTokenEncrypted?: string
+    raidRulesEnsuredAt?: Date | null
+  },
+): Promise<void> {
+  const now = new Date()
+  await db
+    .update(observerConnection)
+    .set({
+      raidWorlds,
+      raidRulesEnsuredAt:
+        opts?.raidRulesEnsuredAt !== undefined ? opts.raidRulesEnsuredAt : null,
+      lastOkAt: now,
+      lastError: null,
+      status: 'active',
+      ...(opts?.bearerTokenEncrypted != null
+        ? {
+            bearerTokenEncrypted: opts.bearerTokenEncrypted,
+            lastRefreshedAt: now,
+          }
+        : {}),
+      updatedAt: now,
     })
     .where(eq(observerConnection.id, id))
 }
@@ -343,6 +544,8 @@ export async function revokeObserverConnection(
     .set({
       status: 'revoked',
       worlds: [],
+      raidWorlds: [],
+      raidRulesEnsuredAt: null,
       bearerTokenEncrypted: '',
       updatedAt: new Date(),
     })
@@ -367,24 +570,99 @@ export async function deleteObserverConnectionForUser(
   return result.length > 0
 }
 
-export async function getObserverCoverageSummary(db: Db): Promise<{
+export type ObserverWorldCoverage = {
+  worldName: string
+  mwcTracked: boolean
+  raidTracked: boolean
+  bootDetectedAt: Date | null
+  mwcObservedAt: Date | null
+  raidObservedAt: Date | null
+}
+
+export type ObserverCoverageSummary = {
   coveredWorlds: string[]
+  coveredCount: number
   activeConnections: number
   bootDetectedToday: number
-  coveredCount: number
-}> {
-  const active = await listActiveObserverConnections(db)
-  const covered = flattenAssignedWorlds(active)
-  const coveredWorlds = [...covered.values()].sort((a, b) => a.localeCompare(b))
+  raidCoveredWorlds: string[]
+  boosts: {
+    available: boolean
+    observedAt: Date | null
+    boostedCreatureName: string | null
+    boostedBossName: string | null
+  }
+  worlds: ObserverWorldCoverage[]
+}
 
-  const states = await getAllMiniWorldChangeStates(db)
-  const bootDetectedToday = states.filter((s) => s.bootDetectedAt != null).length
+export async function getObserverCoverageSummary(
+  db: Db,
+): Promise<ObserverCoverageSummary> {
+  const active = await listActiveObserverConnections(db)
+  const mwcCovered = flattenAssignedWorlds(active)
+  const raidCovered = flattenAssignedRaidWorlds(active)
+  const coveredWorlds = [...mwcCovered.values()].sort((a, b) => a.localeCompare(b))
+  const raidCoveredWorlds = [...raidCovered.values()].sort((a, b) =>
+    a.localeCompare(b),
+  )
+
+  const [mwcStates, raidStates, boosts] = await Promise.all([
+    getAllMiniWorldChangeStates(db),
+    getAllRaidStates(db),
+    getDailyBoosts(db),
+  ])
+
+  const mwcByKey = new Map(
+    mwcStates.map((s) => [s.worldName.toLowerCase(), s] as const),
+  )
+  const raidByKey = new Map(
+    raidStates.map((s) => [s.worldName.toLowerCase(), s] as const),
+  )
+
+  const worldKeys = new Set<string>([...mwcCovered.keys(), ...raidCovered.keys()])
+  for (const s of mwcStates) {
+    if (s.worldName !== '*') worldKeys.add(s.worldName.toLowerCase())
+  }
+  for (const s of raidStates) {
+    worldKeys.add(s.worldName.toLowerCase())
+  }
+
+  const worlds: ObserverWorldCoverage[] = [...worldKeys]
+    .sort((a, b) => a.localeCompare(b))
+    .map((key) => {
+      const mwcName = mwcCovered.get(key)
+      const raidName = raidCovered.get(key)
+      const mwcState = mwcByKey.get(key)
+      const raidState = raidByKey.get(key)
+      const worldName = mwcName ?? raidName ?? mwcState?.worldName ?? raidState?.worldName ?? key
+      return {
+        worldName,
+        mwcTracked: mwcCovered.has(key),
+        raidTracked: raidCovered.has(key),
+        bootDetectedAt: mwcState?.bootDetectedAt ?? null,
+        mwcObservedAt: mwcState?.observedAt ?? null,
+        raidObservedAt: raidState?.observedAt ?? null,
+      }
+    })
+
+  const bootDetectedToday = mwcStates.filter((s) => s.bootDetectedAt != null).length
+  const boostsAvailable =
+    boosts != null &&
+    (Boolean(boosts.boostedCreatureName?.trim()) ||
+      Boolean(boosts.boostedBossName?.trim()))
 
   return {
     coveredWorlds,
+    coveredCount: coveredWorlds.length,
     activeConnections: active.length,
     bootDetectedToday,
-    coveredCount: coveredWorlds.length,
+    raidCoveredWorlds,
+    boosts: {
+      available: boostsAvailable,
+      observedAt: boosts?.observedAt ?? null,
+      boostedCreatureName: boosts?.boostedCreatureName ?? null,
+      boostedBossName: boosts?.boostedBossName ?? null,
+    },
+    worlds,
   }
 }
 

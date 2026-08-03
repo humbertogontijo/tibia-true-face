@@ -1,5 +1,5 @@
 /**
- * Tibia Observer mini-world-change sync. elephantmq queue name **`observer`**.
+ * Tibia Observer mini-world-change + raid + boosts sync. elephantmq queue name **`observer`**.
  */
 export const observerQueueName = 'observer' as const
 
@@ -8,6 +8,11 @@ export const observerTaskIdentifiers = {
   MWC_PLAN: 'observer_mwc_plan',
   /** One world per job; self-requeues until boot or SS window ends. */
   MWC_WORLD: 'observer_mwc_world',
+  /**
+   * Periodic: assign raid worlds (full unlock), ensure raid rules, poll /Raids,
+   * and refresh daily boosted creature/boss.
+   */
+  RAIDS_PLAN: 'observer_raids_plan',
 } as const
 
 /** ~2h @ 5s + ~1h @ 15s + buffer for per-world poll jobs. */

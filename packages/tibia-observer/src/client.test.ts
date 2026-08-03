@@ -5,12 +5,16 @@ import {
   OBSERVER_MAX_MWC_RULES,
   activeMwcTitlesForWorld,
   groupMiniWorldChangesByWorld,
+  isWorldRaidCapable,
+  listRaidCapableWorlds,
   maskObserverToken,
   normalizeObserverAccessToken,
+  parseBoostedCreatureResponse,
   parseMiniWorldChangeNotifications,
   parseObserverLoginResult,
   parseObserverMwcWorlds,
   parseObserverStatus,
+  parseRaidAnnouncements,
 } from './client'
 import { OBSERVER_ENDPOINTS } from './endpoints'
 
@@ -111,5 +115,73 @@ describe('parseObserverStatus / maskObserverToken', () => {
 
   it('masks tokens', () => {
     expect(maskObserverToken('abcdefghij')).toBe('••••ghij')
+  })
+})
+
+describe('listRaidCapableWorlds / isWorldRaidCapable', () => {
+  const catalog = [
+    { areaId: 1, name: 'Thais' },
+    { areaId: 2, name: 'Venore' },
+    { areaId: 3, name: 'Carlin' },
+  ]
+
+  it('requires every catalog area', () => {
+    expect(isWorldRaidCapable([1, 2, 3], [1, 2, 3])).toBe(true)
+    expect(isWorldRaidCapable([1, 2], [1, 2, 3])).toBe(false)
+    expect(isWorldRaidCapable([1, 2, 3, 4], [1, 2, 3])).toBe(true)
+    expect(isWorldRaidCapable([], [1])).toBe(false)
+    expect(isWorldRaidCapable([1], [])).toBe(false)
+  })
+
+  it('lists fully unlocked worlds only', () => {
+    const capable = listRaidCapableWorlds(
+      [
+        {
+          world: 'Antica',
+          exploredAreas: [
+            { areaId: 1, name: 'Thais' },
+            { areaId: 2, name: 'Venore' },
+            { areaId: 3, name: 'Carlin' },
+          ],
+        },
+        {
+          world: 'Yubra',
+          exploredAreas: [
+            { areaId: 1, name: 'Thais' },
+            { areaId: 2, name: 'Venore' },
+          ],
+        },
+      ],
+      catalog,
+    )
+    expect(capable).toEqual(['Antica'])
+  })
+})
+
+describe('parseRaidAnnouncements / parseBoostedCreatureResponse', () => {
+  it('parses raid announcements', () => {
+    const items = parseRaidAnnouncements([
+      {
+        raidId: 'r1',
+        announcementDate: '2026-08-03T10:00:00+00:00',
+        startDate: '2026-08-03T11:00:00+00:00',
+        worldName: 'Antica',
+        areaName: 'Thais',
+        subareaName: 'Thais City',
+        ruleIds: ['x'],
+      },
+    ])
+    expect(items).toHaveLength(1)
+    expect(items[0]?.worldName).toBe('Antica')
+    expect(items[0]?.subareaName).toBe('Thais City')
+  })
+
+  it('parses boosted creature dashboard', () => {
+    const r = parseBoostedCreatureResponse({
+      boostedCreature: { name: 'Rat', fileName: 'rat.gif' },
+      boostedBoss: { name: 'Orshabaal', fileName: 'orshabaal.gif' },
+    })
+    expect(r.boostedCreature?.name).toBe('Rat')
+    expect(r.boostedBoss?.fileName).toBe('orshabaal.gif')
   })
 })

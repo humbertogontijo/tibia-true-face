@@ -12,6 +12,7 @@ import { Pencil, RotateCcw } from 'lucide-react'
 import { BossCheckTimers } from '@/app/bosses/boss-check-timers'
 import { BossTrackerView } from '@/app/bosses/boss-tracker-view'
 import { MiniWorldChangesList } from '@/app/mini-world-changes/mini-world-changes-list'
+import { RaidsList } from '@/app/raids/raids-list'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -30,7 +31,11 @@ import {
 } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useRouter } from '@/i18n/navigation'
+import type { DailyBoostsDto } from '@/lib/server/boosts-cached'
 import type { MiniWorldChangeWorldDto } from '@/lib/server/mini-world-changes-cached'
+import type { ObserverCoverageDto } from '@/lib/observer-coverage'
+import { coverageForWorld } from '@/lib/observer-coverage'
+import type { RaidWorldDto } from '@/lib/server/raids-cached'
 import {
   clearWorldBootOverride,
   DEFAULT_SERVER_BOOT,
@@ -40,6 +45,7 @@ import {
   saveManualServerBoot,
   saveWorldBootOverride,
 } from './server-boot'
+import { WorldObserverCoverage } from './world-observer-coverage'
 import { DEFAULT_WORLD_TAB, type WorldTab } from './world-tabs'
 
 const NONE_WORLD = '__none__'
@@ -49,6 +55,9 @@ type Props = {
   selectedWorld: string | null
   initialTab: WorldTab
   mwcWorlds: MiniWorldChangeWorldDto[]
+  raidWorlds: RaidWorldDto[]
+  boosts: DailyBoostsDto
+  coverage: ObserverCoverageDto
   bossChances: BossChances | null
 }
 
@@ -73,11 +82,15 @@ export function WorldsView({
   selectedWorld,
   initialTab,
   mwcWorlds,
+  raidWorlds,
+  boosts,
+  coverage,
   bossChances,
 }: Props) {
   const t = useTranslations('worlds')
   const tBoss = useTranslations('bossTracker')
   const tMwc = useTranslations('miniWorldChanges')
+  const tRaids = useTranslations('raids')
   const locale = useLocale()
   const router = useRouter()
   const [tab, setTab] = useState<WorldTab>(initialTab)
@@ -98,7 +111,17 @@ export function WorldsView({
     return mwcWorlds.find((w) => w.worldName.toLowerCase() === key) ?? null
   }, [mwcWorlds, selectedWorld])
 
-  const bootDetectedAt = selectedMwc?.bootDetectedAt ?? null
+  const worldCoverage = useMemo(
+    () => coverageForWorld(coverage, selectedWorld),
+    [coverage, selectedWorld],
+  )
+
+  const bootDetectedAt = selectedMwc?.bootDetectedAt ?? worldCoverage?.bootDetectedAt ?? null
+
+  const boostsAvailable =
+    coverage.boosts.available ||
+    Boolean(boosts.boostedCreature?.name) ||
+    Boolean(boosts.boostedBoss?.name)
 
   useEffect(() => {
     const manual = loadManualServerBoot()
@@ -298,6 +321,37 @@ export function WorldsView({
             </Field>
           </div>
 
+          <div className="space-y-1.5 border-t border-border/60 pt-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {t('boostsLabel')}
+              </p>
+              <p className="text-[11px] text-muted-foreground">{t('boostsGlobalHint')}</p>
+            </div>
+            {boostsAvailable ? (
+              <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2 sm:text-sm">
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted-foreground">{t('boostsCreature')}:</dt>
+                  <dd className="font-medium">
+                    {boosts.boostedCreature?.name ??
+                      coverage.boosts.boostedCreatureName ??
+                      t('boostsUnknown')}
+                  </dd>
+                </div>
+                <div className="flex flex-wrap gap-x-2">
+                  <dt className="text-muted-foreground">{t('boostsBoss')}:</dt>
+                  <dd className="font-medium">
+                    {boosts.boostedBoss?.name ??
+                      coverage.boosts.boostedBossName ??
+                      t('boostsUnknown')}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('boostsUnavailable')}</p>
+            )}
+          </div>
+
           <div className="grid gap-2 border-t border-border/60 pt-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
             <Field orientation="vertical" className="gap-1.5">
               <FieldLabel htmlFor="worlds-server-boot" className="text-xs">
@@ -383,6 +437,13 @@ export function WorldsView({
               </div>
             ) : null}
           </div>
+
+          {selectedWorld && worldCoverage ? (
+            <WorldObserverCoverage
+              worldName={selectedWorld}
+              coverage={worldCoverage}
+            />
+          ) : null}
         </CardContent>
       </Card>
 
@@ -391,6 +452,7 @@ export function WorldsView({
           <TabsTrigger value="checker">{t('tabChecker')}</TabsTrigger>
           <TabsTrigger value="bosses">{t('tabBosses')}</TabsTrigger>
           <TabsTrigger value="mwc">{t('tabMwc')}</TabsTrigger>
+          <TabsTrigger value="raids">{t('tabRaids')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="checker">
@@ -439,6 +501,21 @@ export function WorldsView({
               worlds={mwcWorlds}
               filterWorld={selectedWorld}
             />
+          )}
+        </TabsContent>
+
+        <TabsContent value="raids">
+          {raidWorlds.length === 0 ? (
+            <Card>
+              <CardContent className="space-y-2 py-8 text-center sm:py-10">
+                <h2 className="font-mono text-lg font-bold uppercase">
+                  {tRaids('emptyTitle')}
+                </h2>
+                <p className="text-sm text-muted-foreground">{tRaids('emptyBody')}</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <RaidsList worlds={raidWorlds} filterWorld={selectedWorld} />
           )}
         </TabsContent>
       </Tabs>

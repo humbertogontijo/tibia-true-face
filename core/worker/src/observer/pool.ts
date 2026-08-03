@@ -7,16 +7,20 @@ import {
 } from '../observer-queue'
 import { EMQ_SCRAPER_DEFAULT_LOCK_DURATION_MS, workerAppConfig } from '../emq/config'
 import { emqConnectionOpts } from '../emq/emq'
-import { buildObserverMwcSchedulerTemplate } from '../emq/job-scheduler-templates'
+import {
+  buildObserverMwcSchedulerTemplate,
+  buildObserverRaidsSchedulerTemplate,
+} from '../emq/job-scheduler-templates'
 import { registerJobSchedulers } from '../emq/register-job-schedulers'
 import { observerWorkerConcurrency } from '../emq/worker-concurrency'
 import { logWorkerStart, withJobLogs } from '../emq/worker-log'
 import { superviseWorker } from '../worker-supervisor'
 import { runMiniWorldChangePlanJob } from '../tibia-official/jobs/mini-world-change-plan'
 import { runMiniWorldChangeWorldJob } from '../tibia-official/jobs/mini-world-change-world'
+import { runObserverRaidsPlanJob } from '../tibia-official/jobs/observer-raids-plan'
 
 /**
- * Tibia Observer MWC plan + per-world poll. Dedicated queue so bazaar / kill-stats
+ * Tibia Observer MWC + raids/boosts. Dedicated queue so bazaar / kill-stats
  * cannot starve SS→boot polling. Concurrency limits Observer.tibia.com RPS.
  */
 export async function startObserverWorkerPool(args: {
@@ -29,13 +33,16 @@ export async function startObserverWorkerPool(args: {
 
   const schedulers = workerAppConfig.observer.skipBootstrap
     ? []
-    : [buildObserverMwcSchedulerTemplate()]
+    : [
+        buildObserverMwcSchedulerTemplate(),
+        buildObserverRaidsSchedulerTemplate(),
+      ]
 
   logWorkerStart({
     worker: 'observer',
     queue: observerQueueName,
     concurrency,
-    tasks: `${observerTaskIdentifiers.MWC_PLAN},${observerTaskIdentifiers.MWC_WORLD}`,
+    tasks: `${observerTaskIdentifiers.MWC_PLAN},${observerTaskIdentifiers.MWC_WORLD},${observerTaskIdentifiers.RAIDS_PLAN}`,
   })
 
   const clientOpts = emqConnectionOpts(sharedPgPool)
@@ -56,6 +63,13 @@ export async function startObserverWorkerPool(args: {
     if (name === observerTaskIdentifiers.MWC_WORLD) {
       await withJobLogs('observer', name, job, async () => {
         return await runMiniWorldChangeWorldJob(db, q, job.data)
+      })
+      return
+    }
+
+    if (name === observerTaskIdentifiers.RAIDS_PLAN) {
+      await withJobLogs('observer', name, job, async () => {
+        return await runObserverRaidsPlanJob(db)
       })
       return
     }

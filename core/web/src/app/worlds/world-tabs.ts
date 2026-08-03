@@ -1,4 +1,4 @@
-export const WORLD_TABS = ['checker', 'bosses', 'mwc'] as const
+export const WORLD_TABS = ['checker', 'bosses', 'mwc', 'raids'] as const
 
 export type WorldTab = (typeof WORLD_TABS)[number]
 

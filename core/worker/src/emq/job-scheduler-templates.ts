@@ -213,3 +213,21 @@ export function buildObserverMwcSchedulerTemplate(): EmqJobSchedulerTemplate {
     },
   }
 }
+
+/** Every 5 minutes: raid rules / /Raids poll + daily boosts refresh. */
+export const OBSERVER_RAIDS_CRON = '*/5 * * * *' as const
+export const OBSERVER_RAIDS_SCHEDULER_ID = 'observer_raids_plan_cron' as const
+
+export function buildObserverRaidsSchedulerTemplate(): EmqJobSchedulerTemplate {
+  return {
+    task: observerTaskIdentifiers.RAIDS_PLAN,
+    pattern: OBSERVER_RAIDS_CRON,
+    identifier: OBSERVER_RAIDS_SCHEDULER_ID,
+    options: {
+      backfillPeriod: 0,
+      queueName: observerQueueName,
+      maxAttempts: observerPlanJobOpts.maxAttempts,
+      backoff: observerPlanJobOpts.backoff,
+    },
+  }
+}

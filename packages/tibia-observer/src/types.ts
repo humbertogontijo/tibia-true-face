@@ -173,7 +173,8 @@ export type RaidNotificationRule = {
   ruleId?: string
   ruleName?: string
   world?: string
-  regionIds?: unknown
+  /** Cyclopedia area ids from `/Area/GetAreaData` (fully discovered regions). */
+  regionIds?: number[]
   areaRevealed?: NotificationSettings
   subareaRevealed?: NotificationSettings
   raidStarted?: NotificationSettings
