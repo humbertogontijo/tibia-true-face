@@ -153,8 +153,8 @@ export function flattenAssignedRaidWorlds(
 }
 
 /**
- * Greedy assign raid worlds up to `maxSlots`: prefer capability list not covered
- * by others (first-wins community cover).
+ * @deprecated Prefer {@link planRaidAssignments}. Kept for callers that only need
+ * single-connection exclusive world picks.
  */
 export function assignRaidWorldsForConnection(args: {
   capable: readonly string[]
@@ -173,6 +173,186 @@ export function assignRaidWorldsForConnection(args: {
     out.push(name)
   }
   return out
+}
+
+/** One world a connection can contribute raid tracking for. */
+export type RaidWorldCandidate = {
+  connectionId: string
+  /** Display casing for the world. */
+  worldName: string
+  /** Catalog-intersected explored region ids (deduped). */
+  exploredRegionIds: readonly number[]
+  /** Prefer MWC-tracked worlds for this connection when scores tie. */
+  preferred?: boolean
+}
+
+export type RaidWorldAssignment = {
+  connectionId: string
+  worldName: string
+  regionIds: number[]
+}
+
+export type PlanRaidAssignmentsResult = {
+  /** Assignments grouped by connection id (order stable by pick sequence). */
+  byConnection: Map<string, RaidWorldAssignment[]>
+  /** Union coverage per world key (lower). */
+  worldCoverage: Map<
+    string,
+    { worldName: string; coveredRegionIds: number[]; complete: boolean }
+  >
+  assignments: RaidWorldAssignment[]
+}
+
+/**
+ * Plan community raid rules across connections.
+ *
+ * - Prefer accounts with the **most** explored areas (for gap-fill: most new areas).
+ * - Same world may be assigned to **multiple** connections when their explored sets
+ *   cover complementary region ids (union aims to cover the full catalog).
+ * - Each connection is limited to `maxRulesPerConnection` world rules.
+ * - Each assignment’s `regionIds` are that account’s explored regions on that world
+ *   (only areas they can actually unlock in Observer).
+ */
+export function planRaidAssignments(args: {
+  catalogRegionIds: readonly number[]
+  candidates: readonly RaidWorldCandidate[]
+  maxRulesPerConnection: number
+}): PlanRaidAssignmentsResult {
+  const catalog = [
+    ...new Set(
+      args.catalogRegionIds.filter((id) => typeof id === 'number' && Number.isFinite(id)),
+    ),
+  ].sort((a, b) => a - b)
+  const catalogSet = new Set(catalog)
+  const maxSlots = Math.max(0, Math.floor(args.maxRulesPerConnection))
+
+  type Norm = {
+    connectionId: string
+    worldName: string
+    worldKey: string
+    explored: number[]
+    preferred: boolean
+  }
+
+  const norms: Norm[] = []
+  for (const c of args.candidates) {
+    if (!c.connectionId || !c.worldName.trim()) continue
+    const explored = [
+      ...new Set(
+        c.exploredRegionIds.filter((id) => catalogSet.has(id)),
+      ),
+    ].sort((a, b) => a - b)
+    if (explored.length === 0) continue
+    norms.push({
+      connectionId: c.connectionId,
+      worldName: c.worldName.trim(),
+      worldKey: c.worldName.trim().toLowerCase(),
+      explored,
+      preferred: Boolean(c.preferred),
+    })
+  }
+
+  const remaining = new Map<string, Set<number>>()
+  const displayName = new Map<string, string>()
+  for (const n of norms) {
+    if (!remaining.has(n.worldKey)) {
+      remaining.set(n.worldKey, new Set(catalog))
+      displayName.set(n.worldKey, n.worldName)
+    }
+  }
+
+  const slotsLeft = new Map<string, number>()
+  for (const n of norms) {
+    if (!slotsLeft.has(n.connectionId)) slotsLeft.set(n.connectionId, maxSlots)
+  }
+
+  const pairTaken = new Set<string>()
+  const assignments: RaidWorldAssignment[] = []
+
+  const scoreOf = (n: Norm, gain: number): number => {
+    // Prefer largest gain of still-uncovered areas, then richest explorer, then MWC.
+    return (
+      gain * 1_000_000 +
+      n.explored.length * 1_000 +
+      (n.preferred ? 10 : 0)
+    )
+  }
+
+  while (true) {
+    let best: Norm | null = null
+    let bestScore = -1
+
+    for (const n of norms) {
+      const left = slotsLeft.get(n.connectionId) ?? 0
+      if (left <= 0) continue
+      const pairKey = `${n.connectionId}\0${n.worldKey}`
+      if (pairTaken.has(pairKey)) continue
+      const rem = remaining.get(n.worldKey)
+      if (!rem || rem.size === 0) continue
+      let gain = 0
+      for (const id of n.explored) {
+        if (rem.has(id)) gain += 1
+      }
+      if (gain === 0) continue
+      const score = scoreOf(n, gain)
+      if (
+        best == null ||
+        score > bestScore ||
+        (score === bestScore &&
+          (n.connectionId < best.connectionId ||
+            (n.connectionId === best.connectionId && n.worldKey < best.worldKey)))
+      ) {
+        best = n
+        bestScore = score
+      }
+    }
+
+    if (!best) break
+
+    const rem = remaining.get(best.worldKey)!
+    for (const id of best.explored) rem.delete(id)
+
+    pairTaken.add(`${best.connectionId}\0${best.worldKey}`)
+    slotsLeft.set(best.connectionId, (slotsLeft.get(best.connectionId) ?? 1) - 1)
+    assignments.push({
+      connectionId: best.connectionId,
+      worldName: best.worldName,
+      regionIds: best.explored,
+    })
+  }
+
+  const byConnection = new Map<string, RaidWorldAssignment[]>()
+  for (const a of assignments) {
+    const list = byConnection.get(a.connectionId) ?? []
+    list.push(a)
+    byConnection.set(a.connectionId, list)
+  }
+
+  const worldCoverage = new Map<
+    string,
+    { worldName: string; coveredRegionIds: number[]; complete: boolean }
+  >()
+  for (const [key, rem] of remaining) {
+    const covered = catalog.filter((id) => !rem.has(id))
+    worldCoverage.set(key, {
+      worldName: displayName.get(key) ?? key,
+      coveredRegionIds: covered,
+      complete: rem.size === 0 && catalog.length > 0,
+    })
+  }
+  // Worlds never remaining-tracked shouldn't appear; also mark fully covered ones
+  // with zero remaining after all assignments.
+  for (const a of assignments) {
+    const key = a.worldName.toLowerCase()
+    if (worldCoverage.has(key)) continue
+    worldCoverage.set(key, {
+      worldName: a.worldName,
+      coveredRegionIds: [...a.regionIds],
+      complete: catalog.length > 0 && a.regionIds.length >= catalog.length,
+    })
+  }
+
+  return { byConnection, worldCoverage, assignments }
 }
 
 async function resolveSourceFromWorldList(

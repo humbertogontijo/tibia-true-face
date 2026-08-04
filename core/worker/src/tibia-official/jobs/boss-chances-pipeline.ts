@@ -13,6 +13,7 @@ import {
   createEmptyBossAppearanceState,
   generateBossDistributionsFromStates,
   computeBossChancesForWorld,
+  mostRecentServerSaveMs,
   nextBossChancesFetchUtcMs,
   TIBIA_GAME_TIMEZONE,
   zonedDateParts,
@@ -341,6 +342,19 @@ export type BossChancesLatestJobResult = {
   skip?: string
 }
 
+/** Chance math is SS-relative; recompute at least once after each server save. */
+async function bossChancesStaleSinceServerSave(
+  db: Db,
+  nowMs: number,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ updatedAt: bossChances.updatedAt })
+    .from(bossChances)
+    .limit(1)
+  if (row == null) return true
+  return row.updatedAt.getTime() < mostRecentServerSaveMs(nowMs)
+}
+
 /**
  * Worker job: pull tibiamaps `latest` for worlds that already have history.
  * Does not open empty worlds (history is migrate-only).
@@ -393,6 +407,34 @@ export async function runBossChancesLatestJob(db: Db): Promise<BossChancesLatest
     }
   }
 
+  const processed = worldNames.length - skippedNoHistory
+  const failureRate = processed > 0 ? failedWorlds / processed : 0
+  if (processed > 0 && failureRate > 0.5) {
+    throw new Error(
+      `[kill-statistics-latest] too many world failures (${failedWorlds}/${processed})`,
+    )
+  }
+
+  const needChanceRefresh =
+    appearances > 0 || (await bossChancesStaleSinceServerSave(db, now))
+
+  // No new kill-stat days and chances already refreshed for this SS cycle.
+  if (!needChanceRefresh) {
+    console.log(
+      `[kill-statistics-latest] up to date worlds=${worldNames.length} upToDate=${upToDate} skippedNoHistory=${skippedNoHistory} failed=${failedWorlds}`,
+    )
+    return {
+      worlds: worldNames.length,
+      appearances: 0,
+      chances: 0,
+      failedWorlds,
+      skippedNoHistory,
+      upToDate,
+      nextRunAt: new Date(nextBossChancesFetchUtcMs(now)).toISOString(),
+      skip: 'up_to_date',
+    }
+  }
+
   // Include empty placeholders only for worlds we touched / already had; still emit
   // chance rows for every listed world so API stays complete.
   for (const w of worldNames) {
@@ -403,14 +445,6 @@ export async function runBossChancesLatestJob(db: Db): Promise<BossChancesLatest
 
   const chances = await upsertBossChancesForWorlds(db, worldNames, byWorld, now)
 
-  const processed = worldNames.length - skippedNoHistory
-  const failureRate = processed > 0 ? failedWorlds / processed : 0
-  if (processed > 0 && failureRate > 0.5) {
-    throw new Error(
-      `[kill-statistics-latest] too many world failures (${failedWorlds}/${processed})`,
-    )
-  }
-
   return {
     worlds: worldNames.length,
     appearances,
@@ -418,6 +452,6 @@ export async function runBossChancesLatestJob(db: Db): Promise<BossChancesLatest
     failedWorlds,
     skippedNoHistory,
     upToDate,
-    nextRunAt: new Date(nextBossChancesFetchUtcMs()).toISOString(),
+    nextRunAt: new Date(nextBossChancesFetchUtcMs(now)).toISOString(),
   }
 }

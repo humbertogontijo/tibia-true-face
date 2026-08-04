@@ -556,7 +556,7 @@ export const observerConnection = pgTable(
     status: text('status').$type<ObserverConnectionStatus>().notNull().default('active'),
     /** Assigned MWC worlds for this connection (max 5 / CipSoft). */
     worlds: jsonb('worlds').$type<string[]>().notNull().default([]),
-    /** Assigned raid worlds (full Measuring Tibia unlock; independent of MWC slots). */
+    /** Assigned raid worlds (per-connection rule slots; multi-account ok for same world). */
     raidWorlds: jsonb('raid_worlds').$type<string[]>().notNull().default([]),
     lastOkAt: timestamp('last_ok_at', { mode: 'date' }),
     lastError: text('last_error'),

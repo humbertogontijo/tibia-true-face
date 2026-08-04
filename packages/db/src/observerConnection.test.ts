@@ -3,6 +3,7 @@ import {
   assignRaidWorldsForConnection,
   assignWorldsForConnection,
   mergeWorldCatalogs,
+  planRaidAssignments,
   resolveObserverWorldSelection,
 } from './observerConnection'
 
@@ -36,6 +37,98 @@ describe('assignRaidWorldsForConnection', () => {
       maxSlots: 2,
     })
     expect(out).toEqual(['Antica', 'Sombra'])
+  })
+})
+
+describe('planRaidAssignments', () => {
+  const catalog = [1, 2, 3, 4]
+
+  test('prefers the account with the most explored areas', () => {
+    const plan = planRaidAssignments({
+      catalogRegionIds: catalog,
+      maxRulesPerConnection: 5,
+      candidates: [
+        {
+          connectionId: 'small',
+          worldName: 'Yubra',
+          exploredRegionIds: [1, 2],
+        },
+        {
+          connectionId: 'big',
+          worldName: 'Yubra',
+          exploredRegionIds: [1, 2, 3, 4],
+        },
+      ],
+    })
+    expect(plan.assignments).toHaveLength(1)
+    expect(plan.assignments[0]?.connectionId).toBe('big')
+    expect(plan.worldCoverage.get('yubra')?.complete).toBe(true)
+  })
+
+  test('allows multiple accounts on the same world for complementary areas', () => {
+    const plan = planRaidAssignments({
+      catalogRegionIds: catalog,
+      maxRulesPerConnection: 5,
+      candidates: [
+        {
+          connectionId: 'a',
+          worldName: 'Yubra',
+          exploredRegionIds: [1, 2],
+        },
+        {
+          connectionId: 'b',
+          worldName: 'Yubra',
+          exploredRegionIds: [3, 4],
+        },
+      ],
+    })
+    expect(plan.assignments).toHaveLength(2)
+    const ids = plan.assignments.map((x) => x.connectionId).sort()
+    expect(ids).toEqual(['a', 'b'])
+    expect(plan.worldCoverage.get('yubra')?.complete).toBe(true)
+    expect(plan.worldCoverage.get('yubra')?.coveredRegionIds).toEqual([1, 2, 3, 4])
+  })
+
+  test('respects max rules per connection', () => {
+    const plan = planRaidAssignments({
+      catalogRegionIds: [1],
+      maxRulesPerConnection: 1,
+      candidates: [
+        {
+          connectionId: 'a',
+          worldName: 'Antica',
+          exploredRegionIds: [1],
+        },
+        {
+          connectionId: 'a',
+          worldName: 'Yubra',
+          exploredRegionIds: [1],
+        },
+      ],
+    })
+    expect(plan.assignments).toHaveLength(1)
+    expect(plan.byConnection.get('a')).toHaveLength(1)
+  })
+
+  test('skips zero-gain second account that duplicates covered areas', () => {
+    const plan = planRaidAssignments({
+      catalogRegionIds: catalog,
+      maxRulesPerConnection: 5,
+      candidates: [
+        {
+          connectionId: 'a',
+          worldName: 'Yubra',
+          exploredRegionIds: [1, 2, 3, 4],
+        },
+        {
+          connectionId: 'b',
+          worldName: 'Yubra',
+          exploredRegionIds: [1, 2],
+        },
+      ],
+    })
+    expect(plan.assignments).toHaveLength(1)
+    expect(plan.assignments[0]?.connectionId).toBe('a')
   })
 })
 

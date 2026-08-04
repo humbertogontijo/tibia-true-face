@@ -17,8 +17,8 @@ const daily: DomainScheduleCron = {
 }
 
 /**
- * Kill-stats / boss-chances: same instant as {@link TIBIA_BOSS_CHANCES_FETCH_CRON_UTC} /
- * {@link nextBossChancesFetchUtcMs} in `@tibia-true-face/shared` `tibiaDailySchedule`.
+ * Kill-stats / boss-chances: polls tibiamaps on {@link TIBIA_BOSS_CHANCES_FETCH_CRON_UTC}
+ * (no due-window gate — watermarks skip work when already current).
  */
 const killStatisticsSchedule: DomainScheduleCron = {
   kind: 'cron',

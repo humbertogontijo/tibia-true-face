@@ -1,8 +1,5 @@
 import type { createDb } from '@tibia-true-face/db'
 import type { Pool } from 'pg'
-import { isBossChancesFetchDue } from '@tibia-true-face/shared'
-import { bossChances } from '@tibia-true-face/db/schema'
-import { asc } from 'drizzle-orm'
 import { Queue, Worker, type Job, type Processor } from 'elephantmq'
 import {
   killStatisticsQueueName,
@@ -18,33 +15,12 @@ import { superviseWorker } from '../worker-supervisor'
 import { runBossChancesArchiveBackfillJob } from '../tibia-official/jobs/kill-statistics-archive'
 import { runBossChancesRebuildJob } from '../tibia-official/jobs/kill-statistics-rebuild'
 
-/** If the oldest `boss_chances` row is older than this, run latest outside the daily window. */
-const BOSS_CHANCES_STALE_MS = 30 * 60 * 60 * 1000
-
-async function bossChancesTableEmpty(
-  db: ReturnType<typeof createDb>,
-): Promise<boolean> {
-  const [row] = await db.select({ worldName: bossChances.worldName }).from(bossChances).limit(1)
-  return row == null
-}
-
-/** True when no rows exist or the oldest row is older than {@link BOSS_CHANCES_STALE_MS}. */
-async function bossChancesDataStale(
-  db: ReturnType<typeof createDb>,
-  nowMs: number = Date.now(),
-): Promise<boolean> {
-  const [row] = await db
-    .select({ updatedAt: bossChances.updatedAt })
-    .from(bossChances)
-    .orderBy(asc(bossChances.updatedAt))
-    .limit(1)
-  if (row == null) return true
-  return nowMs - row.updatedAt.getTime() >= BOSS_CHANCES_STALE_MS
-}
-
 /**
  * Tibiamaps kill-stats → boss chances (latest only).
  * Full history + gap fill: migrate-time `boss-chances-migrate`.
+ *
+ * No due window: poll on the scheduler and advance watermarks whenever
+ * tibiamaps `latest.json` moves (cheap no-op when already current).
  */
 export async function startKillStatisticsWorkerPool(args: {
   databaseUrl: string
@@ -75,21 +51,6 @@ export async function startKillStatisticsWorkerPool(args: {
 
     if (name === killStatisticsTaskIdentifiers.REBUILD) {
       await withJobLogs('kill-statistics', name, job, async () => {
-        const due = isBossChancesFetchDue()
-        const empty = !due && (await bossChancesTableEmpty(db))
-        const stale = !due && !empty && (await bossChancesDataStale(db))
-        if (!due && !empty && !stale) {
-          return { skip: 'boss_chances_not_due' }
-        }
-        if (empty) {
-          console.log(
-            '[kill-statistics-latest] boss_chances empty; run boss-chances-migrate for history',
-          )
-        } else if (stale) {
-          console.log(
-            '[kill-statistics-latest] stale boss_chances; ignoring due window',
-          )
-        }
         return await runBossChancesRebuildJob(db)
       })
       return

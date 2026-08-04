@@ -11,6 +11,7 @@ import {
   normalizeObserverAccessToken,
   parseBoostedCreatureResponse,
   parseMiniWorldChangeNotifications,
+  parseObserverExploredAreas,
   parseObserverLoginResult,
   parseObserverMwcWorlds,
   parseObserverStatus,
@@ -155,6 +156,40 @@ describe('listRaidCapableWorlds / isWorldRaidCapable', () => {
       catalog,
     )
     expect(capable).toEqual(['Antica'])
+  })
+
+  it('parses explored areas with loose wire shapes', () => {
+    const explored = parseObserverExploredAreas({
+      worlds: [
+        {
+          worldName: 'Yubra',
+          regionIds: [1, '2', 3],
+        },
+        {
+          world: 'Antica',
+          exploredAreas: [{ areaId: '1' }, { id: 2, areaName: 'Venore' }, 3],
+        },
+      ],
+    })
+    expect(explored).toEqual([
+      {
+        world: 'Yubra',
+        exploredAreas: [
+          { areaId: 1, name: '1' },
+          { areaId: 2, name: '2' },
+          { areaId: 3, name: '3' },
+        ],
+      },
+      {
+        world: 'Antica',
+        exploredAreas: [
+          { areaId: 1, name: '1' },
+          { areaId: 2, name: 'Venore' },
+          { areaId: 3, name: '3' },
+        ],
+      },
+    ])
+    expect(listRaidCapableWorlds(explored, catalog)).toEqual(['Antica', 'Yubra'])
   })
 })
 

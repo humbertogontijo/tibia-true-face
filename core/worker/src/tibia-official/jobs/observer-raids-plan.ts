@@ -5,23 +5,27 @@ import {
   fetchObserverExploredAreas,
   fetchObserverRaids,
   fetchObserverStatus,
-  listRaidCapableWorlds,
+  listRaidUnlockCoverage,
   maximumRaidNotificationRulesFromStatus,
   OBSERVER_MAX_RAID_RULES_DEFAULT,
+  type ExploredAreaData,
   type RaidAnnouncementNotification,
 } from 'tibia-observer'
 import type { Db } from '@tibia-true-face/db'
 import {
-  assignRaidWorldsForConnection,
   decryptObserverBearer,
   encryptObserverBearer,
   flattenAssignedRaidWorlds,
   listActiveObserverConnections,
   markObserverConnectionAuthFailed,
   markObserverConnectionOk,
+  planRaidAssignments,
   upsertDailyBoosts,
   upsertRaidState,
+  type ObserverConnectionRow,
   type RaidAnnouncementRow,
+  type RaidWorldAssignment,
+  type RaidWorldCandidate,
 } from '@tibia-true-face/db'
 
 /** Re-ensure raid rules when older than this. */
@@ -31,6 +35,17 @@ function sameWorldList(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false
   const keys = new Set(a.map((w) => w.toLowerCase()))
   return b.every((w) => keys.has(w.toLowerCase()))
+}
+
+function sameAssignments(
+  prevWorlds: readonly string[],
+  next: readonly RaidWorldAssignment[],
+): boolean {
+  // Previous plan only stored world names — region sets rechecked via rulesStale.
+  return sameWorldList(
+    prevWorlds,
+    next.map((a) => a.worldName),
+  )
 }
 
 function toAnnouncementRows(
@@ -46,6 +61,26 @@ function toAnnouncementRows(
       ruleIds: n.ruleIds,
     }))
     .sort((a, b) => a.startDate.localeCompare(b.startDate))
+}
+
+function mergeAnnouncementRows(
+  batches: readonly RaidAnnouncementRow[][],
+): RaidAnnouncementRow[] {
+  const byId = new Map<string, RaidAnnouncementRow>()
+  for (const batch of batches) {
+    for (const row of batch) {
+      const prev = byId.get(row.raidId)
+      if (!prev) {
+        byId.set(row.raidId, row)
+        continue
+      }
+      // Prefer the row with more rule ids / longer area names (last write normally identical).
+      if ((row.ruleIds?.length ?? 0) >= (prev.ruleIds?.length ?? 0)) {
+        byId.set(row.raidId, row)
+      }
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.startDate.localeCompare(b.startDate))
 }
 
 function groupRaidsByWorld(
@@ -64,6 +99,42 @@ function groupRaidsByWorld(
 function isAuthError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err)
   return /401|403|unauthor/i.test(msg)
+}
+
+function candidatesFromExplored(args: {
+  connectionId: string
+  mwcWorlds: readonly string[]
+  explored: readonly ExploredAreaData[]
+  catalogIds: readonly number[]
+}): RaidWorldCandidate[] {
+  const catalog = new Set(args.catalogIds)
+  const mwc = new Set(args.mwcWorlds.map((w) => w.toLowerCase()))
+  const coverage = listRaidUnlockCoverage(
+    args.explored,
+    args.catalogIds.map((areaId) => ({ areaId, name: String(areaId) })),
+  )
+  const out: RaidWorldCandidate[] = []
+  for (const c of coverage) {
+    if (c.unlocked <= 0) continue
+    const entry = args.explored.find(
+      (e) => e.world.trim().toLowerCase() === c.world.toLowerCase(),
+    )
+    const ids = [
+      ...new Set(
+        (entry?.exploredAreas ?? [])
+          .map((a) => a.areaId)
+          .filter((id) => catalog.has(id)),
+      ),
+    ].sort((a, b) => a - b)
+    if (ids.length === 0) continue
+    out.push({
+      connectionId: args.connectionId,
+      worldName: c.world,
+      exploredRegionIds: ids,
+      preferred: mwc.has(c.world.toLowerCase()),
+    })
+  }
+  return out
 }
 
 async function refreshBoostsFromBearer(
@@ -89,9 +160,16 @@ async function refreshBoostsFromBearer(
   }
 }
 
+type ConnContext = {
+  conn: ObserverConnectionRow
+  bearer: string
+  candidates: RaidWorldCandidate[]
+}
+
 /**
- * Assign full-unlock raid worlds, ensure Observer raid rules, poll /Raids,
- * and refresh the global boosted creature/boss singleton.
+ * Assign raid worlds across community accounts: prefer the richest explorers,
+ * allow multi-account co-cover of the same world by complementary areas,
+ * ensure per-world region rules, merge /Raids, refresh boosts.
  */
 export async function runObserverRaidsPlanJob(db: Db): Promise<{
   connections: number
@@ -125,15 +203,12 @@ export async function runObserverRaidsPlanJob(db: Db): Promise<{
     )
   }
 
-  let regionIds: number[] | null = null
+  let catalogRegionIds: number[] | null = null
   let boostsOk = false
-  let raidsStored = 0
   const now = Date.now()
-  const coveredByAssigned = new Set<string>()
+  const contexts: ConnContext[] = []
 
-  const ordered = [...connections].sort((a, b) => a.id.localeCompare(b.id))
-
-  for (const conn of ordered) {
+  for (const conn of [...connections].sort((a, b) => a.id.localeCompare(b.id))) {
     let bearer: string
     try {
       bearer = await decryptObserverBearer(conn.bearerTokenEncrypted)
@@ -142,13 +217,35 @@ export async function runObserverRaidsPlanJob(db: Db): Promise<{
       continue
     }
 
-    let explored: Awaited<ReturnType<typeof fetchObserverExploredAreas>>
     try {
-      if (regionIds == null) {
+      if (catalogRegionIds == null) {
         const catalog = await fetchObserverAreaData({ bearerToken: bearer })
-        regionIds = catalog.map((a) => a.areaId).sort((a, b) => a - b)
+        catalogRegionIds = catalog.map((a) => a.areaId).sort((a, b) => a - b)
       }
-      explored = await fetchObserverExploredAreas({ bearerToken: bearer })
+      const explored = await fetchObserverExploredAreas({ bearerToken: bearer })
+      if (!catalogRegionIds || catalogRegionIds.length === 0) {
+        console.warn('[observer-raids] empty area catalog; skip raid assign')
+        if (!boostsOk) {
+          boostsOk = await refreshBoostsFromBearer(db, bearer, `conn:${conn.id}`)
+        }
+        continue
+      }
+      const candidates = candidatesFromExplored({
+        connectionId: conn.id,
+        mwcWorlds: conn.worlds,
+        explored,
+        catalogIds: catalogRegionIds,
+      })
+      const summary = candidates
+        .slice()
+        .sort((a, b) => b.exploredRegionIds.length - a.exploredRegionIds.length)
+        .slice(0, 8)
+        .map((c) => `${c.worldName}:${c.exploredRegionIds.length}/${catalogRegionIds!.length}`)
+        .join(', ')
+      console.log(
+        `[observer-raids] conn=${conn.id} catalogAreas=${catalogRegionIds.length} exploredWorlds=${candidates.length} mwc=[${conn.worlds.join(', ') || '—'}] top=[${summary || '—'}]`,
+      )
+      contexts.push({ conn, bearer, candidates })
     } catch (err) {
       console.error(`[observer-raids] area fetch failed conn=${conn.id}`, err)
       if (isAuthError(err)) {
@@ -158,123 +255,141 @@ export async function runObserverRaidsPlanJob(db: Db): Promise<{
           err instanceof Error ? err.message : String(err),
         )
       }
-      continue
     }
+  }
 
-    if (!regionIds || regionIds.length === 0) {
-      console.warn('[observer-raids] empty area catalog; skip raid assign')
-      if (!boostsOk) {
-        boostsOk = await refreshBoostsFromBearer(db, bearer, `conn:${conn.id}`)
-      }
-      continue
+  if (catalogRegionIds == null || catalogRegionIds.length === 0) {
+    console.warn('[observer-raids] no catalog; nothing to assign')
+    return {
+      connections: connections.length,
+      raidWorlds: 0,
+      raidsStored: 0,
+      boostsOk,
+      skipped: true,
+      reason: 'empty_catalog',
     }
+  }
 
-    const catalogForCapability = regionIds.map((areaId) => ({
-      areaId,
-      name: String(areaId),
-    }))
-    const capableWorlds = listRaidCapableWorlds(explored, catalogForCapability)
+  const plan = planRaidAssignments({
+    catalogRegionIds,
+    candidates: contexts.flatMap((c) => c.candidates),
+    maxRulesPerConnection: maxRules,
+  })
 
-    const coveredByOthers = new Set(coveredByAssigned)
-    for (const w of conn.raidWorlds) {
-      coveredByOthers.delete(w.toLowerCase())
+  for (const cov of plan.worldCoverage.values()) {
+    if (!cov.complete) {
+      console.log(
+        `[observer-raids] partial world=${cov.worldName} covered=${cov.coveredRegionIds.length}/${catalogRegionIds.length}`,
+      )
+    } else {
+      console.log(
+        `[observer-raids] complete world=${cov.worldName} areas=${catalogRegionIds.length}`,
+      )
     }
+  }
 
-    const assigned = assignRaidWorldsForConnection({
-      // Prefer keeping existing capable worlds, then fill gaps.
-      capable: [
-        ...conn.raidWorlds.filter((w) =>
-          capableWorlds.some((c) => c.toLowerCase() === w.toLowerCase()),
-        ),
-        ...capableWorlds.filter(
-          (c) => !conn.raidWorlds.some((w) => w.toLowerCase() === c.toLowerCase()),
-        ),
-      ],
-      coveredByOthers,
-      maxSlots: maxRules,
-    })
+  /** Merged raid announcements by world key (lower). */
+  const raidsByWorld = new Map<
+    string,
+    { worldName: string; batches: RaidAnnouncementRow[][] }
+  >()
 
-    for (const w of assigned) {
-      coveredByAssigned.add(w.toLowerCase())
-    }
-
+  for (const ctx of contexts) {
+    const assigned = plan.byConnection.get(ctx.conn.id) ?? []
+    const assignedWorlds = assigned.map((a) => a.worldName)
     const rulesStale =
-      conn.raidRulesEnsuredAt == null ||
-      now - conn.raidRulesEnsuredAt.getTime() > RAID_RULES_STALE_MS
-    const worldsChanged = !sameWorldList(conn.raidWorlds, assigned)
+      ctx.conn.raidRulesEnsuredAt == null ||
+      now - ctx.conn.raidRulesEnsuredAt.getTime() > RAID_RULES_STALE_MS
+    const worldsChanged = !sameAssignments(ctx.conn.raidWorlds, assigned)
 
-    let workingBearer = bearer
+    let workingBearer = ctx.bearer
 
     if (assigned.length > 0 && (worldsChanged || rulesStale)) {
       try {
         const ensured = await ensureRaidNotificationRules({
           bearerToken: workingBearer,
-          worlds: assigned,
-          regionIds,
+          worldRules: assigned.map((a) => ({
+            world: a.worldName,
+            regionIds: a.regionIds,
+          })),
           maxRules,
         })
         workingBearer = ensured.bearerToken
         if (ensured.truncated) {
           console.warn(
-            `[observer-raids] worlds truncated for conn=${conn.id}: ${ensured.worlds.join(', ')}`,
+            `[observer-raids] worlds truncated for conn=${ctx.conn.id}: ${ensured.worlds.join(', ')}`,
           )
         }
         try {
           const encrypted = await encryptObserverBearer(workingBearer)
-          await markObserverConnectionOk(db, conn.id, {
+          await markObserverConnectionOk(db, ctx.conn.id, {
             raidWorlds: ensured.worlds,
             raidRulesEnsuredAt: new Date(),
             bearerTokenEncrypted: encrypted,
           })
         } catch {
-          await markObserverConnectionOk(db, conn.id, {
+          await markObserverConnectionOk(db, ctx.conn.id, {
             raidWorlds: ensured.worlds,
             raidRulesEnsuredAt: new Date(),
           })
         }
       } catch (err) {
         console.error(
-          `[observer-raids] ensure raid rules failed conn=${conn.id}`,
+          `[observer-raids] ensure raid rules failed conn=${ctx.conn.id}`,
           err,
         )
         if (isAuthError(err)) {
           await markObserverConnectionAuthFailed(
             db,
-            conn.id,
+            ctx.conn.id,
             err instanceof Error ? err.message : String(err),
           )
           continue
         }
-        await markObserverConnectionOk(db, conn.id, {
-          raidWorlds: assigned,
+        await markObserverConnectionOk(db, ctx.conn.id, {
+          raidWorlds: assignedWorlds,
           raidRulesEnsuredAt: null,
         })
       }
     } else if (worldsChanged) {
-      await markObserverConnectionOk(db, conn.id, {
-        raidWorlds: assigned,
-        raidRulesEnsuredAt: assigned.length === 0 ? null : conn.raidRulesEnsuredAt,
+      await markObserverConnectionOk(db, ctx.conn.id, {
+        raidWorlds: assignedWorlds,
+        raidRulesEnsuredAt:
+          assignedWorlds.length === 0 ? null : ctx.conn.raidRulesEnsuredAt,
+      })
+    } else if (assigned.length === 0 && ctx.conn.raidWorlds.length > 0) {
+      await markObserverConnectionOk(db, ctx.conn.id, {
+        raidWorlds: [],
+        raidRulesEnsuredAt: null,
       })
     }
 
     if (assigned.length > 0) {
+      console.log(
+        `[observer-raids] assigned conn=${ctx.conn.id} worlds=${assigned
+          .map((a) => `${a.worldName}(${a.regionIds.length})`)
+          .join(', ')}`,
+      )
       try {
         const raids = await fetchObserverRaids({ bearerToken: workingBearer })
         const byWorld = groupRaidsByWorld(raids)
-        const observedAt = new Date()
-        for (const world of assigned) {
-          const announcements = toAnnouncementRows(
-            byWorld.get(world.toLowerCase()) ?? [],
-          )
-          await upsertRaidState(db, world, announcements, observedAt)
-          raidsStored += announcements.length
+        for (const a of assigned) {
+          const key = a.worldName.toLowerCase()
+          const rows = toAnnouncementRows(byWorld.get(key) ?? [])
+          const cur = raidsByWorld.get(key)
+          if (cur) cur.batches.push(rows)
+          else
+            raidsByWorld.set(key, {
+              worldName: a.worldName,
+              batches: [rows],
+            })
         }
       } catch (err) {
-        console.error(`[observer-raids] /Raids failed conn=${conn.id}`, err)
+        console.error(`[observer-raids] /Raids failed conn=${ctx.conn.id}`, err)
         if (isAuthError(err)) {
           await markObserverConnectionAuthFailed(
             db,
-            conn.id,
+            ctx.conn.id,
             err instanceof Error ? err.message : String(err),
           )
           continue
@@ -283,18 +398,33 @@ export async function runObserverRaidsPlanJob(db: Db): Promise<{
     }
 
     if (!boostsOk) {
-      boostsOk = await refreshBoostsFromBearer(db, workingBearer, `conn:${conn.id}`)
+      boostsOk = await refreshBoostsFromBearer(
+        db,
+        workingBearer,
+        `conn:${ctx.conn.id}`,
+      )
       if (boostsOk) {
-        await markObserverConnectionOk(db, conn.id)
+        await markObserverConnectionOk(db, ctx.conn.id)
       }
     }
   }
+
+  let raidsStored = 0
+  const observedAt = new Date()
+  for (const { worldName, batches } of raidsByWorld.values()) {
+    const merged = mergeAnnouncementRows(batches)
+    await upsertRaidState(db, worldName, merged, observedAt)
+    raidsStored += merged.length
+  }
+
+  // Clear stale worlds no longer tracked by anyone.
+  // (Keep previous announcements if world still assigned; orphaned rows stay readable.)
 
   const finalConnections = await listActiveObserverConnections(db)
   const raidWorldCount = flattenAssignedRaidWorlds(finalConnections).size
 
   console.log(
-    `[observer-raids] plan connections=${connections.length} raidWorlds=${raidWorldCount} announcements=${raidsStored} boostsOk=${boostsOk}`,
+    `[observer-raids] plan connections=${connections.length} raidWorlds=${raidWorldCount} announcements=${raidsStored} boostsOk=${boostsOk} multiAccountAssignments=${plan.assignments.length}`,
   )
 
   return {

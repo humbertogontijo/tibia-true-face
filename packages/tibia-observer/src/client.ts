@@ -126,7 +126,12 @@ function asString(v: unknown): string | null {
 }
 
 function asNumber(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null
+  if (typeof v === 'number' && Number.isFinite(v)) return v
+  if (typeof v === 'string' && v.trim()) {
+    const n = Number(v)
+    if (Number.isFinite(n)) return n
+  }
+  return null
 }
 
 /** Parse `/MiniWorldChanges` wire items (`notificationId`, `world`, `title`, `body`, `ruleIds`). */
@@ -585,18 +590,35 @@ export function maximumRaidNotificationRulesFromStatus(
 }
 
 function asArea(raw: unknown): Area | null {
+  // Wire may be bare id lists: `[1, 2, 3]` or `["1"]`.
+  if (typeof raw === 'number' || typeof raw === 'string') {
+    const areaId = asNumber(raw)
+    if (areaId == null) return null
+    return { areaId, name: String(areaId) }
+  }
   if (!isRecord(raw)) return null
-  const areaId = asNumber(raw.areaId)
-  const name = asString(raw.name)
-  if (areaId == null || !name) return null
+  const areaId =
+    asNumber(raw.areaId) ?? asNumber(raw.id) ?? asNumber(raw.regionId)
+  if (areaId == null) return null
+  // Name is optional for capability checks (ids are what matter for rules).
+  const name =
+    asString(raw.name) ?? asString(raw.areaName) ?? asString(raw.regionName) ?? String(areaId)
   return { areaId, name }
 }
 
+function unwrapAreasArray(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw
+  if (!isRecord(raw)) return []
+  for (const key of ['areas', 'exploredAreas', 'regions', 'regionIds', 'items', 'data'] as const) {
+    const v = raw[key]
+    if (Array.isArray(v)) return v
+  }
+  return []
+}
+
 export function parseObserverAreaData(raw: unknown): Area[] {
-  const areasRaw = isRecord(raw) ? raw.areas : null
-  const arr = Array.isArray(areasRaw) ? areasRaw : Array.isArray(raw) ? raw : []
   const out: Area[] = []
-  for (const item of arr) {
+  for (const item of unwrapAreasArray(raw)) {
     const a = asArea(item)
     if (a) out.push(a)
   }
@@ -604,13 +626,26 @@ export function parseObserverAreaData(raw: unknown): Area[] {
 }
 
 export function parseObserverExploredAreas(raw: unknown): ExploredAreaData[] {
-  const arr = Array.isArray(raw) ? raw : []
+  let arr: unknown = raw
+  if (isRecord(raw) && !Array.isArray(raw)) {
+    arr =
+      raw.exploredAreas ??
+      raw.worlds ??
+      raw.data ??
+      raw.items ??
+      raw.results ??
+      raw
+  }
+  if (!Array.isArray(arr)) return []
+
   const out: ExploredAreaData[] = []
   for (const item of arr) {
     if (!isRecord(item)) continue
-    const world = asString(item.world)
+    const world =
+      asString(item.world) ?? asString(item.worldName) ?? asString(item.name)
     if (!world) continue
-    const exploredRaw = item.exploredAreas
+    const exploredRaw =
+      item.exploredAreas ?? item.areas ?? item.regions ?? item.regionIds
     const exploredAreas: Area[] = []
     if (Array.isArray(exploredRaw)) {
       for (const a of exploredRaw) {
@@ -636,6 +671,53 @@ export function isWorldRaidCapable(
   return true
 }
 
+export type RaidUnlockCoverage = {
+  world: string
+  unlocked: number
+  total: number
+  complete: boolean
+}
+
+/**
+ * Per-world unlock progress vs the area catalog (for logs / diagnostics).
+ * Sorted by completeness then unlocked count (best first).
+ */
+export function listRaidUnlockCoverage(
+  explored: readonly ExploredAreaData[],
+  catalog: readonly Area[],
+): RaidUnlockCoverage[] {
+  const catalogIds = catalog.map((a) => a.areaId)
+  const total = catalogIds.length
+  if (total === 0) return []
+
+  const catalogSet = new Set(catalogIds)
+  const out: RaidUnlockCoverage[] = []
+  const seen = new Set<string>()
+  for (const e of explored) {
+    const world = e.world?.trim()
+    if (!world) continue
+    const key = world.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    const have = new Set(e.exploredAreas.map((a) => a.areaId))
+    let unlocked = 0
+    for (const id of catalogSet) {
+      if (have.has(id)) unlocked += 1
+    }
+    out.push({
+      world,
+      unlocked,
+      total,
+      complete: unlocked === total && total > 0,
+    })
+  }
+  return out.sort((a, b) => {
+    if (a.complete !== b.complete) return a.complete ? -1 : 1
+    if (b.unlocked !== a.unlocked) return b.unlocked - a.unlocked
+    return a.world.localeCompare(b.world)
+  })
+}
+
 /**
  * Worlds where the Observer account has fully explored every catalog area
  * (raid-subscribable coverage).
@@ -644,21 +726,9 @@ export function listRaidCapableWorlds(
   explored: readonly ExploredAreaData[],
   catalog: readonly Area[],
 ): string[] {
-  const catalogIds = catalog.map((a) => a.areaId)
-  if (catalogIds.length === 0) return []
-  const out: string[] = []
-  const seen = new Set<string>()
-  for (const e of explored) {
-    const world = e.world?.trim()
-    if (!world) continue
-    const key = world.toLowerCase()
-    if (seen.has(key)) continue
-    const ids = e.exploredAreas.map((a) => a.areaId)
-    if (!isWorldRaidCapable(ids, catalogIds)) continue
-    seen.add(key)
-    out.push(world)
-  }
-  return out.sort((a, b) => a.localeCompare(b))
+  return listRaidUnlockCoverage(explored, catalog)
+    .filter((c) => c.complete)
+    .map((c) => c.world)
 }
 
 export function parseRaidAnnouncements(raw: unknown): RaidAnnouncementNotification[] {
@@ -783,24 +853,53 @@ export type EnsureRaidNotificationRulesResult = {
 }
 
 /**
- * Ensure raid notification rules for `worlds` (max rules), each covering `regionIds`.
+ * Ensure raid notification rules for each world→regionIds mapping (max rules).
  * Refreshes the bearer via Account/login and stores settings (other rule groups preserved).
  */
 export async function ensureRaidNotificationRules(options: {
   bearerToken: string
-  worlds: string[]
-  regionIds: number[]
+  /**
+   * Per-world region subscriptions. Prefer this over a single global `regionIds`
+   * so multi-account covers complementary areas.
+   */
+  worldRules?: readonly { world: string; regionIds: readonly number[] }[]
+  /** @deprecated Use `worldRules`. Applied to every world when `worldRules` is empty. */
+  worlds?: string[]
+  /** @deprecated Use per-world `worldRules[].regionIds`. */
+  regionIds?: number[]
   maxRules?: number
   timeoutMs?: number
 }): Promise<EnsureRaidNotificationRulesResult> {
   const max = options.maxRules ?? OBSERVER_MAX_RAID_RULES_DEFAULT
-  const truncated = options.worlds.filter((w) => w.trim()).length > max
-  const requested = parseObserverWorldList(options.worlds, max)
-  const regionIds = [
-    ...new Set(
-      options.regionIds.filter((id) => typeof id === 'number' && Number.isFinite(id)),
-    ),
-  ].sort((a, b) => a - b)
+
+  const rawRules =
+    options.worldRules && options.worldRules.length > 0
+      ? options.worldRules
+      : (options.worlds ?? []).map((world) => ({
+          world,
+          regionIds: options.regionIds ?? [],
+        }))
+
+  const truncated = rawRules.filter((r) => r.world.trim()).length > max
+  const selected = rawRules
+    .filter((r) => r.world.trim())
+    .slice(0, max)
+    .map((r) => ({
+      world: r.world.trim(),
+      regionIds: [
+        ...new Set(
+          r.regionIds.filter((id) => typeof id === 'number' && Number.isFinite(id)),
+        ),
+      ].sort((a, b) => a - b),
+    }))
+
+  // Dedupe worlds (last wins) while preserving request order for first occurrence.
+  const byWorld = new Map<string, { world: string; regionIds: number[] }>()
+  for (const r of selected) {
+    const key = r.world.toLowerCase()
+    if (!byWorld.has(key)) byWorld.set(key, r)
+  }
+  const requested = [...byWorld.values()]
 
   const login = await refreshObserverSession({
     bearerToken: options.bearerToken,
@@ -818,7 +917,7 @@ export async function ensureRaidNotificationRules(options: {
       .map((r) => [r.world!.toLowerCase(), r]),
   )
 
-  const rules = requested.map((world) => {
+  const rules = requested.map(({ world, regionIds }) => {
     const prev = existingByWorld.get(world.toLowerCase())
     return {
       ruleId: prev?.ruleId ?? randomRuleId(),
@@ -843,10 +942,14 @@ export async function ensureRaidNotificationRules(options: {
     timeoutMs: options.timeoutMs,
   })
 
+  const allRegionIds = [
+    ...new Set(requested.flatMap((r) => r.regionIds)),
+  ].sort((a, b) => a - b)
+
   return {
     bearerToken,
-    worlds: requested,
-    regionIds,
+    worlds: requested.map((r) => r.world),
+    regionIds: allRegionIds,
     truncated,
     rules: stored.raidNotificationRules ?? rules,
   }

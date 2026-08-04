@@ -59,6 +59,7 @@ export {
   markObserverConnectionAuthFailed,
   markObserverConnectionOk,
   mergeWorldCatalogs,
+  planRaidAssignments,
   resolveObserverSourceForRaidWorld,
   resolveObserverSourceForWorld,
   resolveObserverWorldSelection,
@@ -70,6 +71,9 @@ export {
   type ObserverConnectionRow,
   type ObserverCoverageSummary,
   type ObserverWorldCoverage,
+  type PlanRaidAssignmentsResult,
+  type RaidWorldAssignment,
+  type RaidWorldCandidate,
   type ResolveObserverWorldSelectionResult,
   type ResolvedObserverWorldSource,
 } from './observerConnection'

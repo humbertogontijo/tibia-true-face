@@ -113,15 +113,15 @@
     "coverageBootDetected": "Detected",
     "coverageBootPending": "Pending",
     "coverageBootNa": "N/A",
-    "coverageRaidHint": "Raid tracking needs a linked Observer account with every Measuring Tibia region unlocked on this world.",
+    "coverageRaidHint": "Raid tracking uses community Observer accounts and their unlocked Measuring Tibia regions. Multiple accounts can cover the same world with complementary areas.",
     "coverageOkBody": "Community Observer is covering mini world changes and raids on {world}.",
     "coverageHelpTitle": "Help cover this world",
-    "coverageHelpBody": "This world is missing some Observer coverage (mini world changes and/or raids). Sign in, open Account, connect a Tibia Observer App Token, and assign free worlds — full region unlocks enable raid tracking.",
+    "coverageHelpBody": "This world is missing some Observer coverage (mini world changes and/or raids). Sign in, open Account, connect a Tibia Observer App Token, and assign free worlds — more unlocked Measuring Tibia regions mean better raid coverage.",
     "coverageHelpLink": "Go to Account → Observer"
   },
   "raids": {
     "emptyTitle": "No raid data",
-    "emptyBody": "No announced raids stored yet. Community Observer connections with full region unlocks will populate this list.",
+    "emptyBody": "No announced raids stored yet. Community Observer connections with unlocked Measuring Tibia regions will populate this list.",
     "emptyFiltered": "No raid announcements for {world}.",
     "world": "World",
     "area": "Area",

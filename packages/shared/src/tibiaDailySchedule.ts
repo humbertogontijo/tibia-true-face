@@ -4,8 +4,9 @@
  * - **Server save** — 10:00 Europe/Berlin (CET/CEST).
  * - **Kill statistics** on Tibia.com are published a fixed duration after server save
  *   (commonly cited as ~17h15 → ~03:15 Berlin).
- * - **tibiamaps/tibia-kill-stats** scrapes and commits around 04:00 Berlin (with retries).
- * - **Boss / kill-stat consumers** pull tibiamaps after that publish window.
+ * - **tibiamaps/tibia-kill-stats** scrapes at 04:00 / 04:30 / 05:00 Berlin (GitHub Actions).
+ * - **Boss pipeline** polls tibiamaps on a short interval with no due window — watermarks
+ *   make re-runs cheap when `latest.json` has not advanced.
  */
 
 import {
@@ -42,24 +43,25 @@ export const TIBIAMAPS_KILL_STATS_PUBLISH_DELAY_AFTER_SERVER_SAVE_MS =
   18 * 60 * MINUTE_MS
 
 /**
- * We pull tibiamaps kill statistics this long after server save: publish time + 30m buffer.
+ * Informative offset (publish + buffer). Boss worker no longer gates on this —
+ * it polls on {@link TIBIA_BOSS_CHANCES_FETCH_CRON_UTC}.
  */
 export const TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS =
   TIBIAMAPS_KILL_STATS_PUBLISH_DELAY_AFTER_SERVER_SAVE_MS + 30 * MINUTE_MS
 
 /**
- * UTC cron (minute hour dom month dow) — runs hourly; job gates on {@link isBossChancesFetchDue}.
- * Fixed `30 1 * * *` was wrong during CET (winter).
+ * UTC cron for tibiamaps kill-stats → boss chances. Short interval so we pick up
+ * the repo soon after 04:00 / 04:30 / 05:00 Berlin publishes (no due window).
  */
-export const TIBIA_BOSS_CHANCES_FETCH_CRON_UTC = '15 * * * *' as const
+export const TIBIA_BOSS_CHANCES_FETCH_CRON_UTC = '*/15 * * * *' as const
 
-/** Wider window so we still catch tibiamaps retry crons (04:30 / 05:00 Berlin). */
-const BOSS_FETCH_GRACE_MS = 2 * 60 * MINUTE_MS
+const BOSS_CHANCES_POLL_MS = 15 * MINUTE_MS
 
-/** Whether `nowMs` is within the daily boss-chances fetch window. */
-export function isBossChancesFetchDue(nowMs: number = Date.now()): boolean {
-  const dueAt = nextBossChancesFetchUtcMs(nowMs - BOSS_FETCH_GRACE_MS)
-  return nowMs >= dueAt && nowMs < dueAt + BOSS_FETCH_GRACE_MS
+/**
+ * @deprecated Boss chances always poll; kept for callers/tests that still import it.
+ */
+export function isBossChancesFetchDue(_nowMs: number = Date.now()): boolean {
+  return true
 }
 
 /**
@@ -86,7 +88,9 @@ export function nextKillStatisticsReleaseUtcMs(fromMs: number = Date.now()): num
   return nextEventAfterServerSave(fromMs, TIBIA_KILL_STATISTICS_DELAY_AFTER_SERVER_SAVE_MS)
 }
 
-/** When we should pull tibiamaps kill-stats for the boss-chances pipeline. */
+/**
+ * Next boss-chances poll slot (aligned to {@link TIBIA_BOSS_CHANCES_FETCH_CRON_UTC}).
+ */
 export function nextBossChancesFetchUtcMs(fromMs: number = Date.now()): number {
-  return nextEventAfterServerSave(fromMs, TIBIA_BOSS_CHANCES_FETCH_DELAY_AFTER_SERVER_SAVE_MS)
+  return Math.floor(fromMs / BOSS_CHANCES_POLL_MS) * BOSS_CHANCES_POLL_MS + BOSS_CHANCES_POLL_MS
 }

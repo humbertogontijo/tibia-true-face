@@ -113,15 +113,15 @@
     "coverageBootDetected": "Detectado",
     "coverageBootPending": "Pendente",
     "coverageBootNa": "N/A",
-    "coverageRaidHint": "Raids exigem conta Observer com todas as regiões do Measuring Tibia desbloqueadas neste mundo.",
+    "coverageRaidHint": "Raids usam contas Observer da comunidade e as regiões do Measuring Tibia desbloqueadas. Várias contas podem cobrir o mesmo mundo com áreas complementares.",
     "coverageOkBody": "O Observer da comunidade cobre mini world changes e raids em {world}.",
     "coverageHelpTitle": "Ajude a cobrir este mundo",
-    "coverageHelpBody": "Este mundo ainda não tem cobertura Observer completa (mini world changes e/ou raids). Entre, abra Conta, conecte um App Token do Tibia Observer e atribua mundos livres — desbloqueios completos de região habilitam raids.",
+    "coverageHelpBody": "Este mundo ainda não tem cobertura Observer completa (mini world changes e/ou raids). Entre, abra Conta, conecte um App Token do Tibia Observer e atribua mundos livres — mais regiões desbloqueadas no Measuring Tibia melhoram a cobertura de raids.",
     "coverageHelpLink": "Ir para Conta → Observer"
   },
   "raids": {
     "emptyTitle": "Sem dados de raid",
-    "emptyBody": "Ainda não há raids anunciadas. Conexões Observer da comunidade com regiões desbloqueadas preencherão esta lista.",
+    "emptyBody": "Ainda não há raids anunciadas. Conexões Observer da comunidade com regiões Measuring Tibia desbloqueadas preencherão esta lista.",
     "emptyFiltered": "Nenhum anúncio de raid para {world}.",
     "world": "Mundo",
     "area": "Área",
