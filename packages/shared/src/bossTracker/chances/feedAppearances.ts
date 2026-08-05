@@ -24,18 +24,44 @@ function stableKillJsonHashHex(obj: object): string {
 }
 
 /**
+ * Kill-stat race name(s) to sum into one tracked token.
+ *
+ * - Multiform bosses: explicit lists in {@link multinameKillStatRowNames}.
+ * - Else: the token key itself (Tibia.com race, often plural e.g. `draptors`).
+ * - When the UI display name differs (singulars, Latin mismatches), also accept
+ *   that string so alternate sources still match.
+ */
+export function killStatRaceNamesForToken(
+  token: BossToken,
+): readonly string[] {
+  const multi = multinameKillStatRowNames.get(token)
+  if (multi) return multi
+  const display = trackedBossTokens[token]
+  if (token === display) return [token]
+  return [token, display]
+}
+
+/** Tokens whose kill-stat race name ≠ display name (`draptors` → Draptor, …). */
+export function trackedBossTokensWithKillStatAliases(): BossToken[] {
+  return (Object.keys(trackedBossTokens) as BossToken[]).filter(
+    (token) => token !== trackedBossTokens[token],
+  )
+}
+
+/**
  * Map kill-stat page names → one row per tracked token (exevo `normalizeBossKills`).
+ *
+ * `trackedBossTokens` keys are Tibia.com / tibiamaps kill-stat **race** names
+ * (e.g. `draptors`); values are UI display names (e.g. `Draptor`).
  */
 export function normalizeBossKillsForTracked(
   raw: Record<string, TrackedKillCounts>,
 ): Record<BossToken, TrackedKillCounts> {
   const out = {} as Record<BossToken, TrackedKillCounts>
   for (const token of Object.keys(trackedBossTokens) as BossToken[]) {
-    const displayName = trackedBossTokens[token]
-    const entryNames = multinameKillStatRowNames.get(token) ?? [displayName]
     let playersKilled = 0
     let killedByPlayers = 0
-    for (const name of entryNames) {
+    for (const name of killStatRaceNamesForToken(token)) {
       const row = raw[name] ?? { playersKilled: 0, killedByPlayers: 0 }
       playersKilled += row.playersKilled
       killedByPlayers += row.killedByPlayers
