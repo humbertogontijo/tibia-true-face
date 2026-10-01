@@ -36,6 +36,30 @@ export function observerMwcBackoffMs(mode: Exclude<PollMode, 'outside'>): number
   return workerAppConfig.observer.backoffCeilingMs
 }
 
+/**
+ * Boot instant for this SS cycle, or null while still pending.
+ *
+ * A notification-id rise only counts against a baseline polled in the same cycle:
+ * `prevMax` may come from days ago (polling stops once a world boots), so the first
+ * in-cycle poll would otherwise "detect" boot seconds after SS while the world is
+ * still offline. Rises before `ssMs + minBootAfterSsMs` re-baseline instead.
+ */
+export function detectMwcBoot(args: {
+  ssMs: number
+  minBootAfterSsMs: number
+  prevMax: number
+  previousPollAt: Date | null | undefined
+  maxNotificationId: number
+  observedAt: Date
+}): Date | null {
+  const { ssMs, minBootAfterSsMs, prevMax, previousPollAt, maxNotificationId, observedAt } =
+    args
+  if (maxNotificationId <= prevMax) return null
+  if (previousPollAt == null || previousPollAt.getTime() < ssMs) return null
+  if (observedAt.getTime() < ssMs + minBootAfterSsMs) return null
+  return midpointBootDetectedAt(previousPollAt, observedAt)
+}
+
 /** Midpoint estimate between last no-rise poll and first rise observation. */
 export function midpointBootDetectedAt(
   previousPollAt: Date | null | undefined,

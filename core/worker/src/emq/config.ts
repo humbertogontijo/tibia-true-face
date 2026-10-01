@@ -129,6 +129,11 @@ export const workerAppConfig = {
       'OBSERVER_MWC_POLL_MAX_AFTER_SS_MS',
       3 * 60 * 60 * 1000,
     ),
+    /** Notification-id rises earlier than this after SS are treated as baseline, not boot (default 2m). */
+    minBootAfterSsMs: optionalEnvPositiveInt(
+      'OBSERVER_MWC_MIN_BOOT_AFTER_SS_MS',
+      2 * 60 * 1000,
+    ),
     /** Per-world poll delay SS → SS+2h (default 5s). */
     backoffAggressiveMs: optionalEnvPositiveInt(
       'OBSERVER_MWC_BACKOFF_AGGRESSIVE_MS',

@@ -20,7 +20,7 @@ import {
   type ObserverMwcWorldJobPayload,
 } from '../../observer-queue'
 import {
-  midpointBootDetectedAt,
+  detectMwcBoot,
   observerMwcBackoffMs,
   type PollMode,
 } from '../../observer/mwc-window'
@@ -163,19 +163,24 @@ export async function runMiniWorldChangeWorldJob(
   )
   const rows = toRows(worldNotifs)
   const prevMax = prev?.maxNotificationId ?? 0
-  const isNewer = maxNotificationId > prevMax
   const bootThisCycle =
     prev?.bootDetectedAt != null && prev.bootDetectedAt.getTime() >= ssMs
 
   let bootDetectedAt = prev?.bootDetectedAt ?? null
   let newlyBooted = false
-  if (isNewer && !bootThisCycle) {
-    const previousPollAt =
-      prev?.observedAt != null && prev.observedAt.getTime() >= ssMs
-        ? prev.observedAt
-        : null
-    bootDetectedAt = midpointBootDetectedAt(previousPollAt, observedAt)
-    newlyBooted = true
+  if (!bootThisCycle) {
+    const detected = detectMwcBoot({
+      ssMs,
+      minBootAfterSsMs: workerAppConfig.observer.minBootAfterSsMs,
+      prevMax,
+      previousPollAt: prev?.observedAt,
+      maxNotificationId,
+      observedAt,
+    })
+    if (detected) {
+      bootDetectedAt = detected
+      newlyBooted = true
+    }
   }
 
   await db
