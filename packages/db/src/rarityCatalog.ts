@@ -368,8 +368,12 @@ function emptyMetricRecord(): Record<string, number> {
  * in a metric does not rescale or weight these percentages.
  */
 export async function getRarityPopulationSnapshot(db: Db): Promise<RarityPopulationSnapshot> {
+  const { getBazaarDataPopulationN } = await import('./bazaarDataImport')
+  const remotePop = await getBazaarDataPopulationN(db)
   const [totRow] = await db.select({ n: count() }).from(characters)
-  const totalCharacters = Number(totRow?.n ?? 0)
+  const localCharacters = Number(totRow?.n ?? 0)
+  // Prefer the open bazaar-data corpus size when stats were imported from GitHub.
+  const totalCharacters = remotePop ?? localCharacters
   const denom = totalCharacters > 0 ? totalCharacters : 1
 
   const rows = await db

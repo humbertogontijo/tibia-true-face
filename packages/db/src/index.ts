@@ -89,6 +89,14 @@ export {
   type DailyBoostsRow,
 } from './dailyBoosts'
 export {
+  importRarityCatalogFromBazaarData,
+  fetchBazaarDataRarity,
+  getBazaarDataPopulationN,
+  DEFAULT_BAZAAR_DATA_RARITY_URL,
+  DEFAULT_BAZAAR_DATA_MANIFEST_URL,
+  BAZAAR_DATA_POPULATION_STATE_KEY,
+} from './bazaarDataImport'
+export {
   getRarityCatalogPctsForMetric,
   rebuildRarityCatalog,
   liveAchievementHolderCountsBySlug,

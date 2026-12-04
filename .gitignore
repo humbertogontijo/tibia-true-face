@@ -19,3 +19,7 @@ scrapers/tibia-data/generated/*
 !scrapers/tibia-data/generated/v1/
 scrapers/tibia-data/generated/v1/*
 !scrapers/tibia-data/generated/v1/*.ts
+
+# Local MCP secrets
+.cursor/mcp.json
+.mcp.json
